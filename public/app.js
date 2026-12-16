@@ -177,8 +177,12 @@ function renderCharacter() {
     '</div>',
     '<div class="creation-layout">',
     '<aside class="cultivator-display" aria-label="Cultivator preview">',
-    '<div class="portrait-stage"><span class="portrait-stage__halo" aria-hidden="true"></span><span class="portrait-stage__brush portrait-stage__brush--one" aria-hidden="true"></span><span class="portrait-stage__brush portrait-stage__brush--two" aria-hidden="true"></span>',
-    '<img id="character-portrait" src="' + portraitPath() + '" alt="' + portraitAlt() + ' cultivator wearing ' + PATHS[state.path].label + ' robes" fetchpriority="high">',
+    '<div class="portrait-stage creation-mirror">',
+    '<div class="creation-mirror__water">',
+    '<svg class="creation-mirror__shoal" viewBox="0 0 240 320" aria-hidden="true" focusable="false"><defs><path id="creation-fish" d="M0 0C6-5 12-5 20-1L27-5l-1 9-6-3C13 6 5 5 0 0Z"/></defs><use href="#creation-fish" transform="translate(23 81) rotate(-11) scale(.75)"/><use href="#creation-fish" transform="translate(60 67) rotate(-9) scale(.47)"/><use href="#creation-fish" transform="translate(222 219) rotate(171) scale(1.15)"/><use href="#creation-fish" transform="translate(184 244) rotate(165) scale(.54)"/></svg>',
+    '<img id="character-portrait" src="' + portraitPath() + '" alt="' + portraitAlt() + ' cultivator wearing ' + PATHS[state.path].label + ' robes" fetchpriority="high"></div>',
+    '<span class="creation-mirror__frame" aria-hidden="true"></span>',
+    '<span class="creation-mirror__inscription" aria-hidden="true">Cultivator</span>',
     '<span class="portrait-stage__seal" aria-hidden="true">初</span></div>',
     '<div class="cultivator-display__caption"><span class="path-caption">' + (identityStep ? "Your path awaits" : PATHS[state.path].tone) + '</span>',
     '<strong id="character-name">' + (currentName || "Unnamed Disciple") + '</strong>',
@@ -635,7 +639,14 @@ function updateCharacterPreview() {
   app.dataset.path = state.path;
 }
 
+function focusCreationControl(control) {
+  control.focus({ preventScroll: true });
+  // A radio is visually clipped; scroll its whole card into reach instead.
+  (control.closest("label") ?? control).scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 function updateName(input) {
+  input.removeAttribute("aria-invalid");
   const { name, count } = limitName(input.value);
   if (input.value !== name) input.value = name;
   state.name = name;
@@ -673,7 +684,8 @@ document.addEventListener("submit", (event) => {
   const name = state.name.trim();
   if (!name) {
     document.querySelector("#name-error").textContent = "Enter a name before continuing.";
-    document.querySelector("#cultivator-name").focus({ preventScroll: true });
+    event.target.elements.cultivatorName.setAttribute("aria-invalid", "true");
+    focusCreationControl(event.target.elements.cultivatorName);
     return;
   }
   state.name = name;
@@ -681,7 +693,7 @@ document.addEventListener("submit", (event) => {
   render();
   prepareRollArt();
   announce("Name and gender set. Select a cultivation path.");
-  document.querySelector('input[name="path"]:checked').focus({ preventScroll: true });
+  focusCreationControl(document.querySelector('input[name="path"]:checked'));
 });
 
 document.addEventListener("click", (event) => {
@@ -697,7 +709,7 @@ document.addEventListener("click", (event) => {
     case "back-identity":
       state.characterStep = "identity";
       render();
-      document.querySelector("#cultivator-name").focus({ preventScroll: true });
+      focusCreationControl(document.querySelector("#cultivator-name"));
       break;
     case "seek-root":
       if (!state.name.trim()) return;
@@ -711,7 +723,7 @@ document.addEventListener("click", (event) => {
       state.screen = "character";
       state.characterStep = "path";
       render();
-      document.querySelector('input[name="path"]:checked').focus({ preventScroll: true });
+      focusCreationControl(document.querySelector('input[name="path"]:checked'));
       break;
     case "reroll":
       beginRoll();
