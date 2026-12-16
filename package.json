@@ -10,6 +10,7 @@
     "build:path-cards": "python scripts/build_art.py --path-cards-only",
     "build:path-banners": "python scripts/build_art.py --path-banners-only",
     "build:ui-assets": "python scripts/build_art.py --ui-assets-only",
+    "build:main-game-assets": "python scripts/build_art.py --main-game-only",
     "build:root-art": "python scripts/build_root_art.py",
     "check": "node --check public/app.js"
   },

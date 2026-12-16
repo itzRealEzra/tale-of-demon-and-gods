@@ -22,6 +22,15 @@ const ROOT_POOL = Object.freeze([
   { id: "star", color: "#654884", name: "Primordial Star Root", grade: "Mythic", affinity: "Void · Stars", chance: 0.5, description: "An ancient light wakes beyond the reach of ordinary senses." },
 ]);
 
+const REALMS = Object.freeze([
+  { name: "Mortal Realm", breakthroughQi: 100 },
+  { name: "Qi Condensation Realm", breakthroughQi: 250 },
+  { name: "Foundation Establishment Realm", breakthroughQi: 500 },
+  { name: "Golden Core Realm", breakthroughQi: 1000 },
+  { name: "Nascent Soul Realm", breakthroughQi: 2500 },
+  { name: "Spirit Transformation Realm", breakthroughQi: null },
+]);
+
 const state = {
   screen: "welcome",
   characterStep: "identity",
@@ -34,6 +43,13 @@ const state = {
   pending: null,
   history: [],
   skipReveal: false,
+  qi: 0,
+  spiritStones: 0,
+  realmIndex: 0,
+  cultivating: false,
+  cultivationTimer: null,
+  lastCultivationTick: 0,
+  chronicle: [],
 };
 
 const app = document.querySelector("#game");
@@ -75,6 +91,7 @@ function render() {
   app.style.setProperty("--accent", accents[state.path]);
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
   else if (state.screen === "character") app.innerHTML = renderCharacter();
+  else if (state.screen === "main") app.innerHTML = renderMain();
   else app.innerHTML = renderRoot();
 }
 
@@ -207,10 +224,168 @@ function renderRoot() {
             <button class="seal-button" type="button" data-action="reroll" ${blocked}>${state.root ? "Reroll Root" : "Roll Root"}</button>
             <button class="seal-button seal-button--confirm" type="button" data-action="keep" ${blocked || !state.root ? "disabled" : ""}>${state.kept ? "Root Kept ✓" : "Keep Root"}</button>
           </div>
+          ${state.kept ? '<button class="primary-button root-enter-world" type="button" data-action="enter-cultivation">Enter the Cultivation World <span aria-hidden="true">→</span></button>' : ""}
         </div>
       </div>
       <dialog class="root-dialog" id="root-dialog" aria-labelledby="root-dialog-title"></dialog>
     </section>`;
+}
+
+function currentRealm() {
+  return REALMS[state.realmIndex];
+}
+
+function qiPerSecond() {
+  return state.root ? 1 + (rootRank(state.root) - 1) * 0.5 : 0;
+}
+
+function formatQi(value) {
+  return Number(value.toFixed(1)).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+function plaqueInfo(kind) {
+  const details = {
+    profile: state.name,
+    path: PATHS[state.path].label,
+    root: state.root ? state.root.grade : "Unawakened",
+    cultivate: state.cultivating ? "Qi is flowing" : formatQi(qiPerSecond()) + " Qi / sec",
+    breakthrough: currentRealm().breakthroughQi === null ? "Realm mastered" : "Next: " + currentRealm().breakthroughQi + " Qi",
+    chronicle: state.rolls + (state.rolls === 1 ? " roll" : " rolls"),
+  };
+  return details[kind];
+}
+
+function renderWorldPlaque(kind, label, action, extra = "") {
+  return `<button class="world-plaque world-plaque--${kind}" type="button" data-action="${action}" aria-label="${label}: ${escapeHtml(plaqueInfo(kind))}" ${extra}>
+    <img src="./assets/ui/world-plaque.webp" alt="" width="384" height="1032">
+    <span class="world-plaque__text"><span class="world-plaque__name">${label}</span><span class="world-plaque__detail" data-plaque-detail="${kind}">${escapeHtml(plaqueInfo(kind))}</span></span>
+  </button>`;
+}
+
+function renderMain() {
+  const root = state.root;
+  const rate = root ? qiPerSecond() : 0;
+  const realm = currentRealm();
+  const progress = realm.breakthroughQi === null ? 100 : Math.min(100, state.qi / realm.breakthroughQi * 100);
+  const qiTarget = realm.breakthroughQi === null ? "—" : realm.breakthroughQi;
+  return `
+    <section class="main-game-view" aria-label="Cultivation world">
+      <header class="main-game-hud">
+        <div class="main-game-hud__stones"><span class="spirit-stone-sigil" aria-hidden="true">◇</span><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
+        <div class="main-game-hud__realm"><small>Current Realm</small><strong data-hud-realm>${realm.name}</strong></div>
+        <button class="main-game-hud__return" type="button" data-action="return-roots" aria-label="Return to spiritual roots">Roots <span aria-hidden="true">↶</span></button>
+      </header>
+      <div class="main-game-world" role="region" aria-label="Mountain valley">
+        <nav class="world-plaque-map" aria-label="Cultivation actions">
+          ${renderWorldPlaque("profile", "Cultivator", "world-profile")}
+          ${renderWorldPlaque("path", "Path", "world-path")}
+          ${renderWorldPlaque("root", "Spiritual Root", "world-root")}
+          ${renderWorldPlaque("cultivate", "Cultivate", "world-cultivate", state.cultivating ? "disabled aria-disabled=\"true\"" : "")}
+          ${renderWorldPlaque("breakthrough", "Breakthrough", "world-breakthrough")}
+          ${renderWorldPlaque("chronicle", "Chronicle", "world-chronicle")}
+        </nav>
+      </div>
+      <footer class="world-qi-panel">
+        <div class="world-qi-panel__numbers"><span>Inner Sea · Qi</span><strong><span data-qi-current>${formatQi(state.qi)}</span><span class="world-qi-panel__divider">/</span><span data-qi-needed>${qiTarget}</span></strong></div>
+        <div class="world-qi-progress" role="progressbar" aria-label="Qi toward next breakthrough" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"><span data-qi-progress style="width:${progress}%"></span></div>
+        <p><span data-cultivation-status>${state.cultivating ? "Qi gathers through your meridians." : "Your meridians are still."}</span><span class="world-qi-panel__rate"><span data-qi-rate>${formatQi(rate)}</span> Qi / sec</span></p>
+      </footer>
+      <dialog class="root-dialog world-dialog" id="world-dialog" aria-labelledby="world-dialog-title"></dialog>
+    </section>`;
+}
+
+function recordChronicle(entry) {
+  state.chronicle.unshift(entry);
+  if (state.chronicle.length > 30) state.chronicle.pop();
+}
+
+function openWorldDialog(kind, trigger) {
+  const dialog = app.querySelector("#world-dialog");
+  const root = state.root;
+  const content = {
+    profile: `<h2 id="world-dialog-title">${escapeHtml(state.name)}</h2><p>${state.gender === "female" ? "Female" : "Male"} cultivator · ${PATHS[state.path].label} path</p><p>Realm: ${currentRealm().name}</p>`,
+    path: `<h2 id="world-dialog-title">${PATHS[state.path].label} Path</h2><p>${PATHS[state.path].tone}.</p><p>Your path shares the same spiritual-root pool as the other roads.</p>`,
+    root: `<h2 id="world-dialog-title">${root ? root.name : "Spiritual Root"}</h2><p>${root ? `${root.grade} · ${root.affinity}` : "No root has been kept."}</p><p>${root ? root.description : "Return to the root chamber to continue."}</p>`,
+    chronicle: `<h2 id="world-dialog-title">Cultivation Chronicle</h2>${state.chronicle.length ? `<ol class="world-chronicle">${state.chronicle.map((entry) => `<li>${escapeHtml(entry)}</li>`).join("")}</ol>` : "<p>No events have been recorded yet.</p>"}`,
+  };
+  dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form>${content[kind]}`;
+  dialog.addEventListener("close", () => {
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  }, { once: true });
+  dialog.showModal();
+}
+
+function syncMainGameUi() {
+  if (state.screen !== "main") return;
+  const realm = currentRealm();
+  const threshold = realm.breakthroughQi;
+  const progress = threshold === null ? 100 : Math.min(100, state.qi / threshold * 100);
+  app.querySelector("[data-hud-stones]").textContent = String(state.spiritStones);
+  app.querySelector("[data-hud-realm]").textContent = realm.name;
+  app.querySelector("[data-qi-current]").textContent = formatQi(state.qi);
+  app.querySelector("[data-qi-needed]").textContent = threshold === null ? "—" : String(threshold);
+  app.querySelector("[data-qi-rate]").textContent = formatQi(qiPerSecond());
+  app.querySelector("[data-qi-progress]").style.width = progress + "%";
+  app.querySelector(".world-qi-progress").setAttribute("aria-valuenow", String(Math.round(progress)));
+  app.querySelector("[data-cultivation-status]").textContent = state.cultivating ? "Qi gathers through your meridians." : "Your meridians are still.";
+  for (const kind of ["profile", "path", "root", "cultivate", "breakthrough", "chronicle"]) {
+    const detail = app.querySelector(`[data-plaque-detail="${kind}"]`);
+    const plaque = app.querySelector(`.world-plaque--${kind}`);
+    detail.textContent = plaqueInfo(kind);
+    plaque.setAttribute("aria-label", plaque.querySelector(".world-plaque__name").textContent + ": " + plaqueInfo(kind));
+  }
+  const cultivate = app.querySelector(".world-plaque--cultivate");
+  cultivate.disabled = state.cultivating;
+  cultivate.setAttribute("aria-disabled", String(state.cultivating));
+}
+
+function startCultivating() {
+  if (state.cultivating || !state.kept || !state.root) return;
+  state.cultivating = true;
+  state.lastCultivationTick = performance.now();
+  recordChronicle("Cultivation began; Qi now gathers over time.");
+  state.cultivationTimer = window.setInterval(() => {
+    if (!state.cultivating) return;
+    const now = performance.now();
+    const elapsedSeconds = Math.max(0, now - state.lastCultivationTick) / 1000;
+    state.lastCultivationTick = now;
+    state.qi += qiPerSecond() * elapsedSeconds;
+    syncMainGameUi();
+  }, 250);
+  syncMainGameUi();
+  announce("Cultivation started. Qi is gathering each second.");
+}
+
+function openBreakthroughDialog(trigger) {
+  const dialog = app.querySelector("#world-dialog");
+  const realm = currentRealm();
+  const nextRealm = REALMS[state.realmIndex + 1];
+  const title = nextRealm ? `Break through to ${nextRealm.name}?` : "Realm mastered";
+  const cost = realm.breakthroughQi;
+  const canBreakThrough = cost !== null && state.qi >= cost;
+  const action = canBreakThrough
+    ? `<button class="primary-button world-dialog__confirm" type="button" data-action="confirm-breakthrough">Spend ${cost} Qi · Advance</button>`
+    : cost === null
+      ? "<p>You have reached the highest realm currently shown.</p>"
+      : `<p>You need ${cost} Qi to attempt this breakthrough. Current Qi: ${formatQi(state.qi)}.</p>`;
+  dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form><h2 id="world-dialog-title">${title}</h2><p>Current realm: ${realm.name}</p>${cost === null ? "" : `<p>Required: ${cost} Qi · Available: ${formatQi(state.qi)} Qi</p>`}${action}`;
+  dialog.addEventListener("close", () => {
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  }, { once: true });
+  dialog.showModal();
+}
+
+function completeBreakthrough() {
+  const realm = currentRealm();
+  const cost = realm.breakthroughQi;
+  if (cost === null || state.qi < cost || !REALMS[state.realmIndex + 1]) return;
+  const nextRealm = REALMS[state.realmIndex + 1];
+  state.qi -= cost;
+  state.realmIndex += 1;
+  recordChronicle(`Reached ${nextRealm.name}.`);
+  app.querySelector("#world-dialog").close();
+  syncMainGameUi();
+  announce("Breakthrough complete. You have entered the " + nextRealm.name + ".");
 }
 
 function openRootDialog(kind, trigger) {
@@ -523,9 +698,44 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
+      recordChronicle("Kept the " + state.root.name + ".");
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
+      break;
+    case "enter-cultivation":
+      if (!state.kept || !state.root) return;
+      state.screen = "main";
+      recordChronicle("Entered the cultivation valley.");
+      render();
+      app.querySelector(".world-plaque--cultivate").focus({ preventScroll: true });
+      announce("The cultivation valley opens. Choose a plaque to continue.");
+      break;
+    case "return-roots":
+      state.screen = "root";
+      render();
+      app.querySelector("#root-name").focus({ preventScroll: true });
+      break;
+    case "world-profile":
+      openWorldDialog("profile", button);
+      break;
+    case "world-path":
+      openWorldDialog("path", button);
+      break;
+    case "world-root":
+      openWorldDialog("root", button);
+      break;
+    case "world-chronicle":
+      openWorldDialog("chronicle", button);
+      break;
+    case "world-cultivate":
+      startCultivating();
+      break;
+    case "world-breakthrough":
+      openBreakthroughDialog(button);
+      break;
+    case "confirm-breakthrough":
+      completeBreakthrough();
       break;
   }
 });

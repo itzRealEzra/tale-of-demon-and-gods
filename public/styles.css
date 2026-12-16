@@ -457,3 +457,145 @@ button { color: inherit; }
   .welcome-notes li { font-size: 13px; }
   .art-button { min-height: 48px; }
 }
+
+/* The cultivation valley is a full-bleed play space, not another framed menu. */
+#game[data-screen="main"] { max-width: none; padding: 0; background: #21392f; }
+.main-game-view { position: relative; display: grid; grid-template-rows: auto minmax(0,1fr) auto; width: 100%; height: 100%; overflow: hidden; color: #fff; }
+.main-game-hud {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(150px,1fr) minmax(180px,1.5fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: max(5px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 6px max(18px,env(safe-area-inset-left));
+  border-bottom: 1px solid rgba(193,164,121,.55);
+  background: linear-gradient(90deg,rgba(5,11,9,.97),rgba(15,24,20,.95));
+  box-shadow: 0 2px 12px rgba(12,24,20,.2);
+  font-family: Arial,sans-serif;
+}
+.main-game-hud__stones { display: flex; align-items: center; gap: 9px; }
+.main-game-hud__stones > span:last-child { display: grid; gap: 2px; }
+.main-game-hud small { color: rgba(245,247,243,.67); font-size: 9px; letter-spacing: .09em; text-transform: uppercase; }
+.main-game-hud strong { color: #f7f5ec; font: 600 12px/1.1 Arial,sans-serif; }
+.spirit-stone-sigil { color: #d5bd8e; font: 24px/1 Georgia,serif; text-shadow: 0 0 12px rgba(219,194,144,.56); }
+.main-game-hud__realm { display: grid; justify-items: center; gap: 3px; text-align: center; }
+.main-game-hud__realm strong { font-size: 13px; }
+.main-game-hud__return { min-height: 36px; padding: 0 12px; border: 1px solid rgba(213,190,149,.44); border-radius: 2px; background: rgba(255,255,255,.05); color: #f2eee2; font: 11px Arial,sans-serif; cursor: pointer; }
+.main-game-hud__return:hover { background: rgba(255,255,255,.13); }
+.main-game-world { position: relative; min-height: 0; overflow: hidden; background: #a6c2b1 url("./assets/ui/main-world.webp") center 48% / cover no-repeat; isolation: isolate; }
+.main-game-world::after { position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg,rgba(234,244,238,.04),transparent 54%,rgba(21,38,31,.18)); content: ""; pointer-events: none; }
+.world-plaque-map { position: absolute; inset: 0; pointer-events: none; }
+.world-plaque {
+  position: absolute;
+  display: block;
+  width: clamp(72px,7.5vw,112px);
+  aspect-ratio: 765 / 2057;
+  padding: 0;
+  transform: translate(-50%,-50%);
+  border: 0;
+  background: transparent;
+  filter: drop-shadow(0 5px 5px rgba(14,26,21,.32));
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 180ms ease,filter 180ms ease,opacity 180ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.world-plaque img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.world-plaque__text { position: absolute; top: 39%; left: 8%; display: grid; width: 84%; justify-items: center; gap: 3px; color: #fff; text-align: center; text-shadow: 0 1px 2px #111,0 0 8px #111; pointer-events: none; }
+.world-plaque__name { max-width: 100%; font: 400 clamp(13px,1.45vw,18px)/1 var(--brush-font); }
+.world-plaque__detail { max-width: 100%; color: #d7d2c2; font: 600 clamp(6px,.56vw,8px)/1.2 Arial,sans-serif; letter-spacing: .045em; text-transform: uppercase; overflow-wrap: anywhere; }
+.world-plaque:hover:not(:disabled) { z-index: 1; transform: translate(-50%,-50%) scale(1.055) rotate(-.5deg); filter: drop-shadow(0 8px 8px rgba(10,23,18,.46)) drop-shadow(0 0 7px rgba(235,221,189,.45)); }
+.world-plaque:active:not(:disabled) { transform: translate(-50%,-50%) scale(.98); }
+.world-plaque:focus-visible { z-index: 1; outline: 2px solid #f2e4c4; outline-offset: 4px; filter: drop-shadow(0 0 9px rgba(255,247,217,.86)); }
+.world-plaque:disabled { cursor: default; opacity: .78; }
+.world-plaque--profile { left: 14%; top: 34%; }
+.world-plaque--path { left: 29%; top: 52%; }
+.world-plaque--root { left: 44%; top: 63%; }
+.world-plaque--cultivate { left: 59%; top: 58%; }
+.world-plaque--breakthrough { left: 74%; top: 37%; }
+.world-plaque--chronicle { left: 88%; top: 52%; }
+.world-qi-panel {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(132px,auto) minmax(90px,1fr) minmax(190px,auto);
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 8px max(18px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  border-top: 1px solid rgba(203,179,140,.56);
+  background: linear-gradient(0deg,rgba(6,14,11,.97),rgba(16,29,23,.92));
+  box-shadow: 0 -3px 14px rgba(9,25,19,.24);
+  font-family: Arial,sans-serif;
+}
+.world-qi-panel__numbers { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: rgba(241,244,237,.75); font-size: 10px; white-space: nowrap; }
+.world-qi-panel__numbers strong { color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+.world-qi-panel__divider { padding: 0 5px; color: rgba(238,229,207,.56); }
+.world-qi-progress { height: 6px; overflow: hidden; border: 1px solid rgba(217,204,173,.45); border-radius: 5px; background: rgba(0,0,0,.39); }
+.world-qi-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#91b7a0,#e3d09f); box-shadow: 0 0 10px rgba(211,224,188,.48); transition: width 180ms linear; }
+.world-qi-panel p { display: flex; justify-content: space-between; gap: 10px; margin: 0; color: rgba(244,245,237,.79); font-size: 10px; }
+.world-qi-panel__rate { color: #e1d5b5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.world-dialog { color: #303d36; }
+.world-dialog h2 { max-width: 100%; }
+.world-dialog p { line-height: 1.45; }
+.world-dialog__confirm { width: 100%; min-height: 46px; margin-top: 4px; }
+.world-chronicle { display: grid; gap: 7px; max-height: min(38vh,300px); margin: 0; padding: 0 4px 0 20px; overflow: auto; color: #34443b; font-size: 13px; line-height: 1.35; touch-action: pan-y; }
+.root-enter-world { min-height: 46px; justify-content: space-between; margin-top: 1px; }
+
+@media (max-width: 760px) {
+  .main-game-hud { grid-template-columns: minmax(90px,1fr) minmax(116px,1.3fr) auto; gap: 6px; min-height: 44px; padding-right: max(9px,env(safe-area-inset-right)); padding-left: max(9px,env(safe-area-inset-left)); }
+  .main-game-hud small { font-size: 7px; }
+  .main-game-hud strong { font-size: 10px; }
+  .main-game-hud__realm strong { font-size: 11px; }
+  .main-game-hud__return { min-height: 34px; padding-inline: 8px; font-size: 10px; }
+  .spirit-stone-sigil { font-size: 20px; }
+  .main-game-world { background-position: center 50%; }
+  .world-plaque-map { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); align-items: center; justify-items: center; gap: 0; padding: 4px 5px; }
+  .world-plaque { position: relative; left: auto; top: auto; width: clamp(57px,18vw,84px); max-height: min(23svh,180px); transform: none; }
+  .world-plaque--profile { grid-column: 1; grid-row: 1; }
+  .world-plaque--path { grid-column: 2; grid-row: 1; }
+  .world-plaque--root { grid-column: 3; grid-row: 1; }
+  .world-plaque--cultivate { grid-column: 1; grid-row: 2; }
+  .world-plaque--breakthrough { grid-column: 2; grid-row: 2; }
+  .world-plaque--chronicle { grid-column: 3; grid-row: 2; }
+  .world-plaque__text { top: 39%; gap: 2px; }
+  .world-plaque__name { font-size: clamp(11px,3.4vw,15px); }
+  .world-plaque__detail { font-size: clamp(5px,1.7vw,7px); }
+  .world-plaque:hover:not(:disabled) { transform: translateY(-2px) scale(1.035); }
+  .world-plaque:active:not(:disabled) { transform: scale(.98); }
+  .world-qi-panel { grid-template-columns: 1fr auto; grid-template-rows: auto 5px auto; gap: 5px 12px; min-height: 60px; padding: 6px max(10px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)); }
+  .world-qi-panel__numbers { justify-content: flex-start; gap: 9px; font-size: 9px; }
+  .world-qi-panel__numbers strong { font-size: 12px; }
+  .world-qi-progress { grid-column: 1 / -1; grid-row: 2; height: 5px; }
+  .world-qi-panel p { grid-column: 1 / -1; grid-row: 3; font-size: 9px; }
+  .root-enter-world { min-height: 44px; }
+}
+
+@media (max-width: 380px) {
+  .main-game-hud { grid-template-columns: minmax(78px,1fr) minmax(104px,1.25fr) auto; }
+  .main-game-hud__return { padding-inline: 6px; font-size: 9px; }
+  .world-plaque { width: clamp(54px,17.8vw,68px); }
+  .world-plaque__name { font-size: 10px; }
+  .world-plaque__detail { font-size: 5px; }
+  .world-qi-panel p { font-size: 8px; }
+}
+
+@media (max-width: 760px) and (max-height: 500px) {
+  .main-game-hud { min-height: 38px; padding-block: 2px 4px; }
+  .main-game-world { background-position: center 55%; }
+  .world-plaque-map { grid-template-columns: repeat(6,minmax(0,1fr)); grid-template-rows: minmax(0,1fr); padding: 0 3px; }
+  .world-plaque { width: min(11vw,60px); max-height: 25svh; }
+  .world-plaque--profile { grid-column: 1; grid-row: 1; }
+  .world-plaque--path { grid-column: 2; grid-row: 1; }
+  .world-plaque--root { grid-column: 3; grid-row: 1; }
+  .world-plaque--cultivate { grid-column: 4; grid-row: 1; }
+  .world-plaque--breakthrough { grid-column: 5; grid-row: 1; }
+  .world-plaque--chronicle { grid-column: 6; grid-row: 1; }
+  .world-plaque__name { font-size: clamp(8px,1.8vw,10px); }
+  .world-plaque__detail { font-size: 5px; }
+  .world-qi-panel { min-height: 48px; grid-template-columns: minmax(88px,auto) minmax(60px,1fr) minmax(120px,auto); grid-template-rows: auto; gap: 6px; padding-block: 4px; }
+  .world-qi-progress, .world-qi-panel p { grid-column: auto; grid-row: auto; }
+  .world-qi-panel p { display: grid; justify-content: end; text-align: right; font-size: 8px; }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the game portraits, path banners, scene backdrop, and selected game icon."""
+"""Build game portraits, path banners, scene assets, and the selected game icon."""
 from __future__ import annotations
 
 import sys
@@ -19,11 +19,16 @@ PATH_BANNER_SOURCE_DIR = REFRESH_DIR / "path-banners"
 PATH_BANNER_DIR = ROOT / "public" / "assets" / "paths"
 UI_SOURCE_DIR = REFRESH_DIR / "ui"
 UI_ASSET_DIR = ROOT / "public" / "assets" / "ui"
+MAIN_GAME_SOURCE_DIR = ROOT / "art-style"
 PREVIEW_DIR = ROOT / "artwork" / "previews"
 PATH_CARDS = ("orthodox-card", "demonic-card", "unorthodox-card")
 PATH_BANNERS = ("orthodox-banner", "demonic-banner", "unorthodox-banner")
 UI_ASSETS = {
     "cultivation-scene": ((1672, 941), (1440, 810)),
+}
+MAIN_GAME_ASSETS = {
+    "main-world": ("exec-288e8c1c-25dd-44f1-bb02-8425c8dd6532.png", (1672, 941), (1440, 810)),
+    "world-plaque": ("empty_plaque.png", (765, 2057), (384, 1032)),
 }
 VARIANTS = (
     ("orthodox-male", "Orthodox · Male"),
@@ -111,6 +116,28 @@ def export_ui_assets() -> None:
         optimized.save(UI_ASSET_DIR / f"{stem}.webp", "WEBP", quality=88, method=6)
 
 
+def export_main_game_assets() -> None:
+    UI_ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    for stem, (filename, expected_size, output_size) in MAIN_GAME_ASSETS.items():
+        source_path = MAIN_GAME_SOURCE_DIR / filename
+        if not source_path.is_file():
+            raise FileNotFoundError(f"Missing main-game source image: {source_path}")
+        with Image.open(source_path) as opened:
+            if opened.size != expected_size:
+                raise ValueError(f"{source_path.name} must be {expected_size[0]}x{expected_size[1]}; got {opened.size}")
+            asset = opened.convert("RGBA" if "A" in opened.getbands() else "RGB")
+        if stem == "world-plaque":
+            alpha = asset.getchannel("A")
+            if alpha.getextrema()[0] != 0 or alpha.getextrema()[1] < 200:
+                raise ValueError(f"{source_path.name} must keep its transparent exterior")
+        optimized = asset.resize(output_size, Image.Resampling.LANCZOS)
+        output_path = UI_ASSET_DIR / f"{stem}.webp"
+        if stem == "world-plaque":
+            optimized.save(output_path, "WEBP", lossless=True, method=6, exact=True)
+        else:
+            optimized.save(output_path, "WEBP", quality=90, method=6)
+
+
 def build_contact_sheet(images: list[tuple[str, Image.Image]]) -> None:
     PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
     cell_width, cell_height, gap, margin = 320, 418, 18, 20
@@ -160,8 +187,12 @@ def main() -> None:
         export_ui_assets()
         print(f"Exported {len(UI_ASSETS)} game scene assets.")
         return
+    if sys.argv[1:] == ["--main-game-only"]:
+        export_main_game_assets()
+        print(f"Exported {len(MAIN_GAME_ASSETS)} main-game assets.")
+        return
     if sys.argv[1:]:
-        raise SystemExit("usage: build_art.py [--path-cards-only | --path-banners-only | --ui-assets-only]")
+        raise SystemExit("usage: build_art.py [--path-cards-only | --path-banners-only | --ui-assets-only | --main-game-only]")
 
     images = export_portraits()
     export_path_cards()
