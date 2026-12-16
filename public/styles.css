@@ -470,154 +470,144 @@ button { color: inherit; }
   .art-button { min-height: 48px; }
 }
 
-/* Onboarding uses the Valley HUD material; artwork stays in its own frame. */
-.welcome-plaque, .welcome-notes, .screen-heading, .cultivator-display,
-.creation-panel, .root-header, .root-result-slot, .result-plaque,
-.root-dialog:not(.world-dialog) {
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-line);
-  border-radius: 0;
-  color: var(--ui-text);
-  box-shadow: none;
-}
-.screen-heading, .root-header { padding-inline: clamp(10px,2vw,20px); }
-.screen-heading > div, .root-header > div:first-child { min-width: 0; }
-.welcome-plaque h1, .screen-heading h1, .root-header h1,
-.path-panel__heading h2, .welcome-notes summary,
-.cultivator-display__caption strong, .field-label,
-.choice-fieldset legend, .path-option__name {
-  color: var(--ui-text);
-  text-shadow: none;
-}
-.eyebrow, .screen-lead, .path-panel__heading p, .creation-note,
-.field-meta, .path-option__desc, .cultivator-display__caption > span:last-child,
-.root-header p, .root-affinity, .root-description, .root-history small {
-  color: var(--ui-muted);
-}
-.root-dialog.world-dialog { color-scheme: light; }
-.cultivator-display { background: var(--ui-recess); }
-.creation-panel::before, .cultivator-display::before,
-.portrait-stage__halo, .portrait-stage__brush { display: none; }
-.art-button, .primary-button, .text-button, .root-view .seal-button,
-.choice-card, .step-sigil, .portrait-stage__seal {
-  background: var(--ui-raised);
-  color: var(--ui-text);
-  border: 1px solid var(--ui-line);
-  border-radius: 0;
-  box-shadow: none;
-  text-shadow: none;
-}
-.root-view .seal-button { background: var(--ui-surface); }
-.root-view .seal-button--confirm, .primary-button, .art-button { background: #314438; }
-.art-button:hover, .primary-button:hover:not(:disabled),
-.text-button:hover, .root-view .seal-button:hover:not(:disabled) { background: #3b5143; color: var(--ui-text); box-shadow: none; filter: none; }
-.text-button { padding-inline: 9px; }
-.text-button:hover, .choice-card:hover, .path-option:hover,
-.path-option:has(input:checked) { transform: none; }
-.root-view .seal-button:active:not(:disabled) { box-shadow: none; }
-.cultivator-display__caption {
-  background: var(--ui-surface);
-  border-top: 1px solid var(--ui-line);
-  text-shadow: none;
-}
-.creation-panel input[type="text"] {
-  background: var(--ui-recess);
-  border: 1px solid var(--ui-line);
-  border-radius: 0;
-  color: var(--ui-text);
-  box-shadow: none;
-}
-.creation-panel input[type="text"]::placeholder { color: var(--ui-muted); }
-.creation-panel input[type="text"]:focus { border-color: var(--ui-focus); box-shadow: none; }
-.field-error { color: #ffb7ab; }
-.choice-card { background: var(--ui-recess); }
-.choice-card:has(input:checked) { background: #304338; border-color: var(--accent); color: var(--ui-text); box-shadow: none; }
-.path-option { background: var(--ui-recess); border: 1px solid #454c41; }
-.path-option--orthodox { --option-accent: #abc7b6; }
-.path-option--demonic { --option-accent: #f09a91; }
-.path-option--unorthodox { --option-accent: #9bc5ce; }
-.path-option:has(input:checked) { background: var(--ui-raised); border-color: var(--option-accent); }
-.path-option:has(input:checked) .path-option__art { filter: drop-shadow(0 3px 8px color-mix(in srgb,var(--option-accent) 38%,transparent)); }
-.path-option:has(input:checked) .path-option__name { color: var(--option-accent); }
-.step-track__dot { border-radius: 0; border-color: var(--ui-line); box-shadow: none; }
-.step-track__dot.is-active { box-shadow: none; }
-.step-track__dot.is-complete { background: var(--accent); }
-.step-track__line { background: var(--ui-line); }
-.step-track__line.is-complete { background: var(--accent); }
-.root-result-slot { background: var(--ui-recess); }
-.result-plaque { background: var(--ui-raised); }
-.root-grade { color: color-mix(in srgb,var(--root-color) 45%,var(--ui-text)); }
-.kept-stamp { color: #abc7b6; }
-.root-placeholder { color: var(--ui-muted); }
-.root-placeholder--status {
-  border: 1px solid var(--ui-line);
-  border-radius: 0;
-  background: var(--ui-surface);
-  color: var(--ui-text);
-  box-shadow: none;
-}
-.root-history li { border-color: #58594b; }
-#game:not([data-screen="main"]) :is(button, summary, h1, h2, .root-placeholder):focus-visible,
-#game:not([data-screen="main"]) :is(.choice-card,.path-option):has(input:focus-visible) {
-  outline: 2px solid var(--ui-focus);
-  outline-offset: -3px;
-  box-shadow: none;
-}
-@media (max-width: 760px) {
-  .text-button { padding-inline: 5px; }
-}
-
-/* The Character workshop borrows the reference's icy spirit mirror, not its copy. */
-#game[data-screen="character"] {
-  --creator-ivory: #edf6ff;
-  --creator-silver: #bbcfdf;
-  --creator-accent: #a7e4f2;
-  --creator-line: #728da6;
-  --creator-well: #0b2036;
-  --creator-surface: #102942;
-  --creator-raised: #234765;
-  --creator-frame-ratio: 5 / 6;
-  min-height: 0;
+/* Non-Main ink-wash folios: warmed paper, quiet ink and the local painted mist. */
+#game:is([data-screen="welcome"], [data-screen="character"], [data-screen="root"]):not([hidden]) {
+  --wash-paper: #f4efe3;
+  --wash-raised: #faf6ed;
+  --wash-mist: #e3e7db;
+  --wash-ink: #232b25;
+  --wash-muted: #4e5c52;
+  --wash-jade: #3d5b4b;
+  --wash-jade-dark: #2b4538;
+  --wash-marked: #dce5d7;
+  --wash-rule: #b5baab;
+  --wash-line: #69796a;
+  --wash-seal: #87392f;
+  --wash-focus: #315c4c;
+  color-scheme: light;
+  color: var(--wash-ink);
   background:
-    radial-gradient(ellipse at 34% 27%,#37687e 0,transparent 48%),
-    radial-gradient(ellipse at 73% 68%,#243f62 0,transparent 44%),
-    linear-gradient(170deg,#223d54,#111d37 74%);
+    radial-gradient(ellipse at 48% 30%,#f4efe3 2%,#f4efe3ea 42%,#f4efe3ad 80%,#f4efe37d),
+    url("./assets/ui/main-world.webp") center / cover no-repeat,
+    var(--wash-paper);
 }
-.character-view {
+#game[data-screen="character"] { min-height: 0; }
+.root-dialog.world-dialog { color-scheme: light; }
+
+#game:is([data-screen="welcome"], [data-screen="character"], [data-screen="root"])
+  :is(.welcome-plaque,.welcome-notes,.screen-heading,.creation-panel,.root-header,.root-result-slot,.result-plaque,.root-dialog) {
+  background: var(--wash-raised);
+  color: var(--wash-ink);
+  border: 1px solid var(--wash-rule);
+  border-radius: 0;
+  box-shadow: none;
+}
+#game:is([data-screen="welcome"], [data-screen="character"], [data-screen="root"])
+  :is(.welcome-plaque h1,.welcome-notes summary,.screen-heading h1,.root-header h1,.path-panel__heading h2,.field-label,.choice-fieldset legend,.path-option__name,.cultivator-display__caption strong) {
+  color: var(--wash-ink);
+  text-shadow: none;
+}
+#game:is([data-screen="welcome"], [data-screen="character"], [data-screen="root"])
+  :is(.screen-lead,.path-panel__heading p,.creation-note,.field-meta,.path-option__desc,.cultivator-display__caption > span:last-child,.root-header p,.root-affinity,.root-description,.root-history small,.root-placeholder) {
+  color: var(--wash-muted);
+}
+#game:is([data-screen="character"], [data-screen="root"]) :is(.screen-heading,.root-header) {
+  padding-inline: clamp(10px,2vw,20px);
+  border-top-color: #889381;
+}
+#game:is([data-screen="character"], [data-screen="root"]) :is(.screen-heading,.root-header) > div:first-child { min-width: 0; }
+#game[data-screen="character"] .eyebrow { color: var(--wash-jade); }
+#game[data-screen="welcome"] .welcome-plaque {
+  position: relative;
+  min-height: clamp(106px,19vw,176px);
+  border-block-color: #879180;
+  background: linear-gradient(135deg,#e1e8dba6,transparent 35% 68%,#e5e6d8b8),var(--wash-raised);
+}
+#game[data-screen="welcome"] .welcome-plaque::before {
+  position: absolute;
+  inset: 5px;
+  border-block: 1px solid #a5ae9c;
+  content: "";
+  pointer-events: none;
+}
+#game[data-screen="welcome"] .welcome-plaque::after {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  width: clamp(11px,2vw,19px);
+  aspect-ratio: 1;
+  outline: 1px solid var(--wash-seal);
+  outline-offset: 1px;
+  background: linear-gradient(90deg,transparent 44%,#e4b2a446 44% 57%,transparent 57%),var(--wash-seal);
+  content: "";
+  pointer-events: none;
+}
+#game[data-screen="welcome"] .welcome-notes[open] summary { border-bottom: 1px solid var(--wash-rule); }
+#game[data-screen="welcome"] .welcome-notes[open] ul { padding-top: 8px; }
+#game[data-screen="welcome"] .welcome-notes li { color: var(--wash-ink); }
+#game:is([data-screen="welcome"], [data-screen="character"], [data-screen="root"])
+  :is(.art-button,.primary-button,.seal-button--confirm) {
+  color: #faf6ed;
+  background: var(--wash-jade);
+  border: 1px solid var(--wash-jade-dark);
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+#game:is([data-screen="welcome"], [data-screen="character"], [data-screen="root"])
+  :is(.art-button,.primary-button,.seal-button--confirm):hover:not(:disabled) {
+  background: var(--wash-jade-dark);
+  color: #faf6ed;
+  box-shadow: none;
+  filter: none;
+}
+#game[data-screen="root"] .seal-button:not(.seal-button--confirm),
+#game[data-screen="character"] :is(.text-button,.choice-card) {
+  color: var(--wash-ink);
+  background: var(--wash-raised);
+  border: 1px solid var(--wash-line);
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+#game[data-screen="root"] .seal-button:not(.seal-button--confirm):hover:not(:disabled),
+#game[data-screen="character"] :is(.text-button,.choice-card):hover { background: var(--wash-marked); }
+#game:is([data-screen="welcome"], [data-screen="character"], [data-screen="root"])
+  :is(button,summary,h1,h2,.root-placeholder):focus-visible,
+#game[data-screen="character"] :is(.choice-card,.path-option):has(input:focus-visible) {
+  outline: 2px solid var(--wash-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+#game[data-screen="character"] :is(.choice-card,.path-option):has(input:focus-visible) { outline-offset: -3px; }
+
+/* The existing live portrait sits on a washed study paper, not inside the old aquatic frame. */
+#game[data-screen="character"] .character-view {
   width: min(1120px,100%);
   grid-template-rows: auto minmax(0,1fr) auto;
   gap: clamp(6px,1.2vh,15px);
-  color: var(--creator-ivory);
 }
-.character-view .screen-heading {
+#game[data-screen="character"] .screen-heading {
   min-height: clamp(62px,8.6vh,92px);
-  padding: 7px clamp(12px,2vw,20px);
-  background: #10273e;
-  border-color: #5d7792;
-  box-shadow: 0 4px 20px #070f244d;
+  padding-block: 7px;
 }
-.character-view .screen-heading h1 {
-  color: var(--creator-ivory);
-  font-size: clamp(27px,4.2vw,48px);
-  text-shadow: 0 0 14px #a7e4f23a;
+#game[data-screen="character"] .screen-heading h1 { font-size: clamp(27px,4.2vw,48px); }
+#game[data-screen="character"] .step-sigil {
+  border: 1px solid var(--wash-seal);
+  border-radius: 0;
+  color: var(--wash-seal);
+  background: #f5e6dcbf;
+  box-shadow: none;
 }
-.character-view .eyebrow { color: var(--creator-accent); }
-.character-view .screen-lead { color: var(--creator-silver); }
-.character-view .step-sigil,
-.character-view .text-button {
-  color: var(--creator-ivory);
-  border-color: var(--creator-line);
-  background: #1b3953;
-}
-.character-view .text-button:hover { background: var(--creator-raised); }
-.character-view .creation-layout {
+#game[data-screen="character"] .text-button { padding-inline: 9px; transform: none; }
+#game[data-screen="character"] .creation-layout {
   grid-template-columns: minmax(0,1.06fr) minmax(0,.94fr);
   grid-template-rows: minmax(0,1fr);
   align-items: center;
   gap: clamp(15px,4vw,52px);
   container-type: size;
 }
-.character-view .cultivator-display {
+#game[data-screen="character"] .cultivator-display {
   justify-self: end;
   width: min(100%,calc((100cqh - 55px) * 5 / 6),496px);
   grid-template-rows: auto auto;
@@ -626,194 +616,144 @@ button { color: inherit; }
   background: transparent;
   overflow: visible;
 }
-.character-view .creation-mirror {
+#game[data-screen="character"] :is(.cultivator-display,.creation-panel)::before { display: none; }
+#game[data-screen="character"] .study-portrait {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: var(--creator-frame-ratio);
-  overflow: visible;
+  aspect-ratio: 5 / 6;
+  border: 1px solid var(--wash-rule);
+  background: var(--wash-raised);
   isolation: isolate;
 }
-.creation-mirror__water {
+#game[data-screen="character"] .study-portrait__well {
   position: absolute;
-  inset: 13.2% 16.7% 8.8%;
+  inset: 4%;
   overflow: hidden;
-  border-radius: 22% 22% 25% 25% / 13% 13% 14% 14%;
   background:
-    radial-gradient(ellipse at 54% 2%,#a5d1d4a8 0,#7ac8d06b 17%,transparent 53%),
-    radial-gradient(ellipse at 63% 46%,#436c8a 0,transparent 73%),
-    repeating-linear-gradient(115deg,transparent 0 11%,#b9e7e013 15%,transparent 21%),
-    linear-gradient(180deg,#557c8c 0%,#254b70 44%,#122b52 100%);
+    radial-gradient(ellipse at 50% 28%,#f6f1e3c9,transparent 75%),
+    linear-gradient(180deg,#e1e7d7c9,#c9d3bfa1),
+    url("./assets/ui/main-world.webp") center / cover no-repeat;
 }
-.creation-mirror__water::after {
+#game[data-screen="character"] .study-portrait__well::before {
   position: absolute;
-  z-index: 0;
   inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse at 1% 91%,#546e5b33 0,transparent 35%),
+    radial-gradient(ellipse at 99% 11%,#6a7a6244 0,transparent 38%);
   content: "";
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 21% 57%,#d7f7f665 0 1px,transparent 2px),
-    radial-gradient(ellipse at 81% 39%,#daf8ff63 0 1px,transparent 2px),
-    radial-gradient(ellipse at 74% 76%,#b1efee55 0 1px,transparent 2px),
-    radial-gradient(ellipse at 35% 26%,#daf8ff55 0 1px,transparent 2px);
 }
-.character-view .creation-mirror img {
+#game[data-screen="character"] .study-portrait img {
   position: absolute;
   z-index: 1;
-  inset: 7.5% 0 auto;
+  inset: 3% 0 auto;
   margin-inline: auto;
-  width: 83%;
-  height: 81%;
+  width: 87%;
+  height: 94%;
   max-width: none;
   max-height: none;
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 0 2px #c0f2ff68) drop-shadow(0 9px 18px #07142d9c);
+  filter: drop-shadow(0 8px 12px #273a2b45);
 }
-/* The original 5:6 cutout stays one piece and never sits over a control. */
-.creation-mirror__frame {
+#game[data-screen="character"] .study-portrait__seal {
   position: absolute;
+  right: 7%;
+  bottom: 7%;
   z-index: 2;
-  inset: 0;
-  background: url("./assets/ui/character-spirit-mirror-frame.png") center / contain no-repeat;
-  filter: drop-shadow(0 0 12px #91d5ef4f);
+  display: grid;
+  width: clamp(19px,3vw,30px);
+  aspect-ratio: 1;
+  place-items: center;
+  outline: 1px solid var(--wash-seal);
+  outline-offset: 1px;
+  color: #fff7eb;
+  background: var(--wash-seal);
+  font: 400 clamp(12px,1.6vw,19px)/1 var(--brush-font);
   pointer-events: none;
 }
-.creation-mirror__shoal {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: #153e62;
-  opacity: .45;
-  pointer-events: none;
-}
-.creation-mirror__inscription {
-  position: absolute;
-  z-index: 3;
-  top: 25%;
-  right: 4.8%;
-  color: #d6f8ff;
-  font: 600 clamp(8px,1vw,12px)/1.15 var(--body-font);
-  letter-spacing: .13em;
-  text-shadow: 0 0 7px #44b6ed,0 1px 3px #163c59;
-  text-transform: uppercase;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  pointer-events: none;
-}
-.character-view .portrait-stage__seal { display: none; }
-.character-view .cultivator-display__caption {
+#game[data-screen="character"] .cultivator-display__caption {
   position: relative;
   justify-self: center;
-  width: 84%;
+  width: 88%;
   min-height: 44px;
   margin-top: 3px;
   padding-block: 4px;
-  border: 1px solid #627f99;
-  background: #102941;
-  color: var(--creator-ivory);
+  border: 1px solid var(--wash-rule);
+  background: var(--wash-raised);
+  text-shadow: none;
 }
-.character-view .cultivator-display__caption strong {
+#game[data-screen="character"] .cultivator-display__caption strong {
   max-width: 100%;
   overflow: hidden;
-  color: var(--creator-ivory);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.character-view .path-caption { color: var(--creator-accent); }
-.character-view .cultivator-display__caption > span:last-child { color: var(--creator-silver); }
-.character-view .creation-panel {
+#game[data-screen="character"] .path-caption { color: var(--wash-jade); }
+#game[data-screen="character"] .creation-panel {
   justify-self: start;
   width: min(100%,475px);
-  align-self: center;
   max-height: none;
   padding: clamp(15px,3vw,32px);
-  border-color: var(--creator-line);
-  color: var(--creator-ivory);
-  background: var(--creator-surface);
-  box-shadow: 0 0 0 3px #85bdd831,0 12px 40px #0411247d;
 }
-.character-view .creation-panel::before {
-  z-index: 0;
-  display: block;
-  inset: 4px;
-  border: 1px solid #c4e7f32c;
+#game[data-screen="character"] .creation-panel input[type="text"] {
+  color: var(--wash-ink);
+  border: 1px solid var(--wash-line);
   border-radius: 0;
-  background: none;
-  filter: none;
+  background: #fffaf0;
+  box-shadow: none;
 }
-.character-view .field-label,
-.character-view .choice-fieldset legend,
-.character-view .path-panel__heading h2,
-.character-view .path-option__name { color: var(--creator-ivory); }
-.character-view .creation-panel input[type="text"] {
-  color: var(--creator-ivory);
-  border-color: #728ca6;
-  background: var(--creator-well);
+#game[data-screen="character"] .creation-panel input[type="text"]::placeholder { color: var(--wash-muted); }
+#game[data-screen="character"] .creation-panel input[type="text"]:focus {
+  outline: 2px solid var(--wash-focus);
+  outline-offset: 1px;
 }
-.character-view .creation-panel input[type="text"]::placeholder,
-.character-view .field-meta,
-.character-view .path-panel__heading p,
-.character-view .path-option__desc,
-.character-view .creation-note { color: var(--creator-silver); }
-.character-view .field-error { color: #ffd4d3; overflow-wrap: anywhere; }
-.character-view .choice-card,
-.character-view .path-option {
-  background: var(--creator-well);
-  border-color: #617b96;
-  color: var(--creator-ivory);
+#game[data-screen="character"] .field-error { color: var(--wash-seal); overflow-wrap: anywhere; }
+#game[data-screen="character"] .path-option {
+  color: var(--wash-ink);
+  background: #f4f1e6;
+  border: 1px solid var(--wash-rule);
+  transform: none;
 }
-.character-view .choice-card:has(input:checked),
-.character-view .path-option:has(input:checked) {
-  background: var(--creator-raised);
-  border-color: var(--creator-accent);
-  color: var(--creator-ivory);
-  box-shadow: inset 0 -2px var(--creator-accent);
+#game[data-screen="character"] :is(.choice-card,.path-option):has(input:checked) {
+  color: var(--wash-ink);
+  background: var(--wash-marked);
+  border-color: var(--wash-jade);
+  box-shadow: inset 0 -2px var(--wash-jade);
+  transform: none;
 }
-.character-view .path-option:has(input:checked) .path-option__name { color: var(--creator-accent); }
-.character-view :is(.choice-card,.path-option):has(input:checked)::after {
+#game[data-screen="character"] .path-option:has(input:checked) .path-option__name { color: var(--wash-jade-dark); }
+#game[data-screen="character"] .path-option:has(input:checked) .path-option__art { filter: drop-shadow(0 3px 5px #283b2c38); }
+#game[data-screen="character"] :is(.choice-card,.path-option):has(input:checked)::after {
   position: absolute;
   top: 6px;
   right: 7px;
   width: 8px;
   height: 4px;
-  border-bottom: 2px solid var(--creator-accent);
-  border-left: 2px solid var(--creator-accent);
+  border-bottom: 2px solid var(--wash-jade-dark);
+  border-left: 2px solid var(--wash-jade-dark);
   content: "";
   pointer-events: none;
   transform: rotate(-45deg);
 }
-.character-view .path-option__art { max-height: min(23vh,182px); }
-.character-view .primary-button {
-  color: var(--creator-ivory);
-  border-color: #8bbdd6;
-  background: linear-gradient(180deg,#35617f,#223e5d);
-}
-.character-view .primary-button:hover { background: #3a6586; }
-.character-view .creation-panel input[type="text"]:focus {
-  border-color: var(--creator-accent);
-  box-shadow: 0 0 0 1px var(--creator-accent);
-}
-#game[data-screen="character"] :is(button,h1):focus-visible,
-#game[data-screen="character"] :is(.choice-card,.path-option):has(input:focus-visible) {
-  outline-color: var(--creator-accent);
-}
-.character-view .step-track { margin: 0 auto; }
-.character-view .step-track__dot { border-color: #8aa8c0; }
-.character-view .step-track__dot.is-active,
-.character-view .step-track__dot.is-complete { background: var(--creator-accent); }
-.character-view .step-track__line { background: #6986a2; }
-.character-view .step-track__line.is-complete { background: var(--creator-accent); }
+#game[data-screen="character"] .path-option__art { max-height: min(23vh,182px); }
+#game[data-screen="character"] .step-track { margin: 0 auto; }
+#game[data-screen="character"] .step-track__dot { border-color: var(--wash-line); border-radius: 0; box-shadow: none; }
+#game[data-screen="character"] .step-track__dot.is-active { border-color: var(--wash-seal); background: var(--wash-seal); }
+#game[data-screen="character"] .step-track__dot.is-complete,
+#game[data-screen="character"] .step-track__line.is-complete { background: var(--wash-jade); }
+#game[data-screen="character"] .step-track__line { background: var(--wash-rule); }
 @media (min-width: 761px) {
-  .character-view .creation-panel { max-height: calc(100cqh - 10px); overflow-y: auto; overscroll-behavior: contain; }
+  #game[data-screen="character"] .creation-panel { max-height: calc(100cqh - 10px); overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-width: 760px) and (orientation: landscape) {
-  .character-view .creation-panel { max-height: calc(100cqh - 6px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 13px; }
-  .character-view .path-option__art { max-height: 18vh; }
+  #game[data-screen="character"] .creation-panel { max-height: calc(100cqh - 6px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 13px; }
+  #game[data-screen="character"] .path-option__art { max-height: 18vh; }
 }
 @media (max-width: 900px) {
-  :root[data-game-layout="ios"] .character-view {
+  :root[data-game-layout="ios"] #game[data-screen="character"] .character-view {
     grid-template-rows: auto auto auto;
     align-content: start;
     min-height: 0;
@@ -821,35 +761,50 @@ button { color: inherit; }
     overscroll-behavior-y: contain;
     padding-bottom: 4px;
   }
-  :root[data-game-layout="ios"] .character-view .creation-layout {
+  :root[data-game-layout="ios"] #game[data-screen="character"] .creation-layout {
     grid-template-columns: minmax(0,1fr);
     grid-template-rows: auto auto;
     gap: 8px;
     container-type: normal;
     overflow: visible;
   }
-  :root[data-game-layout="ios"] .character-view .cultivator-display {
+  :root[data-game-layout="ios"] #game[data-screen="character"] .cultivator-display {
     width: min(91%,calc(var(--app-viewport-height,100dvh) * .385),324px);
     justify-self: center;
   }
-  :root[data-game-layout="ios"] .character-view .creation-panel {
+  :root[data-game-layout="ios"] #game[data-screen="character"] .creation-panel {
     justify-self: center;
     width: min(calc(100% - 8px),455px);
     padding: 12px 14px;
     max-height: none;
     overflow: visible;
   }
-  :root[data-game-layout="ios"] .character-view .creation-panel input[type="text"] { font-size: 16px; }
-  :root[data-game-layout="ios"] .character-view .path-option__art { max-height: min(15svh,110px); }
-  :root[data-game-layout="ios"] .character-view .portrait-stage{ grid-row: auto; }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .creation-panel input[type="text"] { font-size: 16px; }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .path-option__art { max-height: min(15svh,110px); }
 }
 @media (max-width: 900px) and (max-height: 640px) {
-  :root[data-game-layout="ios"] .character-view .screen-heading { min-height: 49px; }
-  :root[data-game-layout="ios"] .character-view .creation-panel { padding-block: 9px; }
-  :root[data-game-layout="ios"] .character-view .cultivator-display { width: min(76%,calc(var(--app-viewport-height,100dvh) * .333),215px); }
-  :root[data-game-layout="ios"] .character-view .cultivator-display__caption { min-height: 37px; }
-  :root[data-game-layout="ios"] .character-view .path-option__art { max-height: 12svh; }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .screen-heading { min-height: 49px; }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .creation-panel { padding-block: 9px; }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .cultivator-display { width: min(76%,calc(var(--app-viewport-height,100dvh) * .333),215px); }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .cultivator-display__caption { min-height: 37px; }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .path-option__art { max-height: 12svh; }
 }
+
+#game[data-screen="root"] .root-result-slot {
+  background: radial-gradient(ellipse at 52% 42%,#faf6ed,#e0e6d6 100%);
+}
+#game[data-screen="root"] .result-plaque { background: var(--wash-raised); border-top-color: var(--wash-line); }
+#game[data-screen="root"] .root-grade { color: var(--wash-jade-dark); }
+#game[data-screen="root"] .kept-stamp { color: var(--wash-seal); }
+#game[data-screen="root"] .root-placeholder--status {
+  background: var(--wash-raised);
+  border: 1px solid var(--wash-rule);
+  border-radius: 0;
+  box-shadow: none;
+}
+#game[data-screen="root"] .root-history li { border-color: var(--wash-rule); }
+#game[data-screen="root"] .root-setting input { accent-color: var(--wash-jade); }
+#game[data-screen="root"] .root-seal { --ui-focus: #746948; }
 
 /* A rerolled root is already committed while this short seal draws itself. */
 .root-seal {
