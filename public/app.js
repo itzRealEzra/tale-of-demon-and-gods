@@ -22,15 +22,6 @@ const ROOT_POOL = Object.freeze([
   { id: "star", color: "#654884", name: "Primordial Star Root", grade: "Mythic", affinity: "Void · Stars", chance: 0.5, description: "An ancient light wakes beyond the reach of ordinary senses." },
 ]);
 
-const REALMS = Object.freeze([
-  { name: "Mortal Realm", breakthroughQi: 100 },
-  { name: "Qi Condensation Realm", breakthroughQi: 250 },
-  { name: "Foundation Establishment Realm", breakthroughQi: 500 },
-  { name: "Golden Core Realm", breakthroughQi: 1000 },
-  { name: "Nascent Soul Realm", breakthroughQi: 2500 },
-  { name: "Spirit Transformation Realm", breakthroughQi: null },
-]);
-
 const state = {
   screen: "welcome",
   characterStep: "identity",
@@ -43,12 +34,7 @@ const state = {
   pending: null,
   history: [],
   skipReveal: false,
-  qi: 0,
   spiritStones: 0,
-  realmIndex: 0,
-  cultivating: false,
-  cultivationTimer: null,
-  lastCultivationTick: 0,
   valleyCamera: 0.5,
 };
 
@@ -74,7 +60,7 @@ function syncLandscapeAvailability(event) {
     app.inert = false;
     const target = previousLandscapeFocus?.isConnected && !previousLandscapeFocus.disabled
       ? previousLandscapeFocus
-      : app.querySelector("h1, .main-game-hud__realm");
+      : app.querySelector("h1, .main-game-world");
     target?.focus({ preventScroll: true });
     previousLandscapeFocus = null;
   }
@@ -280,18 +266,6 @@ function renderRoot() {
     </section>`;
 }
 
-function currentRealm() {
-  return REALMS[state.realmIndex];
-}
-
-function qiPerSecond() {
-  return state.root ? 1 + (rootRank(state.root) - 1) * 0.5 : 0;
-}
-
-function formatQi(value) {
-  return Number(value.toFixed(1)).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-}
-
 function renderMarketPlaque() {
   return `<button class="world-plaque world-plaque--market" type="button" data-action="world-market" aria-label="Open Market">
     <img src="./assets/ui/world-plaque.webp" alt="" width="384" height="1032" draggable="false">
@@ -300,31 +274,21 @@ function renderMarketPlaque() {
 }
 
 function renderMain() {
-  const realm = currentRealm();
-  const nextBreakthrough = realm.breakthroughQi === null ? "MAX" : realm.breakthroughQi;
-  const active = state.cultivating;
   return `
     <section class="main-game-view" aria-label="Cultivation world">
       <header class="main-game-hud">
-        <div class="main-game-hud__stones"><img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stone-rail-icon.png" alt=""><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
-        <button class="main-game-hud__realm" type="button" data-action="world-breakthrough" aria-label="Current Realm: ${realm.name}. Tap to attempt breakthrough"><small>Current Realm</small><strong data-hud-realm>${realm.name}</strong></button>
-        <div class="main-game-hud__qi"><small>Inner Sea · Qi</small><strong><span data-hud-qi>${formatQi(state.qi)}</span> / <span data-hud-qi-needed>${nextBreakthrough}</span></strong><span class="main-game-hud__rate"><span data-hud-qi-rate>${formatQi(qiPerSecond())}</span> Qi / sec</span></div>
+        <div class="main-game-hud__stones"><img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stones-celadon.png" alt=""><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
       </header>
-      <div class="main-game-world" role="region" aria-label="Mountain valley. Drag left or right, or use the arrow buttons to explore." style="--valley-camera:${state.valleyCamera}">
+      <div class="main-game-world" role="region" tabindex="0" aria-label="Mountain valley. Drag or use the left and right arrow keys to move the painting when space allows." style="--valley-camera:${state.valleyCamera}">
         <div class="world-landscape">
           <img class="world-landscape__art" src="./assets/ui/main-world.webp" alt="" width="1440" height="810" draggable="false">
           <nav class="world-plaque-map" aria-label="Valley locations">
             ${renderMarketPlaque()}
           </nav>
         </div>
-        <button class="world-pan-button world-pan-button--previous" type="button" data-action="world-slide-previous" aria-label="Pan valley left" ${state.valleyCamera === 0 ? "disabled" : ""}><</button>
-        <button class="world-pan-button world-pan-button--next" type="button" data-action="world-slide-next" aria-label="Pan valley right" ${state.valleyCamera === 1 ? "disabled" : ""}>></button>
       </div>
       <footer class="world-cultivation-bar">
-        <button class="cultivate-button${active ? " is-cultivating" : ""}" type="button" data-action="world-cultivate" aria-label="${active ? "Cultivation active" : "Start cultivating"}; ${formatQi(qiPerSecond())} Qi per second" aria-pressed="${active}" ${active ? "disabled" : ""}>
-          <img src="./assets/ui/cultivate-rail-icon.png" alt="" width="768" height="768">
-          <span class="visually-hidden">Cultivate</span>
-        </button>
+        <span class="cultivate-slot" aria-hidden="true"></span>
       </footer>
       <dialog class="root-dialog world-dialog" id="world-dialog" aria-labelledby="world-dialog-title"></dialog>
     </section>`;
@@ -359,88 +323,31 @@ function openMarketDialog(trigger) {
   showGameDialog(dialog, trigger);
 }
 
-function syncMainGameUi() {
-  if (state.screen !== "main") return;
-  const realm = currentRealm();
-  const threshold = realm.breakthroughQi;
-  app.querySelector("[data-hud-stones]").textContent = String(state.spiritStones);
-  app.querySelector("[data-hud-realm]").textContent = realm.name;
-  app.querySelector(".main-game-hud__realm").setAttribute("aria-label", "Current Realm: " + realm.name + ". Tap to attempt breakthrough");
-  app.querySelector("[data-hud-qi]").textContent = formatQi(state.qi);
-  app.querySelector("[data-hud-qi-needed]").textContent = threshold === null ? "MAX" : String(threshold);
-  app.querySelector("[data-hud-qi-rate]").textContent = formatQi(qiPerSecond());
-  const cultivate = app.querySelector(".cultivate-button");
-  if (state.cultivating && document.activeElement === cultivate) {
-    app.querySelector(".main-game-hud__realm").focus({ preventScroll: true });
-  }
-  cultivate.disabled = state.cultivating;
-  cultivate.setAttribute("aria-pressed", String(state.cultivating));
-  cultivate.setAttribute("aria-label", (state.cultivating ? "Cultivation active" : "Start cultivating") + "; " + formatQi(qiPerSecond()) + " Qi per second");
-  cultivate.classList.toggle("is-cultivating", state.cultivating);
+function valleyTravel(world) {
+  const artwork = world.querySelector(".world-landscape");
+  return Math.max(0, world.getBoundingClientRect().width - artwork.getBoundingClientRect().width);
 }
 
-function setValleyCamera(position, announcePosition = false) {
+function setValleyCamera(position) {
   const camera = Math.max(0, Math.min(1, position));
   if (camera === state.valleyCamera) return;
-  const movedLeft = camera < state.valleyCamera;
   state.valleyCamera = camera;
-  const world = app.querySelector(".main-game-world");
-  world.style.setProperty("--valley-camera", camera);
-  const previous = world.querySelector("[data-action='world-slide-previous']");
-  const next = world.querySelector("[data-action='world-slide-next']");
-  const focused = document.activeElement;
-  previous.disabled = camera === 0;
-  next.disabled = camera === 1;
-  if (previous.disabled && focused === previous) next.focus({ preventScroll: true });
-  if (next.disabled && focused === next) previous.focus({ preventScroll: true });
-  if (announcePosition) {
-    announce(camera === 0 ? "Left edge of the valley." : camera === 1 ? "Right edge of the valley." : "Valley panned " + (movedLeft ? "left." : "right."));
-  }
+  app.querySelector(".main-game-world").style.setProperty("--valley-camera", camera);
 }
 
-function startCultivating() {
-  if (state.cultivating || !state.kept || !state.root) return;
-  state.cultivating = true;
-  state.lastCultivationTick = performance.now();
-  state.cultivationTimer = window.setInterval(() => {
-    if (!state.cultivating) return;
-    const now = performance.now();
-    const elapsedSeconds = Math.max(0, now - state.lastCultivationTick) / 1000;
-    state.lastCultivationTick = now;
-    state.qi += qiPerSecond() * elapsedSeconds;
-    syncMainGameUi();
-  }, 250);
-  syncMainGameUi();
-  announce("Cultivation started. Qi is gathering each second.");
-}
+const valleySizeObserver = new ResizeObserver(([entry]) => {
+  endValleyDrag();
+  entry.target.classList.toggle("can-pan", valleyTravel(entry.target) > 1);
+});
 
-function openBreakthroughDialog(trigger) {
-  const dialog = app.querySelector("#world-dialog");
-  const realm = currentRealm();
-  const nextRealm = REALMS[state.realmIndex + 1];
-  const title = nextRealm ? `Break through to ${nextRealm.name}?` : "Realm mastered";
-  const cost = realm.breakthroughQi;
-  const canBreakThrough = cost !== null && state.qi >= cost;
-  const action = canBreakThrough
-    ? `<button class="primary-button world-dialog__confirm" type="button" data-action="confirm-breakthrough">Spend ${cost} Qi · Advance</button>`
-    : cost === null
-      ? "<p>You have reached the highest realm currently shown.</p>"
-      : `<p>You need ${cost} Qi to attempt this breakthrough. Current Qi: ${formatQi(state.qi)}.</p>`;
-  dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form><h2 id="world-dialog-title">${title}</h2><p>Current realm: ${realm.name}</p>${cost === null ? "" : `<p>Required: ${cost} Qi · Available: ${formatQi(state.qi)} Qi</p>`}${action}`;
-  showGameDialog(dialog, trigger);
-}
-
-function completeBreakthrough() {
-  const realm = currentRealm();
-  const cost = realm.breakthroughQi;
-  if (cost === null || state.qi < cost || !REALMS[state.realmIndex + 1]) return;
-  const nextRealm = REALMS[state.realmIndex + 1];
-  state.qi -= cost;
-  state.realmIndex += 1;
-  app.querySelector("#world-dialog").close();
-  syncMainGameUi();
-  announce("Breakthrough complete. You have entered the " + nextRealm.name + ".");
-}
+app.addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || app.inert || app.querySelector("dialog[open]")) return;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const world = event.target.closest(".main-game-world");
+  if (!world || valleyTravel(world) <= 1) return;
+  event.preventDefault();
+  setValleyCamera(state.valleyCamera + (event.key === "ArrowLeft" ? -.25 : .25));
+});
 
 function openRootDialog(kind, trigger) {
   const dialog = app.querySelector("#root-dialog");
@@ -775,26 +682,15 @@ document.addEventListener("click", (event) => {
       if (!state.kept || !state.root) return;
       state.screen = "main";
       render();
-      app.querySelector(state.cultivating ? ".main-game-hud__realm" : ".cultivate-button").focus({ preventScroll: true });
-      announce("The cultivation valley opens. Swipe left or right to explore.");
+      {
+        const world = app.querySelector(".main-game-world");
+        valleySizeObserver.observe(world);
+        world.focus({ preventScroll: true });
+      }
+      announce("The Valley opens.");
       break;
     case "world-market":
       openMarketDialog(button);
-      break;
-    case "world-cultivate":
-      startCultivating();
-      break;
-    case "world-breakthrough":
-      openBreakthroughDialog(button);
-      break;
-    case "world-slide-previous":
-      setValleyCamera(state.valleyCamera - 0.25, true);
-      break;
-    case "world-slide-next":
-      setValleyCamera(state.valleyCamera + 0.25, true);
-      break;
-    case "confirm-breakthrough":
-      completeBreakthrough();
       break;
   }
 });
@@ -847,9 +743,8 @@ app.addEventListener("pointerdown", (event) => {
   if (portraitGameQuery.matches || app.querySelector("dialog[open]")) return;
   if (state.screen === "main") {
     const world = event.target.closest(".main-game-world");
-    if (!world || event.target.closest(".world-pan-button")) return;
-    const travel = world.querySelector(".world-landscape").getBoundingClientRect().width - world.clientWidth;
-    if (travel <= 0) return;
+    if (!world) return;
+    const travel = valleyTravel(world);
     valleyDrag = {
       world, pointerId: event.pointerId, x: event.clientX, y: event.clientY, travel,
       marker: event.target.closest(".world-plaque"), moved: false, dragging: false,
@@ -874,14 +769,14 @@ document.addEventListener("pointermove", (event) => {
   if (!drag.dragging) {
     const dy = event.clientY - drag.y;
     if (Math.hypot(dx, dy) >= 8) drag.moved = true;
-    if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
+    if (drag.travel <= 1 || Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
     drag.dragging = true;
     drag.moved = true;
     drag.world.setPointerCapture(event.pointerId);
     drag.world.classList.add("is-dragging");
   }
   // Use each motion delta, so reversing at an edge pans immediately.
-  setValleyCamera(state.valleyCamera - dx / drag.travel);
+  setValleyCamera(state.valleyCamera + dx / drag.travel);
   drag.x = event.clientX;
 });
 
@@ -927,14 +822,6 @@ app.addEventListener("click", (event) => {
   event.preventDefault();
   event.stopPropagation();
 }, true);
-
-app.addEventListener("focusin", (event) => {
-  const marker = event.target.closest(".world-plaque");
-  if (!marker || !marker.matches(":focus-visible")) return;
-  const world = marker.closest(".main-game-world").getBoundingClientRect();
-  const plaque = marker.getBoundingClientRect();
-  if (plaque.left < world.left + 8 || plaque.right > world.right - 8) setValleyCamera(0.5);
-});
 
 render();
 if (portraitGameQuery.matches) syncLandscapeAvailability(portraitGameQuery);
