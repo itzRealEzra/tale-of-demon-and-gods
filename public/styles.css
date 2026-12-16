@@ -806,6 +806,406 @@ button { color: inherit; }
 #game[data-screen="root"] .root-setting input { accent-color: var(--wash-jade); }
 #game[data-screen="root"] .root-seal { --ui-focus: #746948; }
 
+
+
+/* Title screen: the painted Valley is the stage, not a card backdrop. */
+#game[data-screen="welcome"]:not([hidden]) {
+  background:
+    linear-gradient(90deg,#ece9dbf7 0%,#e4e9dad1 24%,#e3e8d53d 54%,#1b342617 100%),
+    url("./assets/ui/main-world.webp") 58% center / cover no-repeat,
+    var(--wash-paper);
+}
+#game[data-screen="welcome"] .welcome-view {
+  width: 100%;
+  justify-items: start;
+}
+#game[data-screen="welcome"] .welcome-panel {
+  width: min(88%,430px);
+  justify-items: start;
+  margin-inline-start: clamp(18px,10vw,190px);
+  padding: 0;
+  gap: clamp(19px,4vh,41px);
+}
+#game[data-screen="welcome"] .welcome-plaque {
+  display: block;
+  min-height: 0;
+  padding: 0 25px 0 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+#game[data-screen="welcome"] .welcome-plaque::before { content: none; }
+#game[data-screen="welcome"] .welcome-plaque::after {
+  top: 3px;
+  right: 2px;
+  bottom: auto;
+  width: 13px;
+  background: var(--wash-seal);
+}
+#game[data-screen="welcome"] .welcome-plaque h1 {
+  max-width: 7.1em;
+  font-size: clamp(38px,5.6vw,78px);
+  line-height: .93;
+  text-wrap: initial;
+  text-shadow: 0 1px 1px #faf3deb3;
+}
+#game[data-screen="welcome"] .title-menu { width: min(100%,266px); }
+#game[data-screen="welcome"] .title-menu .welcome-continue {
+  justify-content: start;
+  width: 100%;
+  min-height: 52px;
+  padding-inline: 15px;
+  border-color: #617566;
+  border-inline-start: 3px solid #f0d9a1;
+  background: linear-gradient(94deg,#243e34,#2c4438 86%,#384b3e);
+  box-shadow: 0 3px 13px #22392b2c,inset 0 0 0 2px #f1eed51f;
+  font: 400 clamp(24px,3.5vw,32px)/1 var(--brush-font);
+  text-align: start;
+}
+#game[data-screen="welcome"] .title-menu .welcome-continue:hover {
+  background: #324f40;
+  box-shadow: inset 0 0 0 2px #f1eed53b;
+}
+#game[data-screen="welcome"] .title-menu__cursor {
+  width: 7px;
+  height: 7px;
+  margin-inline: 3px 4px;
+  border-block-start: 2px solid #f0d9a1;
+  border-inline-end: 2px solid #f0d9a1;
+  rotate: 45deg;
+}
+#game[data-screen="welcome"] .title-utilities {
+  position: absolute;
+  z-index: 3;
+  inset-inline-start: clamp(4px,3vw,60px);
+  inset-block-end: clamp(5px,3vh,30px);
+}
+#game[data-screen="welcome"] .welcome-notes {
+  position: relative;
+  width: fit-content;
+  padding: 0;
+  background: #f0ecdfdb;
+  border-color: #728273;
+}
+#game[data-screen="welcome"] .welcome-notes summary {
+  min-height: 44px;
+  padding-inline: 11px;
+  border: 0;
+  font: 600 12px/1.2 var(--body-font);
+}
+#game[data-screen="welcome"] .welcome-notes summary:hover { background: var(--wash-marked); }
+#game[data-screen="welcome"] .welcome-notes[open] ul {
+  position: absolute;
+  inset-block-end: calc(100% + 5px);
+  inset-inline-start: 0;
+  width: min(340px,calc(100vw - 36px));
+  max-height: min(144px,38dvh);
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid #728273;
+  background: var(--wash-raised);
+  box-shadow: 0 5px 15px #22392b24;
+  text-align: start;
+}
+#game[data-screen="welcome"] .welcome-notes li { font-size: 13px; }
+
+/* One character-selection surface: field notes dock against the live stage. */
+#game[data-screen="character"]:not([hidden]) {
+  background:
+    linear-gradient(100deg,#e4ead9be 2%,#f0ecdf73 49%,#eceadddc 83%),
+    url("./assets/ui/main-world.webp") 50% 53% / cover no-repeat,
+    var(--wash-paper);
+}
+#game[data-screen="character"] .character-view {
+  width: min(1280px,100%);
+  grid-template-rows: auto minmax(0,1fr);
+}
+#game[data-screen="character"] .screen-heading {
+  min-height: clamp(58px,8vh,75px);
+  padding: 6px clamp(4px,1vw,16px);
+  border: 0;
+  border-block-end: 1px solid #849481;
+  background: transparent;
+}
+#game[data-screen="character"] .screen-heading h1 {
+  font-size: clamp(27px,4vw,47px);
+  line-height: 1.06;
+}
+#game[data-screen="character"] .step-track {
+  justify-content: start;
+  gap: 5px;
+  width: auto;
+  min-height: 14px;
+  margin: 0 0 2px 1px;
+}
+#game[data-screen="character"] .step-track__count {
+  margin-inline-start: 4px;
+  color: var(--wash-jade-dark);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  font-variant-numeric: tabular-nums;
+}
+#game[data-screen="character"] .step-track__line { width: 12px; background: #7b897b; }
+#game[data-screen="character"] .screen-heading .back-button {
+  min-height: 44px;
+  border-top: 0;
+  border-right: 0;
+  border-left: 0;
+  border-bottom-color: #859284;
+  background: #f2eee3b8;
+  font-size: 12px;
+}
+#game[data-screen="character"] .creation-layout {
+  grid-template-columns: minmax(0,1.24fr) minmax(0,.76fr);
+  gap: clamp(14px,3vw,38px);
+}
+#game[data-screen="character"] .cultivator-display {
+  align-self: stretch;
+  justify-self: center;
+  width: min(100%,640px);
+  grid-template-rows: minmax(0,1fr) auto;
+}
+#game[data-screen="character"] .study-portrait {
+  min-height: 0;
+  aspect-ratio: auto;
+  border: 0;
+  background: none;
+}
+#game[data-screen="character"] .study-portrait__well {
+  inset: 0;
+  background:
+    linear-gradient(#63786d,#63786d) left 3% top 10% / 16px 1px,
+    linear-gradient(#63786d,#63786d) left 3% top 10% / 1px 16px,
+    linear-gradient(#63786d,#63786d) right 3% top 10% / 16px 1px,
+    linear-gradient(#63786d,#63786d) right 3% top 10% / 1px 16px,
+    linear-gradient(#63786d,#63786d) left 3% bottom 9% / 16px 1px,
+    linear-gradient(#63786d,#63786d) left 3% bottom 9% / 1px 16px,
+    linear-gradient(#63786d,#63786d) right 3% bottom 9% / 16px 1px,
+    linear-gradient(#63786d,#63786d) right 3% bottom 9% / 1px 16px,
+    radial-gradient(ellipse at 50% 52%,#f9efdbd9 0%,#dce6d6ad 45%,#e5e9de3b 65%,transparent 74%);
+  background-repeat: no-repeat;
+}
+#game[data-screen="character"] .study-portrait__well::before { display: none; }
+#game[data-screen="character"] .study-portrait img {
+  inset: 1% 0 auto;
+  width: 94%;
+  height: 98%;
+  filter: drop-shadow(0 9px 12px #273a2b51);
+}
+#game[data-screen="character"] .study-portrait__seal { right: 10%; bottom: 11%; }
+#game[data-screen="character"] .cultivator-display__caption {
+  position: relative;
+  inset: auto;
+  width: min(88%,350px);
+  margin-top: 0;
+  padding-block: 4px;
+  border: 0;
+  border-block: 1px solid #859284;
+  background: linear-gradient(90deg,#f0eee116,#f0eee1e0 24% 76%,#f0eee116);
+}
+#game[data-screen="character"] .creation-panel {
+  width: min(100%,480px);
+  padding: clamp(11px,2vw,22px);
+  border-color: #8e9a89;
+  border-block-start: 3px solid #536c5a;
+  background: #f3efe3ef;
+  scrollbar-width: thin;
+}
+#game[data-screen="character"] .creation-panel input[type="text"] { min-height: 44px; }
+#game[data-screen="character"] .choice-card { font-size: 13px; }
+#game[data-screen="character"] .choice-card,
+#game[data-screen="character"] .form-submit { min-height: 44px; }
+#game[data-screen="character"] .form-submit { margin-top: 10px; }
+#game[data-screen="character"] .choice-row,
+#game[data-screen="character"] .path-options { gap: 5px; }
+#game[data-screen="character"] .path-option {
+  padding: 3px 2px 4px;
+  border-color: #7b897a;
+  background: #f4f2e7;
+}
+#game[data-screen="character"] .path-option:hover { background: var(--wash-mist); }
+#game[data-screen="character"] .path-option__name { font-size: clamp(14px,2.3vw,23px); }
+#game[data-screen="character"] .path-option__desc { letter-spacing: 0; }
+#game[data-screen="character"] .path-option__art { max-height: min(20vh,148px); }
+
+/* The ritual stage keeps actions close to the emblem and puts utilities in its rail. */
+#game[data-screen="root"] .root-view {
+  width: min(1120px,100%);
+  gap: 3px;
+}
+#game[data-screen="root"] .root-header {
+  min-height: 54px;
+  padding: 3px clamp(4px,1vw,16px);
+  border: 0;
+  border-block-end: 1px solid #849481;
+  background: transparent;
+}
+#game[data-screen="root"] .root-header h1 { font-size: clamp(24px,4.2vw,45px); }
+#game[data-screen="root"] .root-header p { margin-top: 1px; font-variant-numeric: tabular-nums; }
+#game[data-screen="root"] .root-toolbar { gap: 4px; }
+#game[data-screen="root"] .root-toolbar .seal-button:not(.seal-button--confirm) {
+  background: #f2eee3b8;
+  border-color: #849481;
+}
+#game[data-screen="root"] .root-toolbar .seal-button svg { width: 19px; height: 19px; }
+#game[data-screen="root"] .root-toolbar .seal-button:hover:not(:disabled) { background: var(--wash-marked); }
+#game[data-screen="root"] .root-layout {
+  align-items: center;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+#game[data-screen="root"] .root-panel {
+  justify-content: center;
+  width: min(94%,824px);
+  height: min(100%,600px);
+  gap: clamp(4px,1.3vh,14px);
+  padding-block: 3px 7px;
+}
+#game[data-screen="root"] .root-result-slot {
+  flex: 1 1 auto;
+  border: 0;
+  background: radial-gradient(ellipse at 50% 48%,#f9f4e7c9 0%,#e0e6d666 55%,transparent 75%);
+}
+#game[data-screen="root"] .root-result-slot--idle {
+  grid-template-rows: auto auto;
+  place-content: center;
+  place-items: center;
+  gap: clamp(9px,4cqh,24px);
+  container-type: size;
+}
+#game[data-screen="root"] .root-result-slot--idle::before {
+  grid-row: 1;
+  display: grid;
+  place-content: center;
+  width: min(223px,60cqh,55cqw);
+  aspect-ratio: 1;
+  border: 2px solid #6d826f;
+  border-inline-end-color: #c6cbbb;
+  border-radius: 49% 53% 47% 52%;
+  outline: 1px dashed #869683;
+  outline-offset: 6px;
+  color: #566e5d;
+  font: 400 clamp(21px,7cqh,52px)/1 var(--brush-font);
+  content: "\6c23";
+  rotate: -7deg;
+}
+#game[data-screen="root"] .root-result-slot--idle .root-placeholder {
+  width: min(88cqw,430px);
+  margin: 0;
+  color: var(--wash-ink);
+  font: 400 clamp(18px,3vw,27px)/1.15 var(--brush-font);
+}
+#game[data-screen="root"] .root-reveal { gap: clamp(4px,1vh,10px); }
+#game[data-screen="root"] .result-plaque {
+  padding: 8px 7px;
+  border: 0;
+  border-block-start: 1px solid #8d9c8c;
+  background: linear-gradient(180deg,#f6f1e4b8,#f6f1e400);
+}
+#game[data-screen="root"] .root-actions {
+  display: flex;
+  width: min(100%,480px);
+  margin: 0 auto;
+  padding: 7px 0 0;
+  border-top: 1px solid #8d9c8c;
+}
+#game[data-screen="root"] .root-actions > button {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+@media (min-width: 761px) and (orientation: landscape) {
+  #game[data-screen="root"] .root-reveal {
+    grid-template-columns: minmax(0,1.08fr) minmax(0,.92fr);
+    grid-template-rows: minmax(0,1fr);
+    align-items: center;
+    text-align: start;
+  }
+  #game[data-screen="root"] .result-plaque {
+    justify-self: start;
+    max-width: 340px;
+    padding: 14px 0 14px 16px;
+    border-block-start: 0;
+    border-inline-start: 1px solid #8d9c8c;
+    background: linear-gradient(90deg,#f6f1e4d1,#f6f1e426 87%);
+  }
+}
+
+@media (max-width: 900px) {
+  :root[data-game-layout="ios"] #game[data-screen="welcome"]:not([hidden]) {
+    background:
+      linear-gradient(180deg,#e5e8d575 0%,#e4ead294 36%,#e9ebddbc 65%,#e5e9da69),
+      url("./assets/ui/main-world.webp") 53% center / cover no-repeat,
+      var(--wash-paper);
+  }
+  :root[data-game-layout="ios"] #game[data-screen="welcome"] .welcome-view {
+    place-items: center;
+  }
+  :root[data-game-layout="ios"] #game[data-screen="welcome"] .welcome-panel {
+    width: min(82%,270px);
+    margin: 0;
+    transform: translateY(-8%);
+  }
+  :root[data-game-layout="ios"] #game[data-screen="welcome"] .welcome-plaque h1 {
+    font-size: clamp(40px,12vw,65px);
+  }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .character-view {
+    grid-template-rows: auto auto;
+    gap: 4px;
+  }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .creation-layout {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto auto;
+    gap: 7px;
+  }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .cultivator-display {
+    width: min(100%,440px);
+    justify-self: center;
+  }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .study-portrait {
+    height: clamp(95px,calc(var(--app-viewport-height,100dvh) * .43),440px);
+  }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .study-portrait__seal { right: 9%; }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .creation-panel {
+    width: min(calc(100% - 4px),455px);
+    padding: 8px 11px;
+    justify-self: center;
+  }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .path-option__art { max-height: min(12svh,106px); }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .path-option__name { font-size: clamp(15px,4.52vw,22px); }
+  :root[data-game-layout="ios"] #game[data-screen="root"] .root-panel { width: min(97%,550px); }
+  :root[data-game-layout="ios"] #game[data-screen="root"] .root-reveal {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) auto;
+  }
+  :root[data-game-layout="ios"] #game[data-screen="root"] .root-showcase {
+    max-width: 90%;
+    max-height: min(100%,52svh);
+  }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  :root[data-game-layout="ios"] #game[data-screen="character"] .study-portrait {
+    height: clamp(86px,calc(var(--app-viewport-height,100dvh) * .35),235px);
+  }
+  :root[data-game-layout="ios"] #game[data-screen="character"] .path-option__art { max-height: min(11svh,68px); }
+}
+@media (max-height: 465px) and (orientation: landscape) {
+  #game[data-screen="welcome"] .title-utilities {
+    inset-inline-start: auto;
+    inset-inline-end: 5px;
+  }
+  #game[data-screen="welcome"] .welcome-notes[open] ul {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    width: min(340px,44vw);
+  }
+  #game[data-screen="character"] .screen-heading { min-height: 50px; }
+  #game[data-screen="character"] .path-option__art { max-height: 17vh; }
+  #game[data-screen="root"] .root-description { margin-top: 4px; }
+}
+
+
 /* A rerolled root is already committed while this short seal draws itself. */
 .root-seal {
   position: relative;

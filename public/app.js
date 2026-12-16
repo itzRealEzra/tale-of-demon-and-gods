@@ -144,15 +144,19 @@ function renderWelcome() {
     <section class="screen-view welcome-view" aria-labelledby="welcome-title">
       <div class="welcome-panel">
         <header class="welcome-plaque"><h1 id="welcome-title" tabindex="-1">Tale of Demon and Gods</h1></header>
-        <details class="welcome-notes" open>
+        <nav class="title-menu" aria-label="Game menu">
+          <button class="art-button welcome-continue" type="button" data-action="continue-game"><span class="title-menu__cursor" aria-hidden="true"></span>Continue</button>
+        </nav>
+      </div>
+      <footer class="title-utilities">
+        <details class="welcome-notes">
           <summary>Patch Notes <span aria-hidden="true"></span></summary>
           <ul>
             <li>Choose your gender and cultivation path.</li>
             <li>Roll one spiritual root at a time. Rerolls are free until you keep one.</li>
           </ul>
         </details>
-        <button class="art-button welcome-continue" type="button" data-action="continue-game">Continue to Game <span aria-hidden="true">→</span></button>
-      </div>
+      </footer>
     </section>
   `;
 }
@@ -168,13 +172,12 @@ function renderCharacter() {
 
   return [
     '<section class="screen-view character-view" aria-labelledby="character-title">',
-    '<div class="screen-heading"><div>',
-    '<p class="eyebrow">' + (identityStep ? "Your first breath" : "Three roads · one destiny") + '</p>',
-    '<h1 id="character-title" tabindex="-1">' + (identityStep ? "Shape your cultivator" : "Choose your path") + '</h1>',
-    '<p class="screen-lead">' + (identityStep ? "A name. A form. The beginning of a legend." : "Each path has its own robes. All share the same spiritual-root pool.") + '</p>',
+    '<header class="screen-heading"><div>',
+    '<div class="step-track" role="progressbar" aria-label="Character creation progress" aria-valuemin="1" aria-valuemax="2" aria-valuenow="' + (identityStep ? "1" : "2") + '" aria-valuetext="' + (identityStep ? "Step 1 of 2: Name and gender" : "Step 2 of 2: Cultivation path") + '"><span class="step-track__dot ' + (identityStep ? "is-active" : "is-complete") + '"></span><span class="step-track__line"></span><span class="step-track__dot ' + (!identityStep ? "is-active" : "") + '"></span><span class="step-track__count" aria-hidden="true">0' + (identityStep ? "1" : "2") + ' / 02</span></div>',
+    '<h1 id="character-title" tabindex="-1">' + (identityStep ? "Character Creation" : "Choose your path") + '</h1>',
     '</div>',
-    identityStep ? '<span class="step-sigil" aria-hidden="true">壹</span>' : '<button class="text-button back-button" type="button" data-action="back-identity"><span aria-hidden="true">←</span> Name & Gender</button>',
-    '</div>',
+    identityStep ? '' : '<button class="text-button back-button" type="button" data-action="back-identity"><span aria-hidden="true">&#8592;</span> Name & Gender</button>',
+    '</header>',
     '<div class="creation-layout">',
     '<aside class="cultivator-display" aria-label="Cultivator preview">',
     '<div class="portrait-stage study-portrait">',
@@ -187,7 +190,6 @@ function renderCharacter() {
     '</aside>',
     panel,
     '</div>',
-    '<div class="step-track" role="progressbar" aria-label="Character creation progress" aria-valuemin="1" aria-valuemax="2" aria-valuenow="' + (identityStep ? "1" : "2") + '" aria-valuetext="' + (identityStep ? "Step 1 of 2: Name and gender" : "Step 2 of 2: Cultivation path") + '"><span class="step-track__dot ' + (identityStep ? "is-active" : "is-complete") + '"></span><span class="step-track__line"></span><span class="step-track__dot ' + (!identityStep ? "is-active" : "") + '"></span></div>',
     '</section>',
   ].join("");
 }
@@ -229,7 +231,7 @@ function renderIdentityPanel(currentName, safeGender) {
 function renderPathPanel(safePath) {
   return [
     '<section class="creation-panel path-panel" id="path-panel" aria-labelledby="path-title">',
-    '<div class="path-panel__heading"><h2 id="path-title">Select Path</h2><p>Choose the road your spirit will follow.</p></div>',
+    '<h2 id="path-title" class="visually-hidden">Select Path</h2>',
     '<fieldset class="choice-fieldset path-fieldset" aria-label="Cultivation path"><div class="path-options" role="radiogroup" aria-label="Cultivation path">',
     '<label class="path-option path-option--orthodox"><input type="radio" name="path" value="orthodox" ' + (safePath === "orthodox" ? "checked" : "") + '><img class="path-option__art" src="./assets/paths/orthodox-banner.webp" alt="" width="512" height="768"><span class="path-option__details"><span class="path-option__name">Orthodox</span><span class="path-option__desc">Order · discipline</span></span></label>',
     '<label class="path-option path-option--demonic"><input type="radio" name="path" value="demonic" ' + (safePath === "demonic" ? "checked" : "") + '><img class="path-option__art" src="./assets/paths/demonic-banner.webp" alt="" width="512" height="768"><span class="path-option__details"><span class="path-option__name">Demonic</span><span class="path-option__desc">Will · force</span></span></label>',
@@ -271,25 +273,30 @@ function renderRootResult() {
 
 function renderRoot() {
   const busy = Boolean(state.pending);
-  const blocked = busy || state.kept ? "disabled" : "";
+  const icons = {
+    edit: '<path d="m4 16 1-4 8-8 3 3-8 8z M12 5l3 3"/>',
+    history: '<path d="M3 8a7 7 0 1 1 .5 6 M3 4v4h4 M10 6v4l3 2"/>',
+    settings: '<path d="M3 5h14M3 10h14M3 15h14M7 3v4M13 8v4M8 13v4"/>',
+  };
+  const tool = (action, label, icon) => `<button class="seal-button" type="button" data-action="${action}" aria-label="${label}" title="${label}" ${busy ? "disabled" : ""}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[icon]}</svg></button>`;
+  const actions = state.kept
+    ? '<button class="primary-button root-enter-world" type="button" data-action="enter-cultivation">Enter the Cultivation World <span aria-hidden="true">&#8594;</span></button>'
+    : `<button class="seal-button ${state.root ? "" : "seal-button--confirm"}" type="button" data-action="reroll" ${busy ? "disabled" : ""}>${state.root ? "Reroll Root" : "Roll Root"}</button>
+      ${state.root ? '<button class="seal-button seal-button--confirm" type="button" data-action="keep">Keep Root</button>' : ""}`;
   return `
     <section class="screen-view root-view" aria-labelledby="root-title">
       <header class="root-header">
-        <div><h1 id="root-title" tabindex="-1">Spiritual Roots</h1><p>${state.rolls} ${state.rolls === 1 ? "roll" : "rolls"} · Shared pool</p></div>
-        <div class="root-toolbar">
-          ${state.kept ? "" : `<button class="seal-button" type="button" data-action="back-character" aria-label="Edit cultivator" title="Edit cultivator" ${busy ? "disabled" : ""}>←</button>`}
-          <button class="seal-button" type="button" data-action="root-history" aria-label="Roll history" title="Roll history" ${busy ? "disabled" : ""}>◷</button>
-          <button class="seal-button" type="button" data-action="root-settings" aria-label="Roll settings" title="Roll settings" ${busy ? "disabled" : ""}>⚙</button>
+        <div><h1 id="root-title" tabindex="-1">Spiritual Roots</h1><p>${state.rolls} ${state.rolls === 1 ? "roll" : "rolls"}</p></div>
+        <div class="root-toolbar" role="group" aria-label="Ritual tools">
+          ${state.kept ? "" : tool("back-character", "Edit cultivator", "edit")}
+          ${tool("root-history", "Roll history", "history")}
+          ${tool("root-settings", "Roll settings", "settings")}
         </div>
       </header>
       <div class="root-layout">
         <div class="root-panel" aria-busy="${busy}">
-          <div class="root-result-slot">${renderRootResult()}</div>
-          <div class="root-actions">
-            <button class="seal-button" type="button" data-action="reroll" ${blocked}>${state.root ? "Reroll Root" : "Roll Root"}</button>
-            <button class="seal-button seal-button--confirm" type="button" data-action="keep" ${blocked || !state.root ? "disabled" : ""}>${state.kept ? "Root Kept ✓" : "Keep Root"}</button>
-          </div>
-          ${state.kept ? '<button class="primary-button root-enter-world" type="button" data-action="enter-cultivation">Enter the Cultivation World <span aria-hidden="true">→</span></button>' : ""}
+          <div class="root-result-slot${!state.root && !busy ? " root-result-slot--idle" : ""}">${renderRootResult()}</div>
+          <div class="root-actions">${actions}</div>
         </div>
       </div>
       <dialog class="root-dialog" id="root-dialog" aria-labelledby="root-dialog-title"></dialog>
@@ -338,6 +345,15 @@ function showGameDialog(dialog, trigger) {
 
 // Keep Tab inside the modal, even when Close is its only control.
 app.addEventListener("keydown", (event) => {
+  if (state.screen === "welcome" && event.key === "Escape") {
+    const notes = app.querySelector(".welcome-notes[open]");
+    if (notes) {
+      notes.open = false;
+      notes.querySelector("summary").focus();
+      event.preventDefault();
+      return;
+    }
+  }
   if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
   const dialog = event.target.closest("dialog[open]");
   if (!dialog) return;
