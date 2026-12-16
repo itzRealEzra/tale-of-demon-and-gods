@@ -3,7 +3,6 @@
   "short_name": "Tale of Demon and Gods",
   "start_url": "./",
   "display": "standalone",
-  "orientation": "landscape",
   "background_color": "#102219",
   "theme_color": "#102219",
   "icons": [

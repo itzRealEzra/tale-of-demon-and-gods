@@ -40,34 +40,61 @@ const state = {
 
 const app = document.querySelector("#game");
 const announcer = document.querySelector("#announcer");
+function isAppleMobile() {
+  const { userAgent, platform, maxTouchPoints } = navigator;
+  // iPadOS can report a desktop Mac user agent. A multi-touch Mac report
+  // identifies that iPad without putting Windows touch PCs in portrait mode.
+  return /iPad|iPhone|iPod/i.test(userAgent) || /iPad|iPhone|iPod/i.test(platform)
+    || (/Macintosh/i.test(userAgent) && /^Mac/i.test(platform) && maxTouchPoints > 1);
+}
+
+const iosGame = isAppleMobile();
+document.documentElement.dataset.gameLayout = iosGame ? "ios" : "desktop";
 const portraitGameQuery = window.matchMedia("(orientation: portrait)");
-const landscapeNotice = document.querySelector("#landscape-required");
+const orientationNotice = document.querySelector("#orientation-required");
+if (iosGame) {
+  orientationNotice.querySelector("h2").textContent = "Turn your device upright";
+  orientationNotice.querySelector("p").textContent = "Tale of Demon and Gods is played in portrait on iPhone and iPad.";
+}
 let preparedRollArt = false;
 let pendingSlideDirection = "";
-let previousLandscapeFocus = null;
-let dialogOpener = null;
+let previousOrientationFocus = null;
 let announcementFrame = null;
+let dialogOpener = null;
+let portraitWidth = 0;
 
-function syncLandscapeAvailability(event) {
-  if (event.matches) {
+function syncGameOrientation() {
+  const viewportIsPortrait = portraitGameQuery.matches;
+  if (viewportIsPortrait) portraitWidth = window.innerWidth;
+  // A keyboard can shorten the layout viewport without rotating the phone.
+  const typingName = document.activeElement?.id === "cultivator-name";
+  const portrait = viewportIsPortrait || (iosGame && typingName && Math.abs(window.innerWidth - portraitWidth) <= 1);
+  const blocked = portrait !== iosGame;
+  if (blocked === app.inert) return;
+  if (blocked) {
     endValleyDrag();
     horizontalSwipe = null;
-    previousLandscapeFocus = dialogOpener ?? (app.contains(document.activeElement) ? document.activeElement : null);
+    previousOrientationFocus = dialogOpener ?? (app.contains(document.activeElement) ? document.activeElement : null);
     app.inert = true;
     app.querySelector("dialog[open]")?.close();
-    landscapeNotice.focus({ preventScroll: true });
+    app.hidden = true;
+    orientationNotice.hidden = false;
+    orientationNotice.focus({ preventScroll: true });
   } else {
+    orientationNotice.hidden = true;
+    app.hidden = false;
     app.inert = false;
-    const target = previousLandscapeFocus?.isConnected && !previousLandscapeFocus.disabled
-      ? previousLandscapeFocus
+    const target = previousOrientationFocus?.isConnected && !previousOrientationFocus.disabled
+      ? previousOrientationFocus
       : app.querySelector("h1, .main-game-world");
     target?.focus({ preventScroll: true });
-    previousLandscapeFocus = null;
+    previousOrientationFocus = null;
   }
 }
 
-if (typeof portraitGameQuery.addEventListener === "function") portraitGameQuery.addEventListener("change", syncLandscapeAvailability);
-else portraitGameQuery.addListener(syncLandscapeAvailability);
+if (typeof portraitGameQuery.addEventListener === "function") portraitGameQuery.addEventListener("change", syncGameOrientation);
+else portraitGameQuery.addListener(syncGameOrientation);
+window.addEventListener("resize", syncGameOrientation, { passive: true });
 
 function prepareRollArt() {
   if (preparedRollArt) return;
@@ -279,7 +306,7 @@ function renderMain() {
       <header class="main-game-hud">
         <div class="main-game-hud__stones"><img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stones-celadon.png" alt=""><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
       </header>
-      <div class="main-game-world" role="region" tabindex="0" aria-label="Mountain valley. Drag or use the left and right arrow keys to move the painting when space allows." style="--valley-camera:${state.valleyCamera}">
+      <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}" aria-label="${iosGame ? "Mountain valley. Swipe sideways or use the left and right arrow keys to explore." : "Mountain valley"}" style="--valley-camera:${state.valleyCamera}">
         <div class="world-landscape">
           <img class="world-landscape__art" src="./assets/ui/main-world.webp" alt="" width="1440" height="810" draggable="false">
           <nav class="world-plaque-map" aria-label="Valley locations">
@@ -325,13 +352,13 @@ function openMarketDialog(trigger) {
 
 function valleyTravel(world) {
   const artwork = world.querySelector(".world-landscape");
-  // Positive with unused desktop width, negative with a wider touch camera.
+  // Negative because the portrait painting is wider than the window.
   return world.getBoundingClientRect().width - artwork.getBoundingClientRect().width;
 }
 
 function setValleyCamera(position) {
   const camera = Math.max(0, Math.min(1, position));
-  if (camera === state.valleyCamera) return;
+  if (!iosGame || camera === state.valleyCamera) return;
   state.valleyCamera = camera;
   app.querySelector(".main-game-world").style.setProperty("--valley-camera", camera);
 }
@@ -342,10 +369,10 @@ const valleySizeObserver = new ResizeObserver(([entry]) => {
 });
 
 app.addEventListener("keydown", (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || app.inert || app.querySelector("dialog[open]")) return;
+  if (!iosGame || app.inert || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || app.querySelector("dialog[open]")) return;
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-  const world = event.target.closest(".main-game-world");
-  if (!world) return;
+  const world = event.target;
+  if (!world.matches(".main-game-world")) return;
   const travel = valleyTravel(world);
   if (Math.abs(travel) <= 1) return;
   event.preventDefault();
@@ -688,7 +715,7 @@ document.addEventListener("click", (event) => {
       render();
       {
         const world = app.querySelector(".main-game-world");
-        valleySizeObserver.observe(world);
+        if (iosGame) valleySizeObserver.observe(world);
         world.focus({ preventScroll: true });
       }
       announce("The Valley opens.");
@@ -744,7 +771,7 @@ function swipeBetweenScreens(forward) {
 app.addEventListener("pointerdown", (event) => {
   if (!event.isPrimary || event.button !== 0) return;
   suppressValleyClick = false;
-  if (portraitGameQuery.matches || app.querySelector("dialog[open]")) return;
+  if (!iosGame || app.inert || event.pointerType !== "touch" || app.querySelector("dialog[open]")) return;
   if (state.screen === "main") {
     const world = event.target.closest(".main-game-world");
     if (!world) return;
@@ -765,7 +792,7 @@ app.addEventListener("pointerdown", (event) => {
 document.addEventListener("pointermove", (event) => {
   const drag = valleyDrag;
   if (!drag || drag.pointerId !== event.pointerId) return;
-  if (portraitGameQuery.matches || state.screen !== "main" || app.querySelector("dialog[open]")) {
+  if (app.inert || state.screen !== "main" || app.querySelector("dialog[open]")) {
     endValleyDrag();
     return;
   }
@@ -792,7 +819,7 @@ document.addEventListener("pointerup", (event) => {
     // A touch pan may prevent the browser's synthesized click. Treat a
     // stationary lift on the same plaque as a tap, and ignore any duplicate.
     if (event.pointerType === "touch" && drag.marker && !drag.moved
-      && !portraitGameQuery.matches && !app.querySelector("dialog[open]")
+      && !app.inert && !app.querySelector("dialog[open]")
       && drag.marker.contains(document.elementFromPoint(event.clientX, event.clientY))) {
       suppressValleyClick = true;
       drag.marker.click();
@@ -802,7 +829,7 @@ document.addEventListener("pointerup", (event) => {
   const swipe = horizontalSwipe;
   if (!swipe || swipe.pointerId !== event.pointerId) return;
   horizontalSwipe = null;
-  if (portraitGameQuery.matches || swipe.screen !== state.screen || swipe.step !== state.characterStep || app.querySelector("dialog[open]")) return;
+  if (app.inert || swipe.screen !== state.screen || swipe.step !== state.characterStep || app.querySelector("dialog[open]")) return;
   const deltaX = event.clientX - swipe.x;
   const deltaY = event.clientY - swipe.y;
   if (Math.abs(deltaX) < 44 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
@@ -827,5 +854,14 @@ app.addEventListener("click", (event) => {
   event.stopPropagation();
 }, true);
 
+app.addEventListener("focusin", (event) => {
+  if (!iosGame || app.inert) return;
+  const plaque = event.target.closest(".world-plaque:focus-visible");
+  if (!plaque) return;
+  const box = plaque.getBoundingClientRect();
+  const view = plaque.closest(".main-game-world").getBoundingClientRect();
+  if (box.left < view.left + 6 || box.right > view.right - 6) setValleyCamera(.5);
+});
+
 render();
-if (portraitGameQuery.matches) syncLandscapeAvailability(portraitGameQuery);
+syncGameOrientation();
