@@ -325,7 +325,8 @@ function openMarketDialog(trigger) {
 
 function valleyTravel(world) {
   const artwork = world.querySelector(".world-landscape");
-  return Math.max(0, world.getBoundingClientRect().width - artwork.getBoundingClientRect().width);
+  // Positive with unused desktop width, negative with a wider touch camera.
+  return world.getBoundingClientRect().width - artwork.getBoundingClientRect().width;
 }
 
 function setValleyCamera(position) {
@@ -337,16 +338,19 @@ function setValleyCamera(position) {
 
 const valleySizeObserver = new ResizeObserver(([entry]) => {
   endValleyDrag();
-  entry.target.classList.toggle("can-pan", valleyTravel(entry.target) > 1);
+  entry.target.classList.toggle("can-pan", Math.abs(valleyTravel(entry.target)) > 1);
 });
 
 app.addEventListener("keydown", (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || app.inert || app.querySelector("dialog[open]")) return;
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   const world = event.target.closest(".main-game-world");
-  if (!world || valleyTravel(world) <= 1) return;
+  if (!world) return;
+  const travel = valleyTravel(world);
+  if (Math.abs(travel) <= 1) return;
   event.preventDefault();
-  setValleyCamera(state.valleyCamera + (event.key === "ArrowLeft" ? -.25 : .25));
+  const direction = event.key === "ArrowLeft" ? -1 : 1;
+  setValleyCamera(state.valleyCamera + direction * Math.sign(travel) * .25);
 });
 
 function openRootDialog(kind, trigger) {
@@ -769,7 +773,7 @@ document.addEventListener("pointermove", (event) => {
   if (!drag.dragging) {
     const dy = event.clientY - drag.y;
     if (Math.hypot(dx, dy) >= 8) drag.moved = true;
-    if (drag.travel <= 1 || Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
+    if (Math.abs(drag.travel) <= 1 || Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
     drag.dragging = true;
     drag.moved = true;
     drag.world.setPointerCapture(event.pointerId);
