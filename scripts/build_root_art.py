@@ -1,8 +1,9 @@
 """Build transparent root emblems and layered reveal sprite sheets."""
 
+from math import sin
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -12,6 +13,30 @@ VFX_OUTPUT = PROJECT / "public" / "assets" / "root-vfx"
 ROOTS = ("cloud", "flame", "frost", "mountain", "heaven", "star")
 FRAME_SIZE = 256
 ROOT_SIZES = {"showcase": 512, "icon": 160, "chip": 48}
+
+
+def soften_frame_edges(frame: Image.Image, index: int) -> Image.Image:
+    alpha = frame.getchannel("A")
+    mask = Image.new("L", frame.size, 0)
+    pixels = mask.load()
+
+    for y in range(FRAME_SIZE):
+        for x in range(FRAME_SIZE):
+            edge = min(x, y, FRAME_SIZE - 1 - x, FRAME_SIZE - 1 - y)
+            if edge == 0:
+                continue
+
+            wobble = (
+                4.0 * sin(x * 0.052 + index * 0.71)
+                + 3.0 * sin(y * 0.061 - index * 0.37)
+                + 2.0 * sin((x + y) * 0.031 + index * 1.13)
+            )
+            progress = max(0.0, min(1.0, (edge - 2.0 + wobble) / 34.0))
+            softened = progress * progress * (3.0 - 2.0 * progress)
+            pixels[x, y] = round(255 * softened)
+
+    frame.putalpha(ImageChops.multiply(alpha, mask))
+    return frame
 
 
 def frame_sheet(path: Path) -> Image.Image:
@@ -27,6 +52,7 @@ def frame_sheet(path: Path) -> Image.Image:
             bottom = round(source.height * (row + 1) / 4)
             frame = source.crop((left, top, right, bottom))
             frame = ImageOps.fit(frame, (FRAME_SIZE, FRAME_SIZE), method=Image.Resampling.LANCZOS)
+            frame = soften_frame_edges(frame, row * 4 + column)
             sheet.alpha_composite(frame, (column * FRAME_SIZE, row * FRAME_SIZE))
     return sheet
 

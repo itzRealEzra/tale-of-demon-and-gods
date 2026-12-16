@@ -367,10 +367,6 @@ button { color: inherit; }
   .root-reveal h2 { font-size: clamp(18px, 3.6vw, 30px); }
   .root-description { font-size: 11px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .root-vfx { display: none; }
-}
-
 /* The opening panel uses one family of illustrated jade and paper UI assets. */
 .welcome-view { grid-template-rows: minmax(0, 1fr); place-items: center; }
 .welcome-panel { display: grid; justify-items: center; align-content: center; width: min(100%, 660px); gap: clamp(9px, 2.8vh, 24px); padding: 8px 0; }

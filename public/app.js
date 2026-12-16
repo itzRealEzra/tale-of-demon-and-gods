@@ -234,9 +234,10 @@ function openRootDialog(kind, trigger) {
 
 const REVEAL_DURATION_MS = 2700;
 const ROOT_VFX_LAYERS = Object.freeze([
-  { key: "orb", src: "./assets/root-vfx/qi-orb-sheet.webp", start: 0, duration: 680, opacity: .94, scale: .82 },
-  { key: "wash", src: "./assets/root-vfx/ink-wash-sheet.webp", start: 360, duration: 1160, opacity: .9, scale: 1.08 },
-  { key: "radiance", src: "./assets/root-vfx/radiance-sheet.webp", start: 1280, duration: 760, opacity: .78, scale: 1.02 },
+  { key: "orb", src: "./assets/root-vfx/qi-orb-sheet.webp", start: 0, duration: 760, opacity: .92, scale: .46, offsetX: 0, offsetY: 0, rotation: 0 },
+  { key: "ink-back", src: "./assets/root-vfx/ink-wash-sheet.webp", start: 280, duration: 1660, opacity: .42, scale: 1.14, offsetX: -.035, offsetY: .018, rotation: -.12, frameOffset: 2 },
+  { key: "ink-front", src: "./assets/root-vfx/ink-wash-sheet.webp", start: 440, duration: 1480, opacity: .56, scale: 1.1, offsetX: .035, offsetY: -.025, rotation: .1 },
+  { key: "radiance", src: "./assets/root-vfx/radiance-sheet.webp", start: 1220, duration: 900, opacity: .66, scale: 1.12, offsetX: 0, offsetY: 0, rotation: 0 },
 ]);
 const rootVfxCache = new Map();
 
@@ -252,41 +253,110 @@ function loadRootVfxImage(src) {
   return rootVfxCache.get(src);
 }
 
-function drawRootVfxFrame(context, image, elapsed, layer, width, height) {
+function smoothStep(value) {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+
+function resizeRootCanvas(canvas, context) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const backingWidth = Math.max(1, Math.round(width * pixelRatio));
+  const backingHeight = Math.max(1, Math.round(height * pixelRatio));
+  if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+    canvas.width = backingWidth;
+    canvas.height = backingHeight;
+  }
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  context.clearRect(0, 0, width, height);
+  return { width, height };
+}
+
+function drawRootVfxFrame(context, image, elapsed, layer, width, height, progressOverride, still = false) {
   if (!image) return;
-  const progress = (elapsed - layer.start) / layer.duration;
+  const progress = progressOverride ?? (elapsed - layer.start) / layer.duration;
   if (progress < 0 || progress >= 1) return;
-  const frame = Math.min(15, Math.floor(progress * 16));
+  const frame = (Math.floor(progress * 16) + (layer.frameOffset || 0)) % 16;
   const cellWidth = image.naturalWidth / 4;
   const cellHeight = image.naturalHeight / 4;
-  const size = Math.min(width, height) * layer.scale;
-  context.globalAlpha = layer.opacity;
+  const fade = smoothStep(progress / .16) * smoothStep((1 - progress) / .2);
+  const pulse = Math.sin(Math.PI * progress);
+  const size = Math.max(width, height) * layer.scale * (.94 + .1 * pulse);
+  const drift = still ? 0 : Math.sin(progress * Math.PI * 2) * width * .028;
+  const lift = still ? 0 : Math.sin(progress * Math.PI) * height * .045;
+
+  context.save();
+  context.globalAlpha = layer.opacity * fade;
+  context.translate(
+    width / 2 + width * layer.offsetX + drift,
+    height / 2 + height * layer.offsetY - lift,
+  );
+  if (!still) context.rotate(layer.rotation * pulse);
   context.drawImage(
     image,
     (frame % 4) * cellWidth,
     Math.floor(frame / 4) * cellHeight,
     cellWidth,
     cellHeight,
-    (width - size) / 2,
-    (height - size) / 2,
+    -size / 2,
+    -size / 2,
     size,
     size,
   );
+  context.restore();
 }
 
-async function playRootReveal(root) {
+function drawRootEmblem(context, emblem, root, progress, width, height, still = false) {
+  if (!emblem || progress < 0 || progress >= 1) return;
+  const reveal = smoothStep(progress);
+  const fade = smoothStep(progress * 3.5);
+  const size = Math.min(width, height) * (.68 + .18 * reveal);
+  const centerY = height / 2 - (still ? 0 : Math.sin(progress * Math.PI) * height * .018);
+  const glowRadius = Math.min(width, height) * .48;
+  const glow = context.createRadialGradient(width / 2, centerY, 0, width / 2, centerY, glowRadius);
+  glow.addColorStop(0, "rgba(255,255,255,.84)");
+  glow.addColorStop(.28, root.color);
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+
+  context.save();
+  context.globalCompositeOperation = "screen";
+  context.globalAlpha = .34 * fade;
+  context.fillStyle = glow;
+  context.fillRect(0, 0, width, height);
+  context.globalCompositeOperation = "source-over";
+  context.globalAlpha = fade;
+  context.shadowColor = root.color;
+  context.shadowBlur = still ? 12 : 24;
+  context.drawImage(emblem, (width - size) / 2, centerY - size / 2, size, size);
+  context.restore();
+}
+
+async function playRootReveal(root, reducedMotion = false) {
   const canvas = app.querySelector("#root-vfx");
   const context = canvas?.getContext("2d", { alpha: true });
   if (!canvas || !context) {
-    await new Promise((resolve) => window.setTimeout(resolve, REVEAL_DURATION_MS));
+    const duration = reducedMotion ? 850 : REVEAL_DURATION_MS;
+    await new Promise((resolve) => window.setTimeout(resolve, duration));
     return;
   }
 
-  const [orb, wash, radiance, emblem] = await Promise.all([
-    ...ROOT_VFX_LAYERS.map(({ src }) => loadRootVfxImage(src)),
+  const [layers, emblem] = await Promise.all([
+    Promise.all(ROOT_VFX_LAYERS.map(({ src }) => loadRootVfxImage(src))),
     loadRootVfxImage(rootArt(root, "showcase")),
   ]);
   if (state.pending !== root || !canvas.isConnected) return;
+
+  if (reducedMotion) {
+    const { width, height } = resizeRootCanvas(canvas, context);
+    const stillFrames = { orb: .68, "ink-back": .72, "ink-front": .6, radiance: .7 };
+    ROOT_VFX_LAYERS.forEach((layer, index) => {
+      drawRootVfxFrame(context, layers[index], 0, layer, width, height, stillFrames[layer.key], true);
+    });
+    drawRootEmblem(context, emblem, root, .96, width, height, true);
+    await new Promise((resolve) => window.setTimeout(resolve, 850));
+    return;
+  }
 
   const start = performance.now();
   return new Promise((resolve) => {
@@ -295,30 +365,12 @@ async function playRootReveal(root) {
         resolve();
         return;
       }
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      const backingWidth = Math.max(1, Math.round(width * pixelRatio));
-      const backingHeight = Math.max(1, Math.round(height * pixelRatio));
-      if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
-        canvas.width = backingWidth;
-        canvas.height = backingHeight;
-      }
-      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-      context.clearRect(0, 0, width, height);
-
+      const { width, height } = resizeRootCanvas(canvas, context);
       const elapsed = now - start;
-      drawRootVfxFrame(context, wash, elapsed, ROOT_VFX_LAYERS[1], width, height);
-      drawRootVfxFrame(context, orb, elapsed, ROOT_VFX_LAYERS[0], width, height);
-      drawRootVfxFrame(context, radiance, elapsed, ROOT_VFX_LAYERS[2], width, height);
-
-      const revealProgress = (elapsed - 1840) / 860;
-      if (emblem && revealProgress >= 0 && revealProgress < 1) {
-        const fade = Math.min(1, revealProgress * 3.5);
-        const size = Math.min(width, height) * (.7 + .22 * Math.min(1, revealProgress * 1.8));
-        context.globalAlpha = fade;
-        context.drawImage(emblem, (width - size) / 2, (height - size) / 2, size, size);
-      }
+      ROOT_VFX_LAYERS.forEach((layer, index) => {
+        drawRootVfxFrame(context, layers[index], elapsed, layer, width, height);
+      });
+      drawRootEmblem(context, emblem, root, (elapsed - 1840) / 860, width, height);
       context.globalAlpha = 1;
 
       if (elapsed < REVEAL_DURATION_MS) window.requestAnimationFrame(draw);
@@ -332,13 +384,20 @@ function beginRoll() {
   if (state.screen !== "root" || state.kept || state.pending) return;
   const root = rollRoot();
   state.pending = root;
-  if (state.skipReveal || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (state.skipReveal) {
     finishRoll(root);
     return;
   }
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   render();
   app.querySelector(".root-placeholder").focus({ preventScroll: true });
-  playRootReveal(root).then(() => finishRoll(root), () => finishRoll(root));
+  playRootReveal(root, reducedMotion).then(
+    () => finishRoll(root),
+    (error) => {
+      console.error("Spiritual-root VFX failed", error);
+      finishRoll(root);
+    },
+  );
 }
 
 function finishRoll(root) {
