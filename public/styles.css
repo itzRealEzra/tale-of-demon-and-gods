@@ -316,7 +316,24 @@ button { color: inherit; }
 .root-result-slot { position: relative; display: grid; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; }
 .root-placeholder { margin: auto; text-align: center; }
 .root-panel[aria-busy="true"] .root-placeholder { align-self: end; margin: 0 auto 12px; }
-.root-placeholder--status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.root-placeholder--status {
+  position: absolute;
+  z-index: 2;
+  bottom: 10px;
+  left: 50%;
+  width: max-content;
+  height: auto;
+  margin: 0;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #f8fdfbdc;
+  box-shadow: 0 1px 12px #fff9;
+  color: #274438;
+  font: 600 12px/1.2 Arial, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .root-vfx { position: absolute; z-index: 1; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 .root-reveal { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; justify-items: center; gap: 3px; text-align: center; }
 .root-showcase { width: 100%; height: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 0 24px color-mix(in srgb, var(--root-color) 28%, transparent)); }

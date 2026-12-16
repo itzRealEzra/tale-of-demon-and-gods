@@ -282,7 +282,8 @@ function drawRootVfxFrame(context, image, elapsed, layer, width, height, progres
   const cellHeight = image.naturalHeight / 4;
   const fade = smoothStep(progress / .16) * smoothStep((1 - progress) / .2);
   const pulse = Math.sin(Math.PI * progress);
-  const size = Math.max(width, height) * layer.scale * (.94 + .1 * pulse);
+  // The slot clips overflow, so keep the feathered wash inside its narrow axis.
+  const size = Math.min(width, height) * .72 * layer.scale * (.94 + .1 * pulse);
   const drift = still ? 0 : Math.sin(progress * Math.PI * 2) * width * .028;
   const lift = still ? 0 : Math.sin(progress * Math.PI) * height * .045;
 
