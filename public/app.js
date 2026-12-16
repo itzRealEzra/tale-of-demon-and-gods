@@ -49,7 +49,7 @@ const state = {
   cultivating: false,
   cultivationTimer: null,
   lastCultivationTick: 0,
-  worldSlide: 1,
+  valleyCamera: 0.5,
 };
 
 const app = document.querySelector("#game");
@@ -64,6 +64,8 @@ let announcementFrame = null;
 
 function syncLandscapeAvailability(event) {
   if (event.matches) {
+    endValleyDrag();
+    horizontalSwipe = null;
     previousLandscapeFocus = dialogOpener ?? (app.contains(document.activeElement) ? document.activeElement : null);
     app.inert = true;
     app.querySelector("dialog[open]")?.close();
@@ -292,7 +294,7 @@ function formatQi(value) {
 
 function renderMarketPlaque() {
   return `<button class="world-plaque world-plaque--market" type="button" data-action="world-market" aria-label="Open Market">
-    <img src="./assets/ui/world-plaque.webp" alt="" width="384" height="1032">
+    <img src="./assets/ui/world-plaque.webp" alt="" width="384" height="1032" draggable="false">
     <span class="world-plaque__text"><span class="world-plaque__name world-plaque__name--vertical"></span></span>
   </button>`;
 }
@@ -301,25 +303,26 @@ function renderMain() {
   const realm = currentRealm();
   const nextBreakthrough = realm.breakthroughQi === null ? "MAX" : realm.breakthroughQi;
   const active = state.cultivating;
-  const marketShift = (1 - state.worldSlide) * 18;
   return `
     <section class="main-game-view" aria-label="Cultivation world">
       <header class="main-game-hud">
-        <div class="main-game-hud__stones"><img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stone-icon.webp" alt=""><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
+        <div class="main-game-hud__stones"><img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stone-rail-icon.png" alt=""><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
         <button class="main-game-hud__realm" type="button" data-action="world-breakthrough" aria-label="Current Realm: ${realm.name}. Tap to attempt breakthrough"><small>Current Realm</small><strong data-hud-realm>${realm.name}</strong></button>
         <div class="main-game-hud__qi"><small>Inner Sea · Qi</small><strong><span data-hud-qi>${formatQi(state.qi)}</span> / <span data-hud-qi-needed>${nextBreakthrough}</span></strong><span class="main-game-hud__rate"><span data-hud-qi-rate>${formatQi(qiPerSecond())}</span> Qi / sec</span></div>
-        <button class="main-game-hud__return" type="button" data-action="return-roots" aria-label="Return to spiritual roots">Roots <span aria-hidden="true">↶</span></button>
       </header>
-      <div class="main-game-world" role="region" aria-label="Mountain valley. Swipe left or right to pan the scene." style="--world-background-position:${state.worldSlide * 50}%;--world-market-shift:${marketShift}vw">
-        <nav class="world-plaque-map" aria-label="Valley locations">
-          ${renderMarketPlaque()}
-        </nav>
-        <button class="world-pan-button world-pan-button--previous" type="button" data-action="world-slide-previous" aria-label="Slide valley view left" ${state.worldSlide === 0 ? "disabled" : ""}>‹</button>
-        <button class="world-pan-button world-pan-button--next" type="button" data-action="world-slide-next" aria-label="Slide valley view right" ${state.worldSlide === 2 ? "disabled" : ""}>›</button>
+      <div class="main-game-world" role="region" aria-label="Mountain valley. Drag left or right, or use the arrow buttons to explore." style="--valley-camera:${state.valleyCamera}">
+        <div class="world-landscape">
+          <img class="world-landscape__art" src="./assets/ui/main-world.webp" alt="" width="1440" height="810" draggable="false">
+          <nav class="world-plaque-map" aria-label="Valley locations">
+            ${renderMarketPlaque()}
+          </nav>
+        </div>
+        <button class="world-pan-button world-pan-button--previous" type="button" data-action="world-slide-previous" aria-label="Pan valley left" ${state.valleyCamera === 0 ? "disabled" : ""}><</button>
+        <button class="world-pan-button world-pan-button--next" type="button" data-action="world-slide-next" aria-label="Pan valley right" ${state.valleyCamera === 1 ? "disabled" : ""}>></button>
       </div>
       <footer class="world-cultivation-bar">
         <button class="cultivate-button${active ? " is-cultivating" : ""}" type="button" data-action="world-cultivate" aria-label="${active ? "Cultivation active" : "Start cultivating"}; ${formatQi(qiPerSecond())} Qi per second" aria-pressed="${active}" ${active ? "disabled" : ""}>
-          <img src="./assets/ui/cultivate-icon.webp" alt="" width="384" height="384">
+          <img src="./assets/ui/cultivate-rail-icon.png" alt="" width="768" height="768">
           <span class="visually-hidden">Cultivate</span>
         </button>
       </footer>
@@ -376,21 +379,23 @@ function syncMainGameUi() {
   cultivate.classList.toggle("is-cultivating", state.cultivating);
 }
 
-function setWorldSlide(nextSlide) {
-  const slide = Math.max(0, Math.min(2, nextSlide));
-  if (slide === state.worldSlide) return;
-  state.worldSlide = slide;
+function setValleyCamera(position, announcePosition = false) {
+  const camera = Math.max(0, Math.min(1, position));
+  if (camera === state.valleyCamera) return;
+  const movedLeft = camera < state.valleyCamera;
+  state.valleyCamera = camera;
   const world = app.querySelector(".main-game-world");
-  world.style.setProperty("--world-background-position", slide * 50 + "%");
-  world.style.setProperty("--world-market-shift", (1 - slide) * 18 + "vw");
+  world.style.setProperty("--valley-camera", camera);
   const previous = world.querySelector("[data-action='world-slide-previous']");
   const next = world.querySelector("[data-action='world-slide-next']");
   const focused = document.activeElement;
-  previous.disabled = slide === 0;
-  next.disabled = slide === 2;
+  previous.disabled = camera === 0;
+  next.disabled = camera === 1;
   if (previous.disabled && focused === previous) next.focus({ preventScroll: true });
   if (next.disabled && focused === next) previous.focus({ preventScroll: true });
-  announce("Valley view " + (slide + 1) + " of 3.");
+  if (announcePosition) {
+    announce(camera === 0 ? "Left edge of the valley." : camera === 1 ? "Right edge of the valley." : "Valley panned " + (movedLeft ? "left." : "right."));
+  }
 }
 
 function startCultivating() {
@@ -773,11 +778,6 @@ document.addEventListener("click", (event) => {
       app.querySelector(state.cultivating ? ".main-game-hud__realm" : ".cultivate-button").focus({ preventScroll: true });
       announce("The cultivation valley opens. Swipe left or right to explore.");
       break;
-    case "return-roots":
-      state.screen = "root";
-      render();
-      app.querySelector("#root-name").focus({ preventScroll: true });
-      break;
     case "world-market":
       openMarketDialog(button);
       break;
@@ -788,10 +788,10 @@ document.addEventListener("click", (event) => {
       openBreakthroughDialog(button);
       break;
     case "world-slide-previous":
-      setWorldSlide(state.worldSlide - 1);
+      setValleyCamera(state.valleyCamera - 0.25, true);
       break;
     case "world-slide-next":
-      setWorldSlide(state.worldSlide + 1);
+      setValleyCamera(state.valleyCamera + 0.25, true);
       break;
     case "confirm-breakthrough":
       completeBreakthrough();
@@ -801,6 +801,17 @@ document.addEventListener("click", (event) => {
 
 const gestureExclusions = "button, a, input, label, select, textarea, summary, dialog, [contenteditable], [role='button'], [role='slider']";
 let horizontalSwipe = null;
+let valleyDrag = null;
+let suppressValleyClick = false;
+
+function endValleyDrag() {
+  if (!valleyDrag) return;
+  const { world, pointerId, dragging, moved } = valleyDrag;
+  valleyDrag = null;
+  if (moved) suppressValleyClick = true;
+  if (dragging) world.classList.remove("is-dragging");
+  if (world.hasPointerCapture(pointerId)) world.releasePointerCapture(pointerId);
+}
 
 function useScreenAction(action) {
   const control = app.querySelector("[data-action='" + action + "']");
@@ -824,8 +835,6 @@ function swipeBetweenScreens(forward) {
       useScreenAction(forward ? "seek-root" : "back-identity");
     } else if (state.screen === "root" && !state.pending) {
       useScreenAction(forward ? "enter-cultivation" : "back-character");
-    } else if (state.screen === "main" && !forward) {
-      useScreenAction("return-roots");
     }
   } finally {
     pendingSlideDirection = "";
@@ -833,16 +842,64 @@ function swipeBetweenScreens(forward) {
 }
 
 app.addEventListener("pointerdown", (event) => {
-  if (portraitGameQuery.matches || !event.isPrimary || event.button !== 0 || app.querySelector("dialog[open]")) return;
+  if (!event.isPrimary || event.button !== 0) return;
+  suppressValleyClick = false;
+  if (portraitGameQuery.matches || app.querySelector("dialog[open]")) return;
+  if (state.screen === "main") {
+    const world = event.target.closest(".main-game-world");
+    if (!world || event.target.closest(".world-pan-button")) return;
+    const travel = world.querySelector(".world-landscape").getBoundingClientRect().width - world.clientWidth;
+    if (travel <= 0) return;
+    valleyDrag = {
+      world, pointerId: event.pointerId, x: event.clientX, y: event.clientY, travel,
+      marker: event.target.closest(".world-plaque"), moved: false, dragging: false,
+    };
+    return;
+  }
   if (event.target.closest(gestureExclusions)) return;
-  const world = event.target.closest(".main-game-world");
-  const bounds = (world ?? app).getBoundingClientRect();
+  const bounds = app.getBoundingClientRect();
   const edgeGutter = Math.max(24, bounds.width * 0.035);
   if (event.clientX - bounds.left < edgeGutter || bounds.right - event.clientX < edgeGutter) return;
-  horizontalSwipe = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, screen: state.screen, step: state.characterStep, world: Boolean(world) };
+  horizontalSwipe = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, screen: state.screen, step: state.characterStep };
+});
+
+document.addEventListener("pointermove", (event) => {
+  const drag = valleyDrag;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  if (portraitGameQuery.matches || state.screen !== "main" || app.querySelector("dialog[open]")) {
+    endValleyDrag();
+    return;
+  }
+  const dx = event.clientX - drag.x;
+  if (!drag.dragging) {
+    const dy = event.clientY - drag.y;
+    if (Math.hypot(dx, dy) >= 8) drag.moved = true;
+    if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
+    drag.dragging = true;
+    drag.moved = true;
+    drag.world.setPointerCapture(event.pointerId);
+    drag.world.classList.add("is-dragging");
+  }
+  // Use each motion delta, so reversing at an edge pans immediately.
+  setValleyCamera(state.valleyCamera - dx / drag.travel);
+  drag.x = event.clientX;
 });
 
 document.addEventListener("pointerup", (event) => {
+  if (valleyDrag?.pointerId === event.pointerId) {
+    const drag = valleyDrag;
+    if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 8) drag.moved = true;
+    endValleyDrag();
+    // A touch pan may prevent the browser's synthesized click. Treat a
+    // stationary lift on the same plaque as a tap, and ignore any duplicate.
+    if (event.pointerType === "touch" && drag.marker && !drag.moved
+      && !portraitGameQuery.matches && !app.querySelector("dialog[open]")
+      && drag.marker.contains(document.elementFromPoint(event.clientX, event.clientY))) {
+      suppressValleyClick = true;
+      drag.marker.click();
+    }
+    return;
+  }
   const swipe = horizontalSwipe;
   if (!swipe || swipe.pointerId !== event.pointerId) return;
   horizontalSwipe = null;
@@ -850,16 +907,33 @@ document.addEventListener("pointerup", (event) => {
   const deltaX = event.clientX - swipe.x;
   const deltaY = event.clientY - swipe.y;
   if (Math.abs(deltaX) < 44 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
-  const forward = deltaX < 0;
-  if (swipe.world && (forward || state.worldSlide > 0)) {
-    setWorldSlide(state.worldSlide + (forward ? 1 : -1));
-  } else {
-    swipeBetweenScreens(forward);
-  }
+  swipeBetweenScreens(deltaX < 0);
 });
 
 document.addEventListener("pointercancel", (event) => {
+  if (valleyDrag?.pointerId === event.pointerId) endValleyDrag();
   if (horizontalSwipe?.pointerId === event.pointerId) horizontalSwipe = null;
+});
+
+// Touch starts with implicit capture on the touched element. Taking capture
+// from it is expected; only a later loss of the camera's own capture ends it.
+app.addEventListener("lostpointercapture", (event) => {
+  if (valleyDrag?.world === event.target && valleyDrag.pointerId === event.pointerId) endValleyDrag();
+});
+
+app.addEventListener("click", (event) => {
+  if (!suppressValleyClick || !event.detail) return;
+  suppressValleyClick = false;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
+app.addEventListener("focusin", (event) => {
+  const marker = event.target.closest(".world-plaque");
+  if (!marker || !marker.matches(":focus-visible")) return;
+  const world = marker.closest(".main-game-world").getBoundingClientRect();
+  const plaque = marker.getBoundingClientRect();
+  if (plaque.left < world.left + 8 || plaque.right > world.right - 8) setValleyCamera(0.5);
 });
 
 render();
