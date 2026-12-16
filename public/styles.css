@@ -106,14 +106,13 @@ button { color: inherit; }
 .path-option--unorthodox { --option-accent: #53727a; }
 .path-option:hover { transform: translateY(-3px); }
 .path-option:has(input:checked) { transform: translateY(-3px); }
-.path-option:has(input:focus-visible) { outline: none; }
-.path-option:has(input:focus-visible) .path-option__art { filter: drop-shadow(0 0 8px color-mix(in srgb,var(--option-accent) 68%,white)); }
+.path-option:has(input:focus-visible) { z-index: 1; outline: 2px solid #214c6b; outline-offset: -2px; box-shadow: inset 0 0 0 4px #fffaf0; }
 .path-option:has(input:checked) .path-option__art { filter: drop-shadow(0 6px 9px rgba(39,48,45,.2)) drop-shadow(0 0 8px color-mix(in srgb,var(--option-accent) 32%,transparent)); }
 .path-option__art { display: block; width: 100%; height: auto; max-height: min(36svh,285px); aspect-ratio: 2/3; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 4px 6px rgba(46,56,52,.12)); transition: filter 180ms ease; }
 .path-option__details { display: grid; align-content: center; justify-items: center; gap: 3px; min-height: 42px; padding: 5px 1px 0; }
 .path-option__name { color: #293430; font: 400 clamp(18px,2vw,24px)/.95 var(--brush-font); text-shadow: 0 1px 8px rgba(255,255,255,.92); }
 .path-option:has(input:checked) .path-option__name { color: var(--option-accent); }
-.path-option__desc { color: #62706b; font: 8px/1.2 Arial,sans-serif; letter-spacing: .045em; white-space: normal; }
+.path-option__desc { color: #45554e; font: 11px/1.2 Arial,sans-serif; letter-spacing: .045em; white-space: normal; }
 .creation-note { display: flex; align-items: flex-start; gap: 7px; margin: 10px 0 0; color: #68736f; font-size: 10px; font-style: italic; line-height: 1.35; }
 .creation-note span { color: var(--accent); }
 .path-panel .form-submit { margin-top: 10px; }
@@ -210,7 +209,7 @@ button { color: inherit; }
   .path-option__art { max-height: 24vh; }
   .path-option__details { min-height: 26px; padding-top: 2px; }
   .path-option__name { font-size: 16px; }
-  .path-option__desc { font-size: 7px; }
+  .path-option__desc { font-size: 10px; }
   .path-panel .creation-note { margin: 3px 0 0; font-size: 8px; }
   .path-panel .form-submit { min-height: 35px; margin-top: 3px; font-size: 11px; }
 }
@@ -474,7 +473,7 @@ button { color: inherit; }
   background: #0c1a15 url("./assets/ui/main-top-hud.webp") center / 100% 100% no-repeat;
   font-family: Arial,sans-serif;
 }
-.main-game-hud small { color: rgba(244,246,237,.69); font-size: 8px; letter-spacing: .1em; text-transform: uppercase; }
+.main-game-hud small { color: #e3eadc; font-size: 11px; text-shadow: 0 1px 3px #101a15; letter-spacing: .055em; text-transform: uppercase; }
 .main-game-hud strong { color: #fffef5; font: 600 12px/1.1 Arial,sans-serif; text-shadow: 0 1px 3px #101a15; }
 .main-game-hud__stones { display: flex; min-width: 0; align-items: center; gap: 7px; }
 .main-game-hud__stones > span:last-child { display: grid; gap: 3px; }
@@ -557,7 +556,7 @@ button { color: inherit; }
   z-index: 3;
   display: grid;
   min-height: calc(78px + env(safe-area-inset-bottom));
-  padding: 3px max(18px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  padding: max(6px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left),env(safe-area-inset-right));
   place-items: center;
   background: #102219 url("./assets/ui/main-bottom-hud.webp") center / 100% 100% no-repeat;
 }
@@ -591,7 +590,7 @@ button { color: inherit; }
 
 @media (max-width: 900px) and (orientation: landscape) {
   .main-game-hud { grid-template-columns: minmax(100px,1fr) minmax(130px,1.35fr) minmax(108px,1fr) auto; gap: 6px; min-height: 58px; padding-inline: max(34px,env(safe-area-inset-left)) max(34px,env(safe-area-inset-right)); }
-  .main-game-hud small { font-size: 7px; }
+  .main-game-hud small { font-size: 10px; letter-spacing: .025em; }
   .main-game-hud strong { font-size: 10px; }
   .main-game-hud__realm strong { font-size: clamp(10px,1.5vw,12px); }
   .main-game-hud__rate { font-size: 8px; }
@@ -601,14 +600,25 @@ button { color: inherit; }
   .world-cultivation-bar { min-height: calc(72px + env(safe-area-inset-bottom)); }
   .cultivate-button { width: 54px; height: 54px; }
 }
-@media (max-width: 900px) and (orientation: portrait) {
-  .main-game-view { grid-template-rows: minmax(0,1fr); background: #13251e url("./assets/ui/main-world.webp") center / cover no-repeat; }
-  .main-game-hud,.main-game-world,.world-cultivation-bar { display: none; }
-  .landscape-required { display: grid; align-content: center; justify-items: center; gap: 10px; width: 100%; height: 100%; padding: max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left)); background: linear-gradient(rgba(13,32,25,.59),rgba(13,32,25,.75)); text-align: center; }
+@media (orientation: landscape) and (max-height: 340px) {
+  .game-shell { min-height: 0; }
+  .world-cultivation-bar { min-height: calc(60px + env(safe-area-inset-bottom)); }
+  .cultivate-button { width: 48px; height: 48px; }
+}
+@media (orientation: portrait) {
+  #game { display: none; }
+  .landscape-required { display: grid; position: relative; z-index: 1; align-content: center; justify-items: center; gap: 10px; width: 100%; height: 100%; padding: max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left)); background: linear-gradient(rgba(13,32,25,.72),rgba(13,32,25,.85)),url("./assets/ui/main-world.webp") center / cover no-repeat; text-align: center; }
   .landscape-required__sigil { display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid rgba(230,218,185,.8); border-radius: 50%; color: #e4ddc8; font: 28px/1 Arial,sans-serif; }
   .landscape-required h2 { margin: 3px 0 0; color: #f8f5eb; font: 400 clamp(28px,7vw,42px)/1 var(--brush-font); text-shadow: 0 2px 10px #11261b; }
-  .landscape-required p { max-width: 280px; margin: 0; color: #e6ece3; font-size: 13px; line-height: 1.45; text-shadow: 0 1px 4px #11261b; }
+  .landscape-required p { max-width: 280px; margin: 0; color: #e6ece3; font-size: 13px; line-height: 1.45; text-shadow: 0 2px 4px #11261b; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  #game[data-slide-direction="forward"] > :is(.screen-view, .main-game-view) { animation: screen-slide-forward 240ms ease-out both; }
+  #game[data-slide-direction="backward"] > :is(.screen-view, .main-game-view) { animation: screen-slide-backward 240ms ease-out both; }
+}
+@keyframes screen-slide-forward { from { transform: translateX(12%); opacity: .55; } to { transform: translateX(0); opacity: 1; } }
+@keyframes screen-slide-backward { from { transform: translateX(-12%); opacity: .55; } to { transform: translateX(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .main-game-world,.world-plaque,.world-pan-button,.cultivate-button { transition-duration: .01ms; }
   .cultivate-button.is-cultivating { animation: none; }

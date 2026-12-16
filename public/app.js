@@ -54,17 +54,32 @@ const state = {
 
 const app = document.querySelector("#game");
 const announcer = document.querySelector("#announcer");
-const portraitGameQuery = window.matchMedia("(max-width: 900px) and (orientation: portrait)");
+const portraitGameQuery = window.matchMedia("(orientation: portrait)");
+const landscapeNotice = document.querySelector("#landscape-required");
 let preparedRollArt = false;
+let pendingSlideDirection = "";
+let previousLandscapeFocus = null;
+let dialogOpener = null;
+let announcementFrame = null;
 
-function focusLandscapeEntry(event) {
-  if (state.screen !== "main") return;
-  const target = app.querySelector(event.matches ? ".landscape-required" : ".cultivate-button");
-  target?.focus({ preventScroll: true });
+function syncLandscapeAvailability(event) {
+  if (event.matches) {
+    previousLandscapeFocus = dialogOpener ?? (app.contains(document.activeElement) ? document.activeElement : null);
+    app.inert = true;
+    app.querySelector("dialog[open]")?.close();
+    landscapeNotice.focus({ preventScroll: true });
+  } else {
+    app.inert = false;
+    const target = previousLandscapeFocus?.isConnected && !previousLandscapeFocus.disabled
+      ? previousLandscapeFocus
+      : app.querySelector("h1, .main-game-hud__realm");
+    target?.focus({ preventScroll: true });
+    previousLandscapeFocus = null;
+  }
 }
 
-if (typeof portraitGameQuery.addEventListener === "function") portraitGameQuery.addEventListener("change", focusLandscapeEntry);
-else portraitGameQuery.addListener(focusLandscapeEntry);
+if (typeof portraitGameQuery.addEventListener === "function") portraitGameQuery.addEventListener("change", syncLandscapeAvailability);
+else portraitGameQuery.addListener(syncLandscapeAvailability);
 
 function prepareRollArt() {
   if (preparedRollArt) return;
@@ -95,6 +110,7 @@ function formatChance(chance) {
 }
 
 function render() {
+  clearAnnouncement();
   app.dataset.screen = state.screen;
   app.dataset.path = state.path;
   document.querySelector('meta[name="theme-color"]').content = state.screen === "main" ? "#102219" : "#f1f3f2";
@@ -104,13 +120,15 @@ function render() {
   else if (state.screen === "character") app.innerHTML = renderCharacter();
   else if (state.screen === "main") app.innerHTML = renderMain();
   else app.innerHTML = renderRoot();
+  if (pendingSlideDirection) app.dataset.slideDirection = pendingSlideDirection;
+  else delete app.dataset.slideDirection;
 }
 
 function renderWelcome() {
   return `
     <section class="screen-view welcome-view" aria-labelledby="welcome-title">
       <div class="welcome-panel">
-        <header class="welcome-plaque"><h1 id="welcome-title">Tale of Demon and Gods</h1></header>
+        <header class="welcome-plaque"><h1 id="welcome-title" tabindex="-1">Tale of Demon and Gods</h1></header>
         <details class="welcome-notes" open>
           <summary>Patch Notes <span aria-hidden="true"></span></summary>
           <ul>
@@ -158,12 +176,30 @@ function renderCharacter() {
   ].join("");
 }
 
+const MAX_NAME_LENGTH = 24;
+const nameSegmenter = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+  : null;
+
+// HTML maxlength counts UTF-16 units, so it splits user-visible characters.
+function limitName(value) {
+  const units = nameSegmenter ? nameSegmenter.segment(value) : value;
+  let name = "";
+  let count = 0;
+  for (const unit of units) {
+    if (count === MAX_NAME_LENGTH) break;
+    name += nameSegmenter ? unit.segment : unit;
+    count += 1;
+  }
+  return { name, count };
+}
+
 function renderIdentityPanel(currentName, safeGender) {
   return [
     '<form class="creation-panel identity-panel" id="character-form" novalidate>',
     '<label class="field-label" for="cultivator-name">Enter a name</label>',
-    '<input id="cultivator-name" name="cultivatorName" type="text" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Enter a name" value="' + currentName + '" aria-describedby="name-hint name-error" required>',
-    '<div class="field-meta"><span id="name-hint">Up to 24 characters</span><span id="name-count">' + state.name.length + '/24</span></div>',
+    '<input id="cultivator-name" name="cultivatorName" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Enter a name" value="' + currentName + '" aria-describedby="name-hint name-error" required>',
+    '<div class="field-meta"><span id="name-hint">Up to ' + MAX_NAME_LENGTH + ' characters</span><span id="name-count">' + limitName(state.name).count + '/' + MAX_NAME_LENGTH + '</span></div>',
     '<p class="field-error" id="name-error" aria-live="polite"></p>',
     '<fieldset class="choice-fieldset gender-fieldset"><legend>Select gender</legend><div class="choice-row" role="radiogroup" aria-label="Gender">',
     '<label class="choice-card"><input type="radio" name="gender" value="female" ' + (safeGender === "female" ? "checked" : "") + '><span>Female</span></label>',
@@ -257,7 +293,7 @@ function formatQi(value) {
 function renderMarketPlaque() {
   return `<button class="world-plaque world-plaque--market" type="button" data-action="world-market" aria-label="Open Market">
     <img src="./assets/ui/world-plaque.webp" alt="" width="384" height="1032">
-    <span class="world-plaque__text"><span class="world-plaque__name world-plaque__name--vertical">Market</span></span>
+    <span class="world-plaque__text"><span class="world-plaque__name world-plaque__name--vertical"></span></span>
   </button>`;
 }
 
@@ -287,18 +323,37 @@ function renderMain() {
           <span class="visually-hidden">Cultivate</span>
         </button>
       </footer>
-      <div class="landscape-required" role="status" tabindex="-1"><span class="landscape-required__sigil" aria-hidden="true">↻</span><h2>Turn your device sideways</h2><p>The cultivation valley is played in landscape.</p></div>
       <dialog class="root-dialog world-dialog" id="world-dialog" aria-labelledby="world-dialog-title"></dialog>
     </section>`;
 }
 
+function showGameDialog(dialog, trigger) {
+  dialogOpener = trigger;
+  dialog.addEventListener("close", () => {
+    dialogOpener = null;
+    if (trigger?.isConnected && !app.inert) trigger.focus({ preventScroll: true });
+  }, { once: true });
+  dialog.showModal();
+}
+
+// Keep Tab inside the modal, even when Close is its only control.
+app.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+  const dialog = event.target.closest("dialog[open]");
+  if (!dialog) return;
+  const controls = dialog.querySelectorAll("button:enabled, input:enabled, a[href]");
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  if (first && event.target === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+});
+
 function openMarketDialog(trigger) {
   const dialog = app.querySelector("#world-dialog");
   dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form><h2 id="world-dialog-title">Market</h2><p>The stalls are ready, but no wares have been listed yet.</p><p>Spirit Stones held: <strong>${state.spiritStones}</strong></p>`;
-  dialog.addEventListener("close", () => {
-    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-  }, { once: true });
-  dialog.showModal();
+  showGameDialog(dialog, trigger);
 }
 
 function syncMainGameUi() {
@@ -312,6 +367,9 @@ function syncMainGameUi() {
   app.querySelector("[data-hud-qi-needed]").textContent = threshold === null ? "MAX" : String(threshold);
   app.querySelector("[data-hud-qi-rate]").textContent = formatQi(qiPerSecond());
   const cultivate = app.querySelector(".cultivate-button");
+  if (state.cultivating && document.activeElement === cultivate) {
+    app.querySelector(".main-game-hud__realm").focus({ preventScroll: true });
+  }
   cultivate.disabled = state.cultivating;
   cultivate.setAttribute("aria-pressed", String(state.cultivating));
   cultivate.setAttribute("aria-label", (state.cultivating ? "Cultivation active" : "Start cultivating") + "; " + formatQi(qiPerSecond()) + " Qi per second");
@@ -325,8 +383,13 @@ function setWorldSlide(nextSlide) {
   const world = app.querySelector(".main-game-world");
   world.style.setProperty("--world-background-position", slide * 50 + "%");
   world.style.setProperty("--world-market-shift", (1 - slide) * 18 + "vw");
-  app.querySelector("[data-action='world-slide-previous']").disabled = slide === 0;
-  app.querySelector("[data-action='world-slide-next']").disabled = slide === 2;
+  const previous = world.querySelector("[data-action='world-slide-previous']");
+  const next = world.querySelector("[data-action='world-slide-next']");
+  const focused = document.activeElement;
+  previous.disabled = slide === 0;
+  next.disabled = slide === 2;
+  if (previous.disabled && focused === previous) next.focus({ preventScroll: true });
+  if (next.disabled && focused === next) previous.focus({ preventScroll: true });
   announce("Valley view " + (slide + 1) + " of 3.");
 }
 
@@ -359,10 +422,7 @@ function openBreakthroughDialog(trigger) {
       ? "<p>You have reached the highest realm currently shown.</p>"
       : `<p>You need ${cost} Qi to attempt this breakthrough. Current Qi: ${formatQi(state.qi)}.</p>`;
   dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form><h2 id="world-dialog-title">${title}</h2><p>Current realm: ${realm.name}</p>${cost === null ? "" : `<p>Required: ${cost} Qi · Available: ${formatQi(state.qi)} Qi</p>`}${action}`;
-  dialog.addEventListener("close", () => {
-    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-  }, { once: true });
-  dialog.showModal();
+  showGameDialog(dialog, trigger);
 }
 
 function completeBreakthrough() {
@@ -390,10 +450,7 @@ function openRootDialog(kind, trigger) {
       <ul class="root-history root-odds">${ROOT_POOL.map((root) => `<li><img src="${rootArt(root, "chip")}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
   };
   dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form>${contents[kind]()}`;
-  dialog.addEventListener("close", () => {
-    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-  }, { once: true });
-  dialog.showModal();
+  showGameDialog(dialog, trigger);
 }
 
 const REVEAL_DURATION_MS = 2700;
@@ -589,9 +646,18 @@ function rollRoot() {
   return ROOT_POOL[ROOT_POOL.length - 1];
 }
 
-function announce(message) {
+function clearAnnouncement() {
+  if (announcementFrame !== null) window.cancelAnimationFrame(announcementFrame);
+  announcementFrame = null;
   announcer.textContent = "";
-  window.requestAnimationFrame(() => { announcer.textContent = message; });
+}
+
+function announce(message) {
+  clearAnnouncement();
+  announcementFrame = window.requestAnimationFrame(() => {
+    announcementFrame = null;
+    announcer.textContent = message;
+  });
 }
 
 function updateCharacterPreview() {
@@ -606,14 +672,21 @@ function updateCharacterPreview() {
   app.dataset.path = state.path;
 }
 
-document.addEventListener("input", (event) => {
-  if (event.target.id !== "cultivator-name") return;
-  const normalizedName = event.target.value.slice(0, 24);
-  if (event.target.value !== normalizedName) event.target.value = normalizedName;
-  state.name = normalizedName;
-  document.querySelector("#name-count").textContent = state.name.length + "/24";
-  document.querySelector("#character-name").textContent = state.name.trim() || "Unnamed Disciple";
+function updateName(input) {
+  const { name, count } = limitName(input.value);
+  if (input.value !== name) input.value = name;
+  state.name = name;
+  document.querySelector("#name-count").textContent = count + "/" + MAX_NAME_LENGTH;
+  document.querySelector("#character-name").textContent = name.trim() || "Unnamed Disciple";
   document.querySelector("#name-error").textContent = "";
+}
+
+document.addEventListener("input", (event) => {
+  if (event.target.id === "cultivator-name" && !event.isComposing) updateName(event.target);
+});
+
+document.addEventListener("compositionend", (event) => {
+  if (event.target.id === "cultivator-name") updateName(event.target);
 });
 
 document.addEventListener("change", (event) => {
@@ -633,6 +706,7 @@ document.addEventListener("change", (event) => {
 document.addEventListener("submit", (event) => {
   if (event.target.id !== "character-form") return;
   event.preventDefault();
+  updateName(event.target.elements.cultivatorName);
   const name = state.name.trim();
   if (!name) {
     document.querySelector("#name-error").textContent = "Enter a name before continuing.";
@@ -653,6 +727,7 @@ document.addEventListener("click", (event) => {
   switch (button.dataset.action) {
     case "continue-game":
       state.screen = "character";
+      state.characterStep = "identity";
       render();
       app.querySelector("#character-title").focus({ preventScroll: true });
       break;
@@ -695,7 +770,7 @@ document.addEventListener("click", (event) => {
       if (!state.kept || !state.root) return;
       state.screen = "main";
       render();
-      app.querySelector(portraitGameQuery.matches ? ".landscape-required" : ".cultivate-button").focus({ preventScroll: true });
+      app.querySelector(state.cultivating ? ".main-game-hud__realm" : ".cultivate-button").focus({ preventScroll: true });
       announce("The cultivation valley opens. Swipe left or right to explore.");
       break;
     case "return-roots":
@@ -724,24 +799,63 @@ document.addEventListener("click", (event) => {
   }
 });
 
+const gestureExclusions = "button, a, input, label, select, textarea, summary, dialog, [contenteditable], [role='button'], [role='slider']";
 let horizontalSwipe = null;
+
+function useScreenAction(action) {
+  const control = app.querySelector("[data-action='" + action + "']");
+  if (control && !control.disabled) control.click();
+}
+
+function swipeBetweenScreens(forward) {
+  pendingSlideDirection = forward ? "forward" : "backward";
+  try {
+    if (state.screen === "welcome" && forward) {
+      useScreenAction("continue-game");
+    } else if (state.screen === "character" && state.characterStep === "identity") {
+      if (forward) {
+        if (state.name.trim()) app.querySelector("#character-form").requestSubmit();
+      } else {
+        state.screen = "welcome";
+        render();
+        app.querySelector("#welcome-title").focus({ preventScroll: true });
+      }
+    } else if (state.screen === "character" && state.characterStep === "path") {
+      useScreenAction(forward ? "seek-root" : "back-identity");
+    } else if (state.screen === "root" && !state.pending) {
+      useScreenAction(forward ? "enter-cultivation" : "back-character");
+    } else if (state.screen === "main" && !forward) {
+      useScreenAction("return-roots");
+    }
+  } finally {
+    pendingSlideDirection = "";
+  }
+}
+
 app.addEventListener("pointerdown", (event) => {
-  if (state.screen !== "main" || event.target.closest("button, dialog")) return;
+  if (portraitGameQuery.matches || !event.isPrimary || event.button !== 0 || app.querySelector("dialog[open]")) return;
+  if (event.target.closest(gestureExclusions)) return;
   const world = event.target.closest(".main-game-world");
-  if (!world) return;
-  const bounds = world.getBoundingClientRect();
-  const edgeGutter = Math.max(24, window.innerWidth * 0.035);
+  const bounds = (world ?? app).getBoundingClientRect();
+  const edgeGutter = Math.max(24, bounds.width * 0.035);
   if (event.clientX - bounds.left < edgeGutter || bounds.right - event.clientX < edgeGutter) return;
-  horizontalSwipe = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  horizontalSwipe = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, screen: state.screen, step: state.characterStep, world: Boolean(world) };
 });
 
 document.addEventListener("pointerup", (event) => {
-  if (!horizontalSwipe || horizontalSwipe.pointerId !== event.pointerId) return;
-  const deltaX = event.clientX - horizontalSwipe.x;
-  const deltaY = event.clientY - horizontalSwipe.y;
+  const swipe = horizontalSwipe;
+  if (!swipe || swipe.pointerId !== event.pointerId) return;
   horizontalSwipe = null;
-  if (Math.abs(deltaX) < 44 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
-  setWorldSlide(state.worldSlide + (deltaX < 0 ? 1 : -1));
+  if (portraitGameQuery.matches || swipe.screen !== state.screen || swipe.step !== state.characterStep || app.querySelector("dialog[open]")) return;
+  const deltaX = event.clientX - swipe.x;
+  const deltaY = event.clientY - swipe.y;
+  if (Math.abs(deltaX) < 44 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+  const forward = deltaX < 0;
+  if (swipe.world && (forward || state.worldSlide > 0)) {
+    setWorldSlide(state.worldSlide + (forward ? 1 : -1));
+  } else {
+    swipeBetweenScreens(forward);
+  }
 });
 
 document.addEventListener("pointercancel", (event) => {
@@ -749,3 +863,4 @@ document.addEventListener("pointercancel", (event) => {
 });
 
 render();
+if (portraitGameQuery.matches) syncLandscapeAvailability(portraitGameQuery);

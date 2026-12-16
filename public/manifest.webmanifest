@@ -1,0 +1,16 @@
+{
+  "name": "Tale of Demon and Gods",
+  "short_name": "Tale of Demon and Gods",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#102219",
+  "theme_color": "#102219",
+  "icons": [
+    {
+      "src": "./assets/ui/game-icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
