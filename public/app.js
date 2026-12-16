@@ -73,6 +73,7 @@ function syncGameOrientation() {
   if (blocked === app.inert) return;
   if (blocked) {
     endValleyDrag();
+    app.querySelector(".root-seal--awakening")?.classList.remove("root-seal--awakening");
     horizontalSwipe = null;
     previousOrientationFocus = dialogOpener ?? (app.contains(document.activeElement) ? document.activeElement : null);
     app.inert = true;
@@ -128,8 +129,7 @@ function render() {
   clearAnnouncement();
   app.dataset.screen = state.screen;
   app.dataset.path = state.path;
-  document.querySelector('meta[name="theme-color"]').content = state.screen === "main" ? "#102219" : "#f1f3f2";
-  const accents = { orthodox: "#718f83", demonic: "#9a403b", unorthodox: "#53727a" };
+  const accents = { orthodox: "#abc7b6", demonic: "#f09a91", unorthodox: "#9bc5ce" };
   app.style.setProperty("--accent", accents[state.path]);
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
   else if (state.screen === "character") app.innerHTML = renderCharacter();
@@ -255,7 +255,9 @@ function renderRootResult() {
   const rank = rootRank(root);
   return `
     <article class="root-reveal" style="--root-color:${root.color}">
-      <img class="root-showcase" src="${rootArt(root, "showcase")}" alt="">
+      <div class="root-seal">
+        <img class="root-showcase" src="${rootArt(root, "showcase")}" alt="">
+      </div>
       <div class="result-plaque">
         <p class="root-grade">${root.grade} · <span aria-label="${rank} of 6 stars">${"★".repeat(rank)}</span></p>
         <h2 id="root-name" tabindex="-1">${root.name}</h2>
@@ -552,11 +554,14 @@ function beginRoll() {
   if (state.screen !== "root" || state.kept || state.pending) return;
   const root = rollRoot();
   state.pending = root;
-  if (state.skipReveal) {
-    finishRoll(root);
+  const reroll = Boolean(state.root);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (state.skipReveal || reroll) {
+    // Commit rerolls right away. The new DOM plays its cosmetic reveal
+    // independently of result, controls, and history.
+    finishRoll(root, reroll && !state.skipReveal && !reducedMotion);
     return;
   }
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   render();
   app.querySelector(".root-placeholder").focus({ preventScroll: true });
   playRootReveal(root, reducedMotion).then(
@@ -568,7 +573,7 @@ function beginRoll() {
   );
 }
 
-function finishRoll(root) {
+function finishRoll(root, awaken = false) {
   if (state.pending !== root) return;
   state.rolls += 1;
   state.history.unshift({ root, number: state.rolls });
@@ -576,9 +581,21 @@ function finishRoll(root) {
   state.root = root;
   state.pending = null;
   render();
+  if (awaken) app.querySelector(".root-seal")?.classList.add("root-seal--awakening");
   announce(root.name + " revealed.");
-  app.querySelector("#root-name").focus({ preventScroll: true });
+  const result = app.querySelector("#root-name");
+  if (app.inert) previousOrientationFocus = result;
+  else result.focus({ preventScroll: true });
 }
+
+function clearRootAwakening(event) {
+  if (event.animationName === "root-seal-trace" && event.pseudoElement !== "::before") {
+    event.target.classList.remove("root-seal--awakening");
+  }
+}
+
+app.addEventListener("animationend", clearRootAwakening);
+app.addEventListener("animationcancel", clearRootAwakening);
 
 function rollRoot() {
   const values = new Uint32Array(1);
