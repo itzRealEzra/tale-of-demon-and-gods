@@ -49,12 +49,22 @@ const state = {
   cultivating: false,
   cultivationTimer: null,
   lastCultivationTick: 0,
-  chronicle: [],
+  worldSlide: 1,
 };
 
 const app = document.querySelector("#game");
 const announcer = document.querySelector("#announcer");
+const portraitGameQuery = window.matchMedia("(max-width: 900px) and (orientation: portrait)");
 let preparedRollArt = false;
+
+function focusLandscapeEntry(event) {
+  if (state.screen !== "main") return;
+  const target = app.querySelector(event.matches ? ".landscape-required" : ".cultivate-button");
+  target?.focus({ preventScroll: true });
+}
+
+if (typeof portraitGameQuery.addEventListener === "function") portraitGameQuery.addEventListener("change", focusLandscapeEntry);
+else portraitGameQuery.addListener(focusLandscapeEntry);
 
 function prepareRollArt() {
   if (preparedRollArt) return;
@@ -87,6 +97,7 @@ function formatChance(chance) {
 function render() {
   app.dataset.screen = state.screen;
   app.dataset.path = state.path;
+  document.querySelector('meta[name="theme-color"]').content = state.screen === "main" ? "#102219" : "#f1f3f2";
   const accents = { orthodox: "#718f83", demonic: "#9a403b", unorthodox: "#53727a" };
   app.style.setProperty("--accent", accents[state.path]);
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
@@ -243,72 +254,47 @@ function formatQi(value) {
   return Number(value.toFixed(1)).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-function plaqueInfo(kind) {
-  const details = {
-    profile: state.name,
-    path: PATHS[state.path].label,
-    root: state.root ? state.root.grade : "Unawakened",
-    cultivate: state.cultivating ? "Qi is flowing" : formatQi(qiPerSecond()) + " Qi / sec",
-    breakthrough: currentRealm().breakthroughQi === null ? "Realm mastered" : "Next: " + currentRealm().breakthroughQi + " Qi",
-    chronicle: state.rolls + (state.rolls === 1 ? " roll" : " rolls"),
-  };
-  return details[kind];
-}
-
-function renderWorldPlaque(kind, label, action, extra = "") {
-  return `<button class="world-plaque world-plaque--${kind}" type="button" data-action="${action}" aria-label="${label}: ${escapeHtml(plaqueInfo(kind))}" ${extra}>
+function renderMarketPlaque() {
+  return `<button class="world-plaque world-plaque--market" type="button" data-action="world-market" aria-label="Open Market">
     <img src="./assets/ui/world-plaque.webp" alt="" width="384" height="1032">
-    <span class="world-plaque__text"><span class="world-plaque__name">${label}</span><span class="world-plaque__detail" data-plaque-detail="${kind}">${escapeHtml(plaqueInfo(kind))}</span></span>
+    <span class="world-plaque__text"><span class="world-plaque__name world-plaque__name--vertical">Market</span></span>
   </button>`;
 }
 
 function renderMain() {
-  const root = state.root;
-  const rate = root ? qiPerSecond() : 0;
   const realm = currentRealm();
-  const progress = realm.breakthroughQi === null ? 100 : Math.min(100, state.qi / realm.breakthroughQi * 100);
-  const qiTarget = realm.breakthroughQi === null ? "—" : realm.breakthroughQi;
+  const nextBreakthrough = realm.breakthroughQi === null ? "MAX" : realm.breakthroughQi;
+  const active = state.cultivating;
+  const marketShift = (1 - state.worldSlide) * 18;
   return `
     <section class="main-game-view" aria-label="Cultivation world">
       <header class="main-game-hud">
-        <div class="main-game-hud__stones"><span class="spirit-stone-sigil" aria-hidden="true">◇</span><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
-        <div class="main-game-hud__realm"><small>Current Realm</small><strong data-hud-realm>${realm.name}</strong></div>
+        <div class="main-game-hud__stones"><img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stone-icon.webp" alt=""><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
+        <button class="main-game-hud__realm" type="button" data-action="world-breakthrough" aria-label="Current Realm: ${realm.name}. Tap to attempt breakthrough"><small>Current Realm</small><strong data-hud-realm>${realm.name}</strong></button>
+        <div class="main-game-hud__qi"><small>Inner Sea · Qi</small><strong><span data-hud-qi>${formatQi(state.qi)}</span> / <span data-hud-qi-needed>${nextBreakthrough}</span></strong><span class="main-game-hud__rate"><span data-hud-qi-rate>${formatQi(qiPerSecond())}</span> Qi / sec</span></div>
         <button class="main-game-hud__return" type="button" data-action="return-roots" aria-label="Return to spiritual roots">Roots <span aria-hidden="true">↶</span></button>
       </header>
-      <div class="main-game-world" role="region" aria-label="Mountain valley">
-        <nav class="world-plaque-map" aria-label="Cultivation actions">
-          ${renderWorldPlaque("profile", "Cultivator", "world-profile")}
-          ${renderWorldPlaque("path", "Path", "world-path")}
-          ${renderWorldPlaque("root", "Spiritual Root", "world-root")}
-          ${renderWorldPlaque("cultivate", "Cultivate", "world-cultivate", state.cultivating ? "disabled aria-disabled=\"true\"" : "")}
-          ${renderWorldPlaque("breakthrough", "Breakthrough", "world-breakthrough")}
-          ${renderWorldPlaque("chronicle", "Chronicle", "world-chronicle")}
+      <div class="main-game-world" role="region" aria-label="Mountain valley. Swipe left or right to pan the scene." style="--world-background-position:${state.worldSlide * 50}%;--world-market-shift:${marketShift}vw">
+        <nav class="world-plaque-map" aria-label="Valley locations">
+          ${renderMarketPlaque()}
         </nav>
+        <button class="world-pan-button world-pan-button--previous" type="button" data-action="world-slide-previous" aria-label="Slide valley view left" ${state.worldSlide === 0 ? "disabled" : ""}>‹</button>
+        <button class="world-pan-button world-pan-button--next" type="button" data-action="world-slide-next" aria-label="Slide valley view right" ${state.worldSlide === 2 ? "disabled" : ""}>›</button>
       </div>
-      <footer class="world-qi-panel">
-        <div class="world-qi-panel__numbers"><span>Inner Sea · Qi</span><strong><span data-qi-current>${formatQi(state.qi)}</span><span class="world-qi-panel__divider">/</span><span data-qi-needed>${qiTarget}</span></strong></div>
-        <div class="world-qi-progress" role="progressbar" aria-label="Qi toward next breakthrough" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"><span data-qi-progress style="width:${progress}%"></span></div>
-        <p><span data-cultivation-status>${state.cultivating ? "Qi gathers through your meridians." : "Your meridians are still."}</span><span class="world-qi-panel__rate"><span data-qi-rate>${formatQi(rate)}</span> Qi / sec</span></p>
+      <footer class="world-cultivation-bar">
+        <button class="cultivate-button${active ? " is-cultivating" : ""}" type="button" data-action="world-cultivate" aria-label="${active ? "Cultivation active" : "Start cultivating"}; ${formatQi(qiPerSecond())} Qi per second" aria-pressed="${active}" ${active ? "disabled" : ""}>
+          <img src="./assets/ui/cultivate-icon.webp" alt="" width="384" height="384">
+          <span class="visually-hidden">Cultivate</span>
+        </button>
       </footer>
+      <div class="landscape-required" role="status" tabindex="-1"><span class="landscape-required__sigil" aria-hidden="true">↻</span><h2>Turn your device sideways</h2><p>The cultivation valley is played in landscape.</p></div>
       <dialog class="root-dialog world-dialog" id="world-dialog" aria-labelledby="world-dialog-title"></dialog>
     </section>`;
 }
 
-function recordChronicle(entry) {
-  state.chronicle.unshift(entry);
-  if (state.chronicle.length > 30) state.chronicle.pop();
-}
-
-function openWorldDialog(kind, trigger) {
+function openMarketDialog(trigger) {
   const dialog = app.querySelector("#world-dialog");
-  const root = state.root;
-  const content = {
-    profile: `<h2 id="world-dialog-title">${escapeHtml(state.name)}</h2><p>${state.gender === "female" ? "Female" : "Male"} cultivator · ${PATHS[state.path].label} path</p><p>Realm: ${currentRealm().name}</p>`,
-    path: `<h2 id="world-dialog-title">${PATHS[state.path].label} Path</h2><p>${PATHS[state.path].tone}.</p><p>Your path shares the same spiritual-root pool as the other roads.</p>`,
-    root: `<h2 id="world-dialog-title">${root ? root.name : "Spiritual Root"}</h2><p>${root ? `${root.grade} · ${root.affinity}` : "No root has been kept."}</p><p>${root ? root.description : "Return to the root chamber to continue."}</p>`,
-    chronicle: `<h2 id="world-dialog-title">Cultivation Chronicle</h2>${state.chronicle.length ? `<ol class="world-chronicle">${state.chronicle.map((entry) => `<li>${escapeHtml(entry)}</li>`).join("")}</ol>` : "<p>No events have been recorded yet.</p>"}`,
-  };
-  dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form>${content[kind]}`;
+  dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form><h2 id="world-dialog-title">Market</h2><p>The stalls are ready, but no wares have been listed yet.</p><p>Spirit Stones held: <strong>${state.spiritStones}</strong></p>`;
   dialog.addEventListener("close", () => {
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   }, { once: true });
@@ -319,31 +305,35 @@ function syncMainGameUi() {
   if (state.screen !== "main") return;
   const realm = currentRealm();
   const threshold = realm.breakthroughQi;
-  const progress = threshold === null ? 100 : Math.min(100, state.qi / threshold * 100);
   app.querySelector("[data-hud-stones]").textContent = String(state.spiritStones);
   app.querySelector("[data-hud-realm]").textContent = realm.name;
-  app.querySelector("[data-qi-current]").textContent = formatQi(state.qi);
-  app.querySelector("[data-qi-needed]").textContent = threshold === null ? "—" : String(threshold);
-  app.querySelector("[data-qi-rate]").textContent = formatQi(qiPerSecond());
-  app.querySelector("[data-qi-progress]").style.width = progress + "%";
-  app.querySelector(".world-qi-progress").setAttribute("aria-valuenow", String(Math.round(progress)));
-  app.querySelector("[data-cultivation-status]").textContent = state.cultivating ? "Qi gathers through your meridians." : "Your meridians are still.";
-  for (const kind of ["profile", "path", "root", "cultivate", "breakthrough", "chronicle"]) {
-    const detail = app.querySelector(`[data-plaque-detail="${kind}"]`);
-    const plaque = app.querySelector(`.world-plaque--${kind}`);
-    detail.textContent = plaqueInfo(kind);
-    plaque.setAttribute("aria-label", plaque.querySelector(".world-plaque__name").textContent + ": " + plaqueInfo(kind));
-  }
-  const cultivate = app.querySelector(".world-plaque--cultivate");
+  app.querySelector(".main-game-hud__realm").setAttribute("aria-label", "Current Realm: " + realm.name + ". Tap to attempt breakthrough");
+  app.querySelector("[data-hud-qi]").textContent = formatQi(state.qi);
+  app.querySelector("[data-hud-qi-needed]").textContent = threshold === null ? "MAX" : String(threshold);
+  app.querySelector("[data-hud-qi-rate]").textContent = formatQi(qiPerSecond());
+  const cultivate = app.querySelector(".cultivate-button");
   cultivate.disabled = state.cultivating;
-  cultivate.setAttribute("aria-disabled", String(state.cultivating));
+  cultivate.setAttribute("aria-pressed", String(state.cultivating));
+  cultivate.setAttribute("aria-label", (state.cultivating ? "Cultivation active" : "Start cultivating") + "; " + formatQi(qiPerSecond()) + " Qi per second");
+  cultivate.classList.toggle("is-cultivating", state.cultivating);
+}
+
+function setWorldSlide(nextSlide) {
+  const slide = Math.max(0, Math.min(2, nextSlide));
+  if (slide === state.worldSlide) return;
+  state.worldSlide = slide;
+  const world = app.querySelector(".main-game-world");
+  world.style.setProperty("--world-background-position", slide * 50 + "%");
+  world.style.setProperty("--world-market-shift", (1 - slide) * 18 + "vw");
+  app.querySelector("[data-action='world-slide-previous']").disabled = slide === 0;
+  app.querySelector("[data-action='world-slide-next']").disabled = slide === 2;
+  announce("Valley view " + (slide + 1) + " of 3.");
 }
 
 function startCultivating() {
   if (state.cultivating || !state.kept || !state.root) return;
   state.cultivating = true;
   state.lastCultivationTick = performance.now();
-  recordChronicle("Cultivation began; Qi now gathers over time.");
   state.cultivationTimer = window.setInterval(() => {
     if (!state.cultivating) return;
     const now = performance.now();
@@ -382,7 +372,6 @@ function completeBreakthrough() {
   const nextRealm = REALMS[state.realmIndex + 1];
   state.qi -= cost;
   state.realmIndex += 1;
-  recordChronicle(`Reached ${nextRealm.name}.`);
   app.querySelector("#world-dialog").close();
   syncMainGameUi();
   announce("Breakthrough complete. You have entered the " + nextRealm.name + ".");
@@ -698,7 +687,6 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      recordChronicle("Kept the " + state.root.name + ".");
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
@@ -706,27 +694,17 @@ document.addEventListener("click", (event) => {
     case "enter-cultivation":
       if (!state.kept || !state.root) return;
       state.screen = "main";
-      recordChronicle("Entered the cultivation valley.");
       render();
-      app.querySelector(".world-plaque--cultivate").focus({ preventScroll: true });
-      announce("The cultivation valley opens. Choose a plaque to continue.");
+      app.querySelector(portraitGameQuery.matches ? ".landscape-required" : ".cultivate-button").focus({ preventScroll: true });
+      announce("The cultivation valley opens. Swipe left or right to explore.");
       break;
     case "return-roots":
       state.screen = "root";
       render();
       app.querySelector("#root-name").focus({ preventScroll: true });
       break;
-    case "world-profile":
-      openWorldDialog("profile", button);
-      break;
-    case "world-path":
-      openWorldDialog("path", button);
-      break;
-    case "world-root":
-      openWorldDialog("root", button);
-      break;
-    case "world-chronicle":
-      openWorldDialog("chronicle", button);
+    case "world-market":
+      openMarketDialog(button);
       break;
     case "world-cultivate":
       startCultivating();
@@ -734,10 +712,40 @@ document.addEventListener("click", (event) => {
     case "world-breakthrough":
       openBreakthroughDialog(button);
       break;
+    case "world-slide-previous":
+      setWorldSlide(state.worldSlide - 1);
+      break;
+    case "world-slide-next":
+      setWorldSlide(state.worldSlide + 1);
+      break;
     case "confirm-breakthrough":
       completeBreakthrough();
       break;
   }
+});
+
+let horizontalSwipe = null;
+app.addEventListener("pointerdown", (event) => {
+  if (state.screen !== "main" || event.target.closest("button, dialog")) return;
+  const world = event.target.closest(".main-game-world");
+  if (!world) return;
+  const bounds = world.getBoundingClientRect();
+  const edgeGutter = Math.max(24, window.innerWidth * 0.035);
+  if (event.clientX - bounds.left < edgeGutter || bounds.right - event.clientX < edgeGutter) return;
+  horizontalSwipe = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+});
+
+document.addEventListener("pointerup", (event) => {
+  if (!horizontalSwipe || horizontalSwipe.pointerId !== event.pointerId) return;
+  const deltaX = event.clientX - horizontalSwipe.x;
+  const deltaY = event.clientY - horizontalSwipe.y;
+  horizontalSwipe = null;
+  if (Math.abs(deltaX) < 44 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+  setWorldSlide(state.worldSlide + (deltaX < 0 ? 1 : -1));
+});
+
+document.addEventListener("pointercancel", (event) => {
+  if (horizontalSwipe?.pointerId === event.pointerId) horizontalSwipe = null;
 });
 
 render();

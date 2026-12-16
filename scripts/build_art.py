@@ -20,6 +20,7 @@ PATH_BANNER_DIR = ROOT / "public" / "assets" / "paths"
 UI_SOURCE_DIR = REFRESH_DIR / "ui"
 UI_ASSET_DIR = ROOT / "public" / "assets" / "ui"
 MAIN_GAME_SOURCE_DIR = ROOT / "art-style"
+HUD_SOURCE_DIR = UI_SOURCE_DIR / "hud"
 PREVIEW_DIR = ROOT / "artwork" / "previews"
 PATH_CARDS = ("orthodox-card", "demonic-card", "unorthodox-card")
 PATH_BANNERS = ("orthodox-banner", "demonic-banner", "unorthodox-banner")
@@ -29,6 +30,12 @@ UI_ASSETS = {
 MAIN_GAME_ASSETS = {
     "main-world": ("exec-288e8c1c-25dd-44f1-bb02-8425c8dd6532.png", (1672, 941), (1440, 810)),
     "world-plaque": ("empty_plaque.png", (765, 2057), (384, 1032)),
+}
+HUD_ASSETS = {
+    "main-top-hud": ("main-top-hud.png", "bar"),
+    "main-bottom-hud": ("main-bottom-hud.png", "bar"),
+    "cultivate-icon": ("cultivate-icon.png", "icon"),
+    "spirit-stone-icon": ("spirit-stone-icon.png", "icon"),
 }
 VARIANTS = (
     ("orthodox-male", "Orthodox · Male"),
@@ -136,6 +143,44 @@ def export_main_game_assets() -> None:
             optimized.save(output_path, "WEBP", lossless=True, method=6, exact=True)
         else:
             optimized.save(output_path, "WEBP", quality=90, method=6)
+    export_generated_hud_assets()
+
+
+def crop_visible_alpha(image: Image.Image, padding: int) -> Image.Image:
+    alpha = image.getchannel("A")
+    visible = alpha.point(lambda value: 255 if value > 12 else 0)
+    bounds = visible.getbbox()
+    if bounds is None:
+        raise ValueError("Generated HUD art has no visible pixels")
+    left = max(0, bounds[0] - padding)
+    top = max(0, bounds[1] - padding)
+    right = min(image.width, bounds[2] + padding)
+    bottom = min(image.height, bounds[3] + padding)
+    return image.crop((left, top, right, bottom))
+
+
+def export_generated_hud_assets() -> None:
+    UI_ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    for stem, (filename, kind) in HUD_ASSETS.items():
+        source_path = HUD_SOURCE_DIR / filename
+        if not source_path.is_file():
+            raise FileNotFoundError(f"Missing generated HUD source image: {source_path}")
+        with Image.open(source_path) as opened:
+            if "A" not in opened.getbands():
+                raise ValueError(f"{source_path.name} must contain transparency")
+            source = opened.convert("RGBA")
+        padding = round(max(source.size) * (0.008 if kind == "bar" else 0.035))
+        cropped = crop_visible_alpha(source, padding)
+        if kind == "bar":
+            target_width = min(2000, cropped.width)
+            target_height = max(1, round(cropped.height * target_width / cropped.width))
+            output = cropped.resize((target_width, target_height), Image.Resampling.LANCZOS)
+        else:
+            output = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+            fitted = cropped.copy()
+            fitted.thumbnail((432, 432), Image.Resampling.LANCZOS)
+            output.alpha_composite(fitted, ((512 - fitted.width) // 2, (512 - fitted.height) // 2))
+        output.save(UI_ASSET_DIR / f"{stem}.webp", "WEBP", lossless=True, method=6, exact=True)
 
 
 def build_contact_sheet(images: list[tuple[str, Image.Image]]) -> None:
@@ -189,7 +234,7 @@ def main() -> None:
         return
     if sys.argv[1:] == ["--main-game-only"]:
         export_main_game_assets()
-        print(f"Exported {len(MAIN_GAME_ASSETS)} main-game assets.")
+        print(f"Exported {len(MAIN_GAME_ASSETS) + len(HUD_ASSETS)} main-game and HUD assets.")
         return
     if sys.argv[1:]:
         raise SystemExit("usage: build_art.py [--path-cards-only | --path-banners-only | --ui-assets-only | --main-game-only]")
