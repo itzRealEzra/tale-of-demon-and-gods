@@ -304,7 +304,10 @@ function renderMain() {
   return `
     <section class="main-game-view" aria-label="Cultivation world">
       <header class="main-game-hud">
-        <div class="main-game-hud__stones"><img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stones-celadon.png" alt=""><span><small>Spirit Stones</small><strong><span data-hud-stones>${state.spiritStones}</span> held</strong></span></div>
+        <div class="main-game-hud__stones" role="group" aria-label="Spirit Stones">
+          <img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stones-celadon.png" alt="">
+          <span class="main-game-hud__balance"><span aria-hidden="true">: </span><strong data-hud-stones>${state.spiritStones}</strong></span>
+        </div>
       </header>
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}" aria-label="${iosGame ? "Mountain valley. Swipe sideways or use the left and right arrow keys to explore." : "Mountain valley"}" style="--valley-camera:${state.valleyCamera}">
         <div class="world-landscape">
