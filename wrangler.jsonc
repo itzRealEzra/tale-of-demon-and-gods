@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tale-of-demon-and-gods",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public"
+  }
+}

@@ -1,0 +1,13 @@
+# Local build and browser state
+node_modules/
+.wrangler/
+.playwright-cli/
+.agents/
+.claude/
+skills-lock.json
+
+# Reference and authoring material is not part of the public game repository
+art-style/
+character/
+artwork/previews/
+tmpcmcq81qu.png
