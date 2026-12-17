@@ -15,27 +15,56 @@
 
 :root {
   color-scheme: dark;
-  --rice: #f1ecdc;
-  --ink: #304944;
-  --pine: #3f5e59;
-  --chalk: #fff7e5;
-  --gilt: #ead6b2;
-  --ochre: #b3966d;
-  --accent: #698b7c;
+  /* Welcome: bone paper, plum blossoms and the traveler's red scarf. */
+  --rice: #f2ecd8;
+  --ink: #423937;
+  --lacquer: #794d46;
+  --glaze: #936259;
+  --chalk: #fff7e8;
+  --gilt: #f1d7ba;
+  --ochre: #c5a492;
+  --accent: #834e44;
   --body-font: "Noto Serif KR", "Palatino Linotype", Palatino, Georgia, "Apple SD Gothic Neo", "Malgun Gothic", serif;
   --brush-font: "Ma Shan Zheng", "STKaiti", "KaiTi", var(--body-font);
   font-family: var(--body-font);
   font-synthesis: none;
 }
+/* Sample the backdrop, not the chosen Path, for each screen's paint.
+   Path crests, character sprites, and root reveals keep their own pigments. */
+#game[data-screen="character"] {
+  --rice: #f7efdd;
+  --ink: #343e44;
+  --lacquer: #445560;
+  --glaze: #607582;
+  --ochre: #997952;
+}
+#game[data-screen="root"] {
+  --ink: #1c2732;
+  --lacquer: #2a3943;
+  --glaze: #506678;
+  --chalk: #f4f0e5;
+  --gilt: #ddd2b4;
+}
+#game[data-screen="main"] {
+  --lacquer: #47433e;
+  --chalk: #faf6ed;
+  --gilt: #e6e3dc;
+}
+#game[data-screen="cultivation"] {
+  --ink: #36291f;
+  --lacquer: #463b30;
+  --glaze: #745738;
+  --chalk: #faf0d7;
+}
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; min-width: 320px; margin: 0; overflow: hidden; overscroll-behavior: none; }
-html { background: var(--pine); }
+html { background: var(--lacquer); }
 body {
   position: relative;
   isolation: isolate;
   height: var(--app-viewport-height, 100dvh);
   color: var(--chalk);
-  background: var(--pine);
+  background: var(--lacquer);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -43,7 +72,7 @@ body::before {
   position: fixed;
   z-index: -2;
   inset: 0;
-  background: radial-gradient(ellipse at 48% 35%,#b7ccc2,#536e66);
+  background: radial-gradient(ellipse at 48% 35%,#e7deca,#625750);
   content: "";
 }
 :where(h1,h2,h3,h4,h5,h6) { font-family: var(--brush-font); font-weight: 400; }
@@ -75,13 +104,13 @@ button { color: inherit; }
 .root-dialog__close { position: absolute; top: 9px; right: 9px; padding: 0; font-size: 22px; }
 .root-setting { display: flex; align-items: center; min-height: 44px; gap: 7px; }
 .root-history { max-height: min(37vh, 280px); margin: 0; padding: 0 4px 0 0; overflow: auto; touch-action: pan-y; list-style: none; scrollbar-width: thin; }
-.root-history li { display: grid; grid-template-columns: 25px 1fr auto; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid #69877a40; font-size: 13px; }
+.root-history li { display: grid; grid-template-columns: 25px 1fr auto; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid #ddd2b440; font-size: 13px; }
 .root-history img { width: 25px; height: 25px; object-fit: contain; }
 .root-history small { display: block; }
 
 
 /* Opening: a full-bleed composition inside the device's safe controls. */
-#game:not([data-screen="main"]) { padding: 0; min-height: 0; }
+#game:not([data-screen="main"]) { padding: 0; min-height: 0; background: var(--lacquer); }
 .screen-view {
   --edge: clamp(10px,2.5vmin,30px);
   --top: max(env(safe-area-inset-top),var(--edge));
@@ -123,9 +152,24 @@ button { color: inherit; }
   width: min(100%,clamp(198px,31vmin,284px));
   aspect-ratio: 4;
   font: 400 clamp(21px,3.3vmin,32px)/1 var(--brush-font);
-  text-shadow: 0 1px 3px #203a34a3;
-  background: url("./assets/soft-ui/ink-command.svg") center / 100% 100% no-repeat;
-  filter: drop-shadow(0 3px 6px #32493d38);
+  position: relative;
+  isolation: isolate;
+  text-shadow: 0 1px 3px #211e21ba;
+  filter: drop-shadow(0 3px 6px #27232538);
+}
+/* Carry the original plate's brushwork into each glaze. Mask only the
+   paint, never the label, focus ring or touch target. */
+.ink-command::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --plate: url("./assets/soft-ui/ink-command.svg") center / 100% 100% no-repeat;
+  background: linear-gradient(#17121c17,#17121c30), var(--plate) var(--lacquer);
+  background-blend-mode: normal, luminosity;
+  -webkit-mask: var(--plate);
+  mask: var(--plate);
 }
 .ink-tool, .turn-control, .hall-back {
   display: inline-grid;
@@ -137,8 +181,8 @@ button { color: inherit; }
   color: var(--chalk);
   border: 1px solid #efdec1c9;
   border-radius: 50%;
-  background: radial-gradient(ellipse at 38% 28%,#57756c,var(--pine) 62%,#364e4c);
-  box-shadow: inset 0 0 6px #9ab6ad55, 0 2px 7px #32493d36;
+  background: radial-gradient(ellipse at 38% 28%,var(--glaze),var(--lacquer) 62%,var(--ink));
+  box-shadow: inset 0 0 6px #eadfc855, 0 2px 7px #29212936;
   transition: filter 160ms ease, scale 160ms ease;
 }
 .ink-tool img { width: 28px; height: 28px; }
@@ -172,7 +216,7 @@ button { color: inherit; }
   content: "";
   height: 1px;
   width: 1.9em;
-  background: linear-gradient(90deg,transparent,#658375);
+  background: linear-gradient(90deg,transparent,var(--accent));
 }
 .title-brush h1 span::after { transform: rotate(180deg); }
 .title-brush em { display: inline-block; vertical-align: .14em; font-style: normal; font-size: .59em; }
@@ -186,10 +230,10 @@ button { color: inherit; }
 .notes-leaf, .root-view .root-dialog {
   padding: 20px;
   background:
-    radial-gradient(ellipse at 10% 0,#99b6a33b,transparent 65%),
-    radial-gradient(ellipse at 90% 110%,#907d5536,transparent 70%),#324e49fa;
+    radial-gradient(ellipse at 10% 0,#f7e7cf18,transparent 65%),
+    radial-gradient(ellipse at 90% 110%,#16151c33,transparent 70%),var(--lacquer);
   border: 1px solid #dac59fbd;
-  box-shadow: inset 0 0 24px #c8d7c322, inset 0 0 0 5px #f4e6cc14, 0 13px 44px #1e3c345e;
+  box-shadow: inset 0 0 24px #ebdfca18, inset 0 0 0 5px #f4e6cc14, 0 13px 44px #15131c5e;
   border-radius: 4px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -214,9 +258,9 @@ button { color: inherit; }
   .welcome-continue { width: min(66vw,320px); font-size: clamp(23px,6.8vw,36px); }
 }
 
-#game[data-path="orthodox"] { --accent: #395e55; }
-#game[data-path="demonic"] { --accent: #80524f; }
-#game[data-path="unorthodox"] { --accent: #475d6e; }
+#game[data-screen="character"][data-path="orthodox"] { --accent: #395e55; }
+#game[data-screen="character"][data-path="demonic"] { --accent: #80524f; }
+#game[data-screen="character"][data-path="unorthodox"] { --accent: #475d6e; }
 
 /* On a wide stage, the two banks flank the portrait. On iOS, both
    controls dock below it to keep the character and the active choices visible. */
@@ -255,7 +299,7 @@ button { color: inherit; }
 }
 .step-track span { position: relative; display: inline-flex; gap: .7em; align-items: center; }
 .step-track span::before { content: ""; width: .56em; height: .56em; border: 1px solid currentColor; transform: rotate(45deg); }
-.step-track span.active::before { background-color: #996658; border-color: #996658; }
+.step-track span.active::before { background-color: var(--ochre); border-color: var(--ochre); }
 /* Turning is local to the figure. The margins remain screen-swipe targets. */
 .cultivator-display {
   position: relative;
@@ -287,7 +331,7 @@ button { color: inherit; }
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 4px 6px #3d59463d);
+  filter: drop-shadow(0 4px 6px #3938393d);
 }
 .portrait-stage::before {
   content: "";
@@ -352,13 +396,14 @@ button { color: inherit; }
   overflow: hidden;
   border: 1px solid #d4c29a;
   border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 30%,#79998c,var(--pine));
-  box-shadow: 0 3px 10px #37554d2f,0 0 0 2px #f8efd9ab;
+  background: radial-gradient(ellipse at 50% 30%,var(--glaze),var(--lacquer));
+  box-shadow: 0 3px 10px #3939422f,0 0 0 2px #f8efd9ab;
   transition: scale 180ms ease, filter 180ms ease;
 }
 .medallion-art img { position: absolute; width: 100%; height: 100%; object-fit: contain; }
 .choice-card img { width: 205%; height: auto; top: -1%; }
-.choice-card .medallion-art { background: radial-gradient(ellipse at 50% 34%,#eee6d2,#a8bfb2); }
+.choice-card { --accent: #61422f; }
+.choice-card .medallion-art { background: radial-gradient(ellipse at 50% 34%,#eee6d2,#a9bbc2); }
 .medallion input:not(:checked) ~ .medallion-art { filter: saturate(.67) opacity(.85); }
 .medallion:has(:checked) { color: var(--accent); }
 .medallion input:checked ~ .medallion-art {
@@ -416,9 +461,9 @@ button { color: inherit; }
   background: transparent;
   appearance: none;
 }
-#cultivator-name::placeholder { color: #566b62; opacity: 1; }
-#cultivator-name:focus { outline: 2px solid var(--pine); outline-offset: 2px; }
-#name-count { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); color: var(--pine); pointer-events: none; font-size: 11px; }
+#cultivator-name::placeholder { color: #525f68; opacity: 1; }
+#cultivator-name:focus { outline: 2px solid var(--lacquer); outline-offset: 2px; }
+#name-count { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); color: var(--lacquer); pointer-events: none; font-size: 11px; }
 .field-error { color: #883f32; font-size: 13px; }
 .field-error:not(:empty) { margin-top: 8px; }
 .path-caption { display: block; margin-top: .6em; color: var(--ink); font-size: clamp(14px,1.45vw,20px); }
@@ -507,11 +552,11 @@ button { color: inherit; }
   justify-items: center;
   padding-bottom: max(var(--bottom),4dvh);
   --paint: url("./assets/soft-scenes/roots.webp");
-  background-color: var(--pine);
+  background-color: var(--lacquer);
   background-image:
-    linear-gradient(0deg,#2d4644ed 0%,#334e49d6 22%,transparent 50% 69%,#29413fbc 100%),
+    linear-gradient(0deg,#1f2a35ee 0%,#273842da 22%,transparent 50% 69%,#202f3bca 100%),
     var(--paint);
-  text-shadow: 0 1px 4px #223c39,0 0 15px #273e39;
+  text-shadow: 0 1px 4px #151f2b,0 0 15px #172632;
 }
 .root-header p { margin-top: 4px; color: var(--gilt); font-size: clamp(12px,1.75vmin,16px); }
 .root-toolbar { display: flex; gap: 8px; }
@@ -540,7 +585,7 @@ button { color: inherit; }
   width: min(93cqh,82cqw,56dvh);
   height: min(93cqh,82cqw,56dvh);
   object-fit: contain;
-  filter: drop-shadow(0 12px 24px #384f4880);
+  filter: drop-shadow(0 12px 24px #1d2b3680);
 }
 .root-seal .relic { width: min(88cqh,69cqw,44dvh); height: min(88cqh,69cqw,44dvh); }
 .result-plaque { position: relative; min-width: 0; max-width: 100%; }
@@ -567,7 +612,7 @@ button { color: inherit; }
 .root-placeholder, .root-name { font: 400 clamp(26px,4.9vmin,54px)/1.05 var(--brush-font); text-wrap: balance; }
 .root-affinity { margin-top: 7px; color: #f3dfbc; font-size: clamp(13px,1.95vmin,17px); }
 .root-description, .kept-stamp { display: block; margin: 5px auto 0; max-width: 38em; text-wrap: balance; font-size: clamp(12px,1.75vmin,16px); }
-.kept-stamp { color: #c5e4d7; letter-spacing: .06em; }
+.kept-stamp { color: #dfebf3; letter-spacing: .06em; }
 .root-actions {
   display: flex;
   min-width: 0;
@@ -583,7 +628,7 @@ button { color: inherit; }
 }
 .root-actions [data-action="reroll"]:not(:only-child) { filter: saturate(.4) brightness(.97); }
 .root-view .root-dialog { text-shadow: none; max-height: calc(100% - var(--top) - var(--bottom)); }
-.root-view .root-dialog::backdrop { background: #243f3d90; }
+.root-view .root-dialog::backdrop { background: #141f2b99; }
 .root-view .root-dialog h3 { color: var(--gilt); font-size: 20px; }
 .root-view .root-dialog li { border-color: #d8c28b4f; }
 .root-view .root-dialog small, .root-view .root-odds li > :last-child { color: var(--gilt); }
@@ -663,7 +708,7 @@ button { color: inherit; }
 @keyframes altar-awaken { 0%,45% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: scale(1); } }
 
 /* Valley: a fixed desktop composition and one shared, pannable iOS plane. */
-#game:is([data-screen="main"],[data-screen="cultivation"]) { max-width: none; min-height: 0; padding: 0; background: var(--pine); }
+#game:is([data-screen="main"],[data-screen="cultivation"]) { max-width: none; min-height: 0; padding: 0; background: var(--lacquer); }
 .main-game-view {
   --rail: clamp(52px,8dvh,64px);
   --gutter: clamp(8px,3vw,36px);
@@ -683,7 +728,7 @@ button { color: inherit; }
   align-items: center;
   grid-template-columns: max-content;
   padding-inline: max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right));
-  background: var(--pine);
+  background: var(--lacquer);
   isolation: isolate;
 }
 .main-game-hud::before, .world-cultivation-bar::before {
@@ -692,7 +737,7 @@ button { color: inherit; }
   z-index: -1;
   width: 100%;
   height: var(--rail);
-  background: url("./assets/soft-ui/valley-rail.svg") center bottom / auto 100% repeat-x;
+  background: url("./assets/soft-ui/valley-rail.svg?v=palette-1") center bottom / auto 100% repeat-x;
   pointer-events: none;
 }
 .main-game-hud {
@@ -720,7 +765,7 @@ button { color: inherit; }
   overflow: clip;
   isolation: isolate;
   container-type: size;
-  background: #ded9ce;
+  background: #d4d1cb;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -746,7 +791,7 @@ button { color: inherit; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(#efe6ca30,transparent 48%,#9eb6a32b);
+  background: linear-gradient(#e6e3dc14,transparent 48%,#928d8314);
 }
 .world-landscape__art, .world-ridge { filter: saturate(.78) contrast(.93); }
 .world-building__art { filter: saturate(.83) contrast(.96); }
@@ -820,7 +865,7 @@ button { color: inherit; }
   transform-origin: 50% 100%;
   border: 0;
   background: transparent;
-  filter: drop-shadow(0 4px 5px rgba(14,26,21,.34));
+  filter: drop-shadow(0 4px 5px rgba(28,24,20,.34));
   cursor: pointer;
   pointer-events: auto;
   transition: transform 220ms ease,filter 180ms ease;
@@ -849,7 +894,7 @@ button { color: inherit; }
 }
 .world-building:hover .world-plaque,
 .world-building:focus-visible .world-plaque {
-  filter: drop-shadow(0 7px 8px rgba(10,23,18,.48)) drop-shadow(0 0 7px rgba(235,221,189,.38));
+  filter: drop-shadow(0 7px 8px rgba(25,21,16,.48)) drop-shadow(0 0 7px rgba(235,221,189,.38));
 }
 .world-building:active .world-plaque { transform: translate(-50%,var(--sign-y)) scale(.98); }
 .world-building:focus-visible { outline: 2px solid #f2e4c4; outline-offset: 4px; }
@@ -864,7 +909,7 @@ button { color: inherit; }
   container-type: size;
   user-select: none;
   -webkit-user-select: none;
-  background: var(--pine);
+  background: var(--lacquer);
   color: var(--chalk);
 }
 .hall-background {
@@ -881,7 +926,7 @@ button { color: inherit; }
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom,#2f47466e,transparent 18%,transparent 78%,#30464394);
+  background: linear-gradient(to bottom,#392d237d,transparent 18%,transparent 78%,#382a20b0);
   pointer-events: none;
 }
 .hall-heading {
@@ -899,11 +944,11 @@ button { color: inherit; }
 .hall-heading h1, .hall-name {
   margin: 0;
   font: 400 clamp(27px,5.4cqmin,42px)/1.15 var(--brush-font);
-  text-shadow: 0 1px 3px #2d4845,0 2px 9px #213a37;
+  text-shadow: 0 1px 3px #302319,0 2px 9px #2d2119;
 }
 .hall-heading h1 {
   padding-inline: 18px;
-  background: radial-gradient(ellipse,#334947bf 26%,transparent 73%);
+  background: radial-gradient(ellipse,#3d2e22c9 26%,transparent 73%);
 }
 .hall-mat, .hall-character {
   --mat-width: min(94cqw,73cqh,calc(85cqh - 75px));
@@ -941,10 +986,10 @@ button { color: inherit; }
   .game-shell { min-height: 0; }
 }
 .orientation-required[hidden] { display: none; }
-.orientation-required:not([hidden]) { display: grid; position: relative; z-index: 1; align-content: center; justify-items: center; gap: 10px; width: 100%; height: 100%; padding: max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left)); background: linear-gradient(#36534cad,#2d4544de),url("./assets/soft-scenes/welcome.webp") center / cover no-repeat; text-align: center; }
+.orientation-required:not([hidden]) { display: grid; position: relative; z-index: 1; align-content: center; justify-items: center; gap: 10px; width: 100%; height: 100%; padding: max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left)); background: linear-gradient(#553b36c7,#322924e8),url("./assets/soft-scenes/welcome.webp") center / cover no-repeat; text-align: center; }
 .orientation-required__sigil { display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid rgba(230,218,185,.8); border-radius: 50%; color: #e4ddc8; font: 28px/1 var(--body-font); }
-.orientation-required h2 { margin: 3px 0 0; color: var(--chalk); font: 400 clamp(28px,7vw,42px)/1 var(--brush-font); text-shadow: 0 2px 10px #2b4340; }
-.orientation-required p { max-width: 280px; margin: 0; color: var(--rice); font-size: 13px; line-height: 1.45; text-shadow: 0 2px 4px #2b4340; }
+.orientation-required h2 { margin: 3px 0 0; color: var(--chalk); font: 400 clamp(28px,7vw,42px)/1 var(--brush-font); text-shadow: 0 2px 10px #3d302d; }
+.orientation-required p { max-width: 280px; margin: 0; color: var(--rice); font-size: 13px; line-height: 1.45; text-shadow: 0 2px 4px #3d302d; }
 
 @media (prefers-reduced-motion: no-preference) {
   #game[data-slide-direction="forward"] > .screen-view { animation: screen-slide-forward 240ms ease-out both; }

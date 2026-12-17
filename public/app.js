@@ -167,7 +167,12 @@ function formatChance(chance) {
 
 function render() {
   clearAnnouncement();
-  app.dataset.screen = state.screen;
+  if (app.dataset.screen !== state.screen) {
+    app.dataset.screen = state.screen;
+    // Carry the scene's edge color into mobile browser chrome.
+    document.querySelector('meta[name="theme-color"]').content =
+      getComputedStyle(app).getPropertyValue("--lacquer").trim();
+  }
   app.dataset.path = state.path;
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
   else if (state.screen === "character") app.innerHTML = renderCharacter();
@@ -437,7 +442,7 @@ function renderCultivation() {
       <header class="hall-heading">
         <button class="hall-back" type="button" data-action="back-valley"
           title="Back to the Valley (Esc)" aria-label="Back to the Valley" aria-keyshortcuts="Escape">
-          <img src="${INK}hall-back.svg" width="44" height="44" alt="">
+          <img src="${INK}hall-back.svg?v=palette-1" width="44" height="44" alt="">
         </button>
         <h1 id="hall-title">Inner Hall</h1>
       </header>
@@ -456,7 +461,7 @@ function showValley(returning = false) {
   const target = returning ? world.querySelector(".world-building") : world;
   restoreScreenFocus(target);
   if (!returning) {
-    warmArt([meditationPose(), hallBackground, hallMat, INK + "hall-back.svg"]);
+    warmArt([meditationPose(), hallBackground, hallMat, INK + "hall-back.svg?v=palette-1"]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
@@ -866,7 +871,7 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      warmArt([overview, structureArt(2), INK + "valley-rail.svg", INK + "spirit-stone.svg",
+      warmArt([overview, structureArt(2), INK + "valley-rail.svg?v=palette-1", INK + "spirit-stone.svg",
                cultivatePlaque]);
       render();
       announce(state.root.name + " kept for this session.");
