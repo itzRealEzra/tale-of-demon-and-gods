@@ -136,6 +136,7 @@ function render() {
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
   else if (state.screen === "character") app.innerHTML = renderCharacter();
   else if (state.screen === "main") app.innerHTML = renderMain();
+  else if (state.screen === "cultivation") app.innerHTML = renderCultivation();
   else app.innerHTML = renderRoot();
   if (pendingSlideDirection) app.dataset.slideDirection = pendingSlideDirection;
   else delete app.dataset.slideDirection;
@@ -355,11 +356,49 @@ function renderRoot() {
 }
 
 const VALLEY = "./assets/valley/";
+const HALL = "./assets/cultivation/";
+const hallBackground = HALL + (iosGame ? "hall-tall.svg" : "hall.svg");
 
-function renderMarketPlaque() {
-  return `<button class="world-plaque world-plaque--market" type="button" data-action="world-market" title="Open Market" aria-label="Open Market">
-    <img src="${VALLEY}market-plaque.svg" alt="" width="34" height="89" draggable="false">
-    <span class="world-plaque__text"><span class="world-plaque__name world-plaque__name--vertical"></span></span>
+function meditationPose() {
+  return HALL + state.path + "-" + state.gender + ".svg";
+}
+
+function renderCultivation() {
+  return `
+    <section class="cultivation-view" aria-labelledby="hall-title">
+      <img class="hall-background" src="${hallBackground}" alt="" draggable="false">
+      <header class="hall-heading">
+        <button class="hall-back" type="button" data-action="back-valley"
+          title="Back to the Valley (Esc)" aria-label="Back to the Valley" aria-keyshortcuts="Escape">
+          <img src="${HALL}hall-back.svg" width="44" height="44" alt="">
+        </button>
+        <h1 id="hall-title">Inner Hall</h1>
+      </header>
+      <img class="hall-mat" src="${HALL}meditation-mat.svg" width="800" height="220" alt="" draggable="false">
+      <img class="hall-character" src="${meditationPose()}" width="480" height="520" draggable="false"
+        alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
+      <bdi class="hall-name">${escapeHtml(state.name)}</bdi>
+    </section>`;
+}
+
+function showValley(returning = false) {
+  state.screen = "main";
+  render();
+  const world = app.querySelector(".main-game-world");
+  if (iosGame) valleySizeObserver.observe(world);
+  if (returning) app.querySelector(".valley-hint")?.remove();
+  const target = returning ? world.querySelector(".world-plaque") : world;
+  target.focus({ preventScroll: true });
+  if (!returning) {
+    warmArt([hallBackground, HALL + "meditation-mat.svg", HALL + "hall-back.svg", meditationPose()]);
+  }
+  announce(returning ? "Back in the Valley." : "The Valley opens.");
+}
+
+function renderCultivatePlaque() {
+  return `<button class="world-plaque" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
+    <img src="${HALL}cultivate-plaque.svg" alt="" width="24" height="100" draggable="false">
+    <span class="world-plaque__name--vertical" aria-hidden="true">${Array.from("Cultivate", letter => "<span>" + letter + "</span>").join("")}</span>
   </button>`;
 }
 
@@ -369,7 +408,7 @@ function renderMain() {
       title="Recenter on town" aria-label="Recenter on town" aria-keyshortcuts="Home">
       <img src="${VALLEY}locator.svg" alt="">
       <span class="valley-track" aria-hidden="true"></span>
-    </button>` : '<span class="valley-divider" aria-hidden="true"></span>';
+    </button>` : "";
   return `
     <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
       <header class="main-game-hud">
@@ -378,32 +417,33 @@ function renderMain() {
           <span class="main-game-hud__balance"><span aria-hidden="true">: </span><strong data-hud-stones>${state.spiritStones}</strong></span>
         </div>
         <h1>The Valley</h1>
-        <button class="valley-tool valley-view" type="button" data-action="valley-view"
-          aria-label="Hide HUD" title="Hide HUD (V)" aria-keyshortcuts="V">
-          <img src="${VALLEY}view.svg" alt=""><span hidden>Show HUD</span>
-        </button>
+        <div class="valley-tools">
+          <button class="valley-tool valley-character" type="button" data-action="valley-character"
+            title="Character (C)" aria-label="Character" aria-keyshortcuts="C" aria-haspopup="dialog">
+            <img src="${VALLEY}character.svg" alt="">
+          </button>
+          <button class="valley-tool valley-market" type="button" data-action="valley-market"
+            title="Market (M)" aria-label="Market" aria-keyshortcuts="M" aria-haspopup="dialog">
+            <img src="${VALLEY}market.svg" alt="">
+          </button>
+          ${compass}
+          <button class="valley-tool valley-view" type="button" data-action="valley-view"
+            aria-label="Hide HUD" title="Hide HUD (V)" aria-keyshortcuts="V">
+            <img src="${VALLEY}view.svg" alt=""><span hidden>Show HUD</span>
+          </button>
+        </div>
       </header>
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
         aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore. Home returns to town." : "Mountain valley"}">
         <div class="world-landscape">
           <img class="world-landscape__art" src="${VALLEY}valley-panorama.svg" alt="" width="1920" height="1080" draggable="false">
           <nav class="world-plaque-map" aria-label="Valley locations">
-            ${renderMarketPlaque()}
+            ${renderCultivatePlaque()}
           </nav>
         </div>
       </div>
-      <footer class="world-cultivation-bar">
-        ${iosGame ? '<span class="valley-hint" aria-hidden="true">Swipe to explore</span>' : ""}
-        <button class="valley-tool valley-character" type="button" data-action="valley-character"
-          title="Character (C)" aria-keyshortcuts="C" aria-haspopup="dialog">
-          <img src="${VALLEY}character.svg" alt="">Character
-        </button>
-        ${compass}
-        <button class="valley-tool valley-market" type="button" data-action="valley-market"
-          title="Market (M)" aria-keyshortcuts="M" aria-haspopup="dialog">
-          <img src="${VALLEY}market.svg" alt="">Market
-        </button>
-      </footer>
+      ${iosGame ? '<span class="valley-hint" aria-hidden="true">Swipe to explore</span>' : ""}
+      <footer class="world-cultivation-bar" aria-hidden="true"></footer>
       <dialog class="root-dialog world-dialog" id="world-dialog" aria-labelledby="world-dialog-title"></dialog>
     </section>`;
 }
@@ -507,10 +547,16 @@ const valleySizeObserver = new ResizeObserver(([entry]) => {
   entry.target.classList.toggle("can-pan", Math.abs(valleyTravel(entry.target)) > 1);
 });
 
-app.addEventListener("keydown", (event) => {
-  if (state.screen !== "main" || app.inert || event.altKey || event.ctrlKey || event.metaKey
-    || event.shiftKey || event.isComposing || app.querySelector("dialog[open]")) return;
+document.addEventListener("keydown", (event) => {
+  if (app.inert || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+    || event.isComposing || app.querySelector("dialog[open]")) return;
   const key = event.key.toLowerCase();
+  if (state.screen === "cultivation" && key === "escape") {
+    event.preventDefault();
+    if (!event.repeat) useScreenAction("back-valley");
+    return;
+  }
+  if (state.screen !== "main") return;
   const scenery = app.querySelector(".scenery-only");
   const action = key === "v" || (scenery && key === "escape") ? "valley-view"
     : !scenery && key === "c" ? "valley-character"
@@ -809,22 +855,26 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      warmArt(["valley-panorama", "market-plaque", "valley-rail", "spirit-stone", "character", "market", "view"]
-        .map((asset) => VALLEY + asset + ".svg"));
+      warmArt(["valley-panorama", "valley-rail", "spirit-stone", "character", "market", "view"]
+        .map((asset) => VALLEY + asset + ".svg").concat(HALL + "cultivate-plaque.svg"));
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
       break;
     case "enter-cultivation":
       if (!state.kept || !state.root) return;
-      state.screen = "main";
+      showValley();
+      break;
+    case "world-cultivate":
+      endValleyDrag();
+      valleySizeObserver.disconnect();
+      state.screen = "cultivation";
       render();
-      {
-        const world = app.querySelector(".main-game-world");
-        if (iosGame) valleySizeObserver.observe(world);
-        world.focus({ preventScroll: true });
-      }
-      announce("The Valley opens.");
+      app.querySelector(".hall-back").focus({ preventScroll: true });
+      announce("Inner Hall. " + state.name + " is meditating.");
+      break;
+    case "back-valley":
+      showValley(true);
       break;
     case "valley-view":
       toggleValleyView(button);
@@ -837,7 +887,6 @@ document.addEventListener("click", (event) => {
       openCharacterDialog(button);
       break;
     case "valley-market":
-    case "world-market":
       openMarketDialog(button);
       break;
   }
@@ -899,7 +948,7 @@ app.addEventListener("pointerdown", (event) => {
     };
     return;
   }
-  if (event.target.closest(gestureExclusions)) return;
+  if (state.screen === "cultivation" || event.target.closest(gestureExclusions)) return;
   const bounds = app.getBoundingClientRect();
   const edgeGutter = Math.max(24, bounds.width * 0.035);
   if (event.clientX - bounds.left < edgeGutter || bounds.right - event.clientX < edgeGutter) return;
@@ -963,6 +1012,12 @@ document.addEventListener("pointercancel", (event) => {
 app.addEventListener("lostpointercapture", (event) => {
   if (valleyDrag?.world === event.target && valleyDrag.pointerId === event.pointerId) endValleyDrag();
 });
+
+// The touch lift can replace the Valley before the compatibility mouse
+// event arrives. Don't let that event steal focus from the new Back control.
+app.addEventListener("mousedown", (event) => {
+  if (suppressValleyClick && event.detail) event.preventDefault();
+}, true);
 
 app.addEventListener("click", (event) => {
   if (!suppressValleyClick || !event.detail) return;
