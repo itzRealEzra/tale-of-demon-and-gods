@@ -1,4 +1,5 @@
-import { drawRootRitual } from "./root-ritual.js?v=moonrise-1";
+import "./cultivation-engine.js?v=meridian-1";
+import { drawRootRitual, rootRitualTiming, drawBreakthrough, breakthroughTiming } from "./root-ritual.js?v=meridian-1";
 
 function syncVisualViewportHeight() {
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -65,17 +66,9 @@ let previousOrientationFocus = null;
 let announcementFrame = null;
 let dialogOpener = null;
 let portraitWidth = 0;
-let restoringMapFocus = false;
-
-// A visible edge of the hall can be tapped while its plaque is offscreen.
-// Restore focus without treating a return or rotation as keyboard navigation.
+// A focused HUD control must never change the Valley painting's saved camera.
 function restoreScreenFocus(target) {
-  restoringMapFocus = true;
-  try {
-    target?.focus({ preventScroll: true });
-  } finally {
-    restoringMapFocus = false;
-  }
+  target?.focus({ preventScroll: true });
 }
 
 function syncGameOrientation() {
@@ -107,6 +100,7 @@ function syncGameOrientation() {
     previousOrientationFocus = null;
   }
   syncRootPlayback();
+  syncHallVisibility();
 }
 
 if (typeof portraitGameQuery.addEventListener === "function") portraitGameQuery.addEventListener("change", syncGameOrientation);
@@ -186,6 +180,8 @@ function render() {
 
 const INK = "./assets/soft-ui/";
 const SCENES = "./assets/soft-scenes/";
+const EMBLEMS = "./assets/meridian-emblems/";
+const HALL_UI = "./assets/qi-ui/";
 function sceneArt(scene) {
   return SCENES + scene + (iosGame ? "-tall" : "") + ".webp";
 }
@@ -325,7 +321,7 @@ function renderPathPanel() {
           ${Object.entries(PATHS).map(([id, path]) => `
             <label class="medallion path-option path-option--${id}">
               <input class="visually-hidden" type="radio" name="path" value="${id}" ${state.path === id ? "checked" : ""}>
-              <span class="medallion-art"><img class="path-option__art" src="${INK}path-${id}.svg" alt=""></span>
+              <span class="medallion-art"><img class="path-option__art" src="${EMBLEMS}path-${id}.webp" alt=""></span>
               <span class="path-option__name">${path.label}</span>
             </label>`).join("")}
         </div>
@@ -340,7 +336,7 @@ function renderPathPanel() {
 }
 
 function rootArt(root) {
-  return INK + root.id + ".svg";
+  return EMBLEMS + "root-" + root.id + ".webp";
 }
 
 function rootRank(root) {
@@ -408,18 +404,17 @@ function renderRoot() {
 
 const VALLEY = "./assets/valley/";
 const overview = VALLEY + "main-bg.png";
-const structureArt = id => VALLEY + "structures/Structure%20" + id + ".png";
-// The project build of art-style/empty_plaque.png preserves the transparent crest.
-const cultivatePlaque = "./assets/ui/world-plaque.webp";
+// The Valley holds no interactive buildings: its only doorway is the HUD seal.
+
 const spiritStoneArt = "./assets/ui/spirit-stone-moonrise.png";
 // Each plane uses main-bg's native coordinates. Slots are [center x, ground y,
-// width, optional structure number]. Unassigned slots have no DOM or requests.
+// width]. Reserved slots are metadata only, without art, hit targets or requests.
 const valleyPlanes = [
   { depth: "far", slots: [
     [523,244,109], [1248,292,90], [389,390,143], [1443,440,106],
   ] },
   { depth: "middle", slots: [
-    [836,445,136,2], [636,468,123], [1072,477,103], [1214,547,110], [349,554,102],
+    [836,445,136], [636,468,123], [1072,477,103], [1214,547,110], [349,554,102],
   ] },
   { depth: "near", slots: [
     [766,587,117], [179,603,126], [997,665,165], [1290,662,99], [585,755,113], [1464,784,101],
@@ -427,12 +422,19 @@ const valleyPlanes = [
 ];
 const hallBackground = sceneArt("hall");
 const hallMat = SCENES + "mat.svg";
+let cultivation = null;
+let hallTimer = null;
+let hallFx = null;
+let hallResult = "";
+let hallEligible = false;
+let hallPaintKey = "";
 
 function meditationPose() {
   return CHARACTERS + portraitKey() + "-sit.webp";
 }
 
 function renderCultivation() {
+  hallPaintKey = "";
   return `
     <section class="cultivation-view" aria-labelledby="hall-title">
       <img class="hall-background" src="${hallBackground}" alt="" draggable="false">
@@ -441,52 +443,201 @@ function renderCultivation() {
           title="Back to the Valley (Esc)" aria-label="Back to the Valley" aria-keyshortcuts="Escape">
           <img src="${INK}hall-back.svg?v=palette-1" width="44" height="44" alt="">
         </button>
-        <h1 id="hall-title">Inner Hall</h1>
+        <div class="hall-titles">
+          <h1 id="hall-title">Inner Hall</h1>
+          <bdi class="hall-name">${escapeHtml(state.name)}</bdi>
+        </div>
       </header>
-      <img class="hall-mat" src="${hallMat}" width="696" height="200" alt="" draggable="false">
-      <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
-        alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
-      <bdi class="hall-name">${escapeHtml(state.name)}</bdi>
+      <div class="hall-stage">
+        <div class="hall-seat">
+          <img class="hall-mat" src="${hallMat}" width="696" height="200" alt="" draggable="false">
+          <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
+            alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
+          <canvas class="hall-vfx" width="512" height="512" aria-hidden="true" hidden></canvas>
+        </div>
+      </div>
+      <section class="hall-practice" aria-labelledby="hall-realm">
+        <h2 id="hall-realm" tabindex="-1"></h2>
+        <div class="qi-gauge" id="hall-qi" role="progressbar" aria-label="Qi toward next breakthrough">
+          <div class="qi-track" aria-hidden="true"><div class="qi-fill"></div></div>
+          <span id="hall-qi-total" aria-hidden="true"></span>
+        </div>
+        <p id="hall-rate"></p>
+        <div class="hall-actions">
+          <button class="hall-command" type="button" data-action="start-cultivation">Cultivate</button>
+          <button class="hall-command hall-command--break" type="button" data-action="breakthrough" aria-describedby="hall-terms" hidden>Breakthrough</button>
+          <span id="hall-passive" hidden></span>
+        </div>
+        <p id="hall-terms"></p>
+        <p id="hall-result"></p>
+      </section>
     </section>`;
 }
 
+const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const countQi = value => numberFormat.format(value);
+// Only the visible panel ticks. Currency comes from the session clock, not
+// the number of intervals delivered by the browser (including while hidden).
+function syncHallPanel() {
+  if (!cultivation || state.screen !== "cultivation") return;
+  const snap = cultivation.snapshot();
+  const { qi, rate, required, failureLoss, realmLabel, started, chance, pending, canBreakthrough } = snap;
+  const panel = app.querySelector(".hall-practice");
+  if (!panel) return;
+  const key = [qi,rate,realmLabel,started,pending?.id,canBreakthrough,hallResult].join("|");
+  if (hallPaintKey === key) return;
+  hallPaintKey = key;
+  const update = (selector, value) => {
+    const el = panel.querySelector(selector);
+    if (el.textContent !== value) el.textContent = value;
+  };
+  update("#hall-realm", realmLabel);
+  update("#hall-qi-total", required === null ? countQi(qi) + " Qi" : countQi(qi) + " / " + countQi(required) + " Qi");
+  update("#hall-rate", "+" + countQi(rate) + "/s Qi");
+  const gauge = panel.querySelector("#hall-qi");
+  gauge.style.setProperty("--progress", (required ? Math.min(1, qi / required) * 100 : 100) + "%");
+  // A progressbar has a bounded value; the balance itself has no threshold cap.
+  if (required !== null) {
+    gauge.setAttribute("role", "progressbar");
+    gauge.setAttribute("aria-label", "Qi toward next breakthrough");
+    gauge.setAttribute("aria-valuemin", "0");
+    gauge.setAttribute("aria-valuemax", String(required));
+    gauge.setAttribute("aria-valuenow", String(Math.min(qi, required)));
+    gauge.setAttribute("aria-valuetext", countQi(qi) + " Qi stored; " + countQi(required) + " required");
+  } else {
+    gauge.setAttribute("role", "img");
+    gauge.setAttribute("aria-label", countQi(qi) + " Qi stored; no next stage yet");
+    for (const attr of ["aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext"]) gauge.removeAttribute(attr);
+  }
+  const start = panel.querySelector("[data-action='start-cultivation']");
+  const advance = panel.querySelector("[data-action='breakthrough']");
+  const passive = panel.querySelector("#hall-passive");
+  start.hidden = started;
+  // Even during VFX, don't offer a breakthrough the new balance cannot afford.
+  advance.hidden = !started || required === null || qi < required;
+  advance.title = snap.nextRealmLabel ? "Attempt to reach " + snap.nextRealmLabel : "";
+  advance.disabled = Boolean(pending);
+  passive.hidden = !started || !advance.hidden;
+  update("#hall-passive", pending ? "Settling qi..." : "Cultivating");
+  update("#hall-terms", required === null ? "Practice continues. More realms await." :
+    countQi(required) + " Qi · " + Math.round(chance * 100) + "% success · Fail: −" + countQi(failureLoss) + " Qi");
+  update("#hall-result", hallResult);
+  if (canBreakthrough && !hallEligible && !document.hidden && !app.inert) announce("Breakthrough ready. " + countQi(required) + " Qi required.");
+  hallEligible = canBreakthrough;
+}
+
 function showValley(returning = false) {
+  if (returning) stopHall();
   state.screen = "main";
   render();
   const world = app.querySelector(".main-game-world");
   if (iosGame) valleySizeObserver.observe(world);
-  const target = returning ? world.querySelector(".world-building") : world;
+  const target = returning ? app.querySelector("[data-action='enter-hall']") : world;
   restoreScreenFocus(target);
   if (!returning) {
-    warmArt([meditationPose(), hallBackground, hallMat, INK + "hall-back.svg?v=palette-1"]);
+    warmArt([meditationPose(), hallBackground, hallMat, INK + "hall-back.svg?v=palette-1",
+      ...["qi-frame", "qi-fill", "cultivate-button", "breakthrough-button"].map(id => HALL_UI + id + ".svg")]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
 
-function renderValleySite([x, y, width, id]) {
-  if (!id) return "";
-  const art = `<img class="world-building__art" data-structure="${id}"
-    src="${structureArt(id)}" alt="" draggable="false">`;
-  const layout = `left:${x / 1672 * 100}%;top:${y / 941 * 100}%;width:${width / 1672 * 100}%`;
-  if (id !== 2) return `<div class="world-site" style="${layout}">${art}</div>`;
-  return `
-    <div class="world-site" style="${layout}">
-      ${art}
-      <button class="world-building" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
-        <span class="world-plaque" aria-hidden="true">
-          <img src="${cultivatePlaque}" alt="" width="384" height="1032" draggable="false">
-          <span class="world-plaque__name--vertical">${Array.from("Cultivate", letter => `<span>${letter}</span>`).join("")}</span>
-        </span>
-      </button>
-    </div>`;
+function enterHall() {
+  if (state.screen !== "main" || !cultivation) return;
+  endValleyDrag();
+  valleySizeObserver.disconnect();
+  state.screen = "cultivation";
+  render();
+  // Returning to the Hall does not re-start cultivation or repeat an outcome.
+  hallEligible = cultivation.snapshot().canBreakthrough;
+  syncHallVisibility();
+  restoreScreenFocus(app.querySelector(".hall-back"));
+  announce("Inner Hall. " + state.name + " is meditating.");
 }
 
-function renderValleyPlane({depth, slots}) {
+function finishHallFx(fx) {
+  if (hallFx !== fx) return;
+  hallFx = null;
+  if (fx.frame !== null) cancelAnimationFrame(fx.frame);
+  fx.canvas.hidden = true;
+  fx.owner.finish(fx.event.id);
+  syncHallPanel();
+}
+
+function stepHallFx(fx, now) {
+  if (hallFx !== fx) return;
+  fx.frame = null;
+  if (document.hidden || app.inert) { fx.last = null; return; }
+  fx.elapsed += now - (fx.last ?? now);
+  fx.last = now;
+  if (fx.elapsed >= fx.ms) { finishHallFx(fx); return; }
+  try { drawBreakthrough(fx.ctx, fx.elapsed / fx.ms, fx.options); }
+  catch { finishHallFx(fx); return; }
+  fx.frame = requestAnimationFrame(time => stepHallFx(fx, time));
+}
+
+function syncHallVisibility() {
+  if (state.screen !== "cultivation") return;
+  if (hallTimer !== null) { clearInterval(hallTimer); hallTimer = null; }
+  const fx = hallFx;
+  if (fx) {
+    if (reducedMotion.matches) finishHallFx(fx);
+    else if (document.hidden || app.inert) {
+      if (fx.frame !== null) cancelAnimationFrame(fx.frame);
+      fx.frame = null;
+      fx.last = null;
+    } else if (fx.frame === null) fx.frame = requestAnimationFrame(time => stepHallFx(fx, time));
+  }
+  if (!document.hidden && !app.inert) {
+    syncHallPanel();
+    if (cultivation?.snapshot().started) hallTimer = setInterval(syncHallPanel, 250);
+  }
+}
+
+function stopHall() {
+  if (hallTimer !== null) clearInterval(hallTimer);
+  hallTimer = null;
+  if (hallFx) finishHallFx(hallFx);
+}
+
+function beginCultivating() {
+  if (state.screen !== "cultivation" || !cultivation?.start()) return;
+  hallResult = "";
+  syncHallVisibility();
+  restoreScreenFocus(app.querySelector("#hall-realm"));
+  announce("Cultivation begun. Qi will continue to gather throughout this session.");
+}
+
+function attemptBreakthrough() {
+  if (state.screen !== "cultivation" || !cultivation) return;
+  const event = cultivation.attempt();
+  if (!event) return;
+  const options = { major: event.kind === "major", success: event.success, seed: event.id };
+  const outcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent." :
+    "Breakthrough failed. " + countQi(event.loss) + " Qi lost (20% of the cost).";
+  hallResult = outcome;
+  const canvas = app.querySelector(".hall-vfx");
+  let ctx = null;
+  if (!reducedMotion.matches) {
+    try { ctx = canvas.getContext("2d"); } catch { /* State never depends on the decorative canvas. */ }
+  }
+  if (ctx) {
+    canvas.hidden = false;
+    canvas.dataset.kind = options.major ? "major" : "minor";
+    canvas.dataset.outcome = event.success ? "success" : "failure";
+    hallFx = { owner: cultivation, event, canvas, ctx, options,
+      ms: breakthroughTiming(options).durationMs, elapsed: 0, last: null, frame: null };
+  } else cultivation.finish(event.id);
+  syncHallVisibility();
+  restoreScreenFocus(app.querySelector("#hall-realm"));
+  announce(outcome);
+}
+
+function renderValleyPlane({depth}) {
   // Register both ridges over the same uncut painting, behind this plane's
   // structures. The foreground can occlude a more distant building, not its own.
   const ridge = depth === "far" ? "" :
     `<img class="world-ridge" src="${overview}" alt="" width="1672" height="941" draggable="false">`;
-  return `<div class="world-plane" data-depth="${depth}">${ridge}${slots.map(renderValleySite).join("")}</div>`;
+  return `<div class="world-plane" data-depth="${depth}">${ridge}</div>`;
 }
 
 function renderMain() {
@@ -506,13 +657,18 @@ function renderMain() {
           <div data-layer="terrain">
             <img class="world-landscape__art" src="${overview}" alt="" width="1672" height="941" draggable="false" fetchpriority="high">
           </div>
-          <nav data-layer="structures" aria-label="Valley locations">
+          <div data-layer="structures" aria-hidden="true">
             ${valleyPlanes.map(renderValleyPlane).join("")}
-          </nav>
+          </div>
           <div data-layer="future" aria-hidden="true" inert></div>
         </div>
       </div>
-      <footer class="world-cultivation-bar" aria-hidden="true"></footer>
+      <footer class="world-cultivation-bar">
+        <button class="hall-entry" type="button" data-action="enter-hall" aria-label="Inner Hall" title="Enter Inner Hall">
+          <img src="${HALL_UI}hall-entry.svg" width="64" height="64" alt="" draggable="false">
+          <span>Inner Hall</span>
+        </button>
+      </footer>
     </section>`;
 }
 
@@ -603,7 +759,6 @@ function openRootDialog(kind, trigger) {
   showGameDialog(dialog, trigger);
 }
 
-const ROOT_REVEAL_MS = 2200;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // Each roll owns its clock. Time behind the rotation notice or a background
@@ -622,23 +777,25 @@ function syncRootPlayback() {
   }
 }
 
-document.addEventListener("visibilitychange", syncRootPlayback);
-if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", syncRootPlayback);
-else reducedMotion.addListener(syncRootPlayback);
+function syncVisibleEffects() { syncRootPlayback(); syncHallVisibility(); }
+document.addEventListener("visibilitychange", syncVisibleEffects);
+window.addEventListener("pageshow", syncVisibleEffects);
+if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", syncVisibleEffects);
+else reducedMotion.addListener(syncVisibleEffects);
 
 function paintRoll(attempt, now) {
   if (state.pending !== attempt) return;
   attempt.elapsed += now - (attempt.last ?? now);
   attempt.last = now;
-  if (attempt.elapsed >= ROOT_REVEAL_MS) {
+  if (attempt.elapsed >= attempt.durationMs) {
     finishRoll(attempt);
     return;
   }
 
-  const t = attempt.elapsed / ROOT_REVEAL_MS;
+  const t = attempt.elapsed / attempt.durationMs;
   if (attempt.ctx) {
     try {
-      drawRootRitual(attempt.ctx, t);
+      drawRootRitual(attempt.ctx, t, attempt.root, attempt.seed);
     } catch (error) {
       // A lost canvas must not block the reveal or cost another random draw.
       console.warn("Root ink interrupted", error);
@@ -646,30 +803,37 @@ function paintRoll(attempt, now) {
       attempt.ctx = null;
     }
   }
-  // The actual rolled emblem opens out of the bloom at 1.9 s. Land on its
-  // final size and exchange the status for the result before restoring input.
-  const phase = attempt.ctx ? Math.min(1, Math.max(0, (t - .86) / .13)) : t;
+  // Crossfade the actual selected emblem into the cleared center of the ink.
+  const reveal = attempt.revealAt;
+  const phase = attempt.ctx ? Math.min(1, Math.max(0, (t - reveal) / .17)) : t;
   const open = phase * phase * (3 - 2 * phase);
   attempt.emblem.style.opacity = open;
-  attempt.emblem.style.transform = "scale(" + (.85 + .15 * open) + ")";
-  attempt.status.style.opacity = Math.max(0, Math.min(1, (.86 - t) / .1));
-  attempt.details.style.opacity = Math.max(0, (t - .86) / .14);
+  attempt.emblem.style.transform = "scale(" + (.88 + .12 * open) + ")";
+  attempt.status.style.opacity = Math.max(0, Math.min(1, (reveal - t) / .10));
+  attempt.details.style.opacity = open;
+
   attempt.frame = requestAnimationFrame(attempt.tick);
 }
 
 function beginRoll() {
   if (state.screen !== "root" || state.kept || state.pending) return;
-  const attempt = { root: rollRoot(), elapsed: 0, last: null, frame: null };
+  const root = rollRoot();
+  const attempt = { root, ...rootRitualTiming(root), seed: state.rolls + 1, elapsed: 0, last: null, frame: null };
   state.pending = attempt;
   if (state.skipReveal || reducedMotion.matches) {
     finishRoll(attempt);
     return;
   }
   render();
-  attempt.ctx = app.querySelector(".root-ritual").getContext("2d");
+  const canvas = app.querySelector(".root-ritual");
+  canvas.dataset.root = root.id;
+  try { attempt.ctx = canvas.getContext("2d"); } catch { attempt.ctx = null; }
+  if (!attempt.ctx) canvas.hidden = true;
   attempt.emblem = app.querySelector(".root-showcase");
   attempt.status = app.querySelector(".roll-status");
   attempt.details = app.querySelector(".root-details");
+  attempt.status.textContent = root.id === "heaven" ? "Five currents answer..." :
+    root.id === "star" ? "A distant star awakens..." : "Gathering qi...";
   attempt.status.focus({ preventScroll: true });
   attempt.tick = (now) => paintRoll(attempt, now);
   syncRootPlayback();
@@ -836,7 +1000,8 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      warmArt([overview, structureArt(2), INK + "valley-rail.svg?v=palette-1", spiritStoneArt, cultivatePlaque]);
+      cultivation = globalThis.CultivationEngine.create();
+      warmArt([overview, INK + "valley-rail.svg?v=palette-1", spiritStoneArt, HALL_UI + "hall-entry.svg"]);
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
@@ -845,14 +1010,16 @@ document.addEventListener("click", (event) => {
       if (!state.kept || !state.root) return;
       showValley();
       break;
-    case "world-cultivate":
-      endValleyDrag();
-      valleySizeObserver.disconnect();
-      state.screen = "cultivation";
-      render();
-      app.querySelector(".hall-back").focus({ preventScroll: true });
-      announce("Inner Hall. " + state.name + " is meditating.");
+    case "enter-hall":
+      enterHall();
       break;
+    case "start-cultivation":
+      beginCultivating();
+      break;
+    case "breakthrough":
+      if (event.detail <= 1) attemptBreakthrough();
+      break;
+
     case "back-valley":
       showValley(true);
       break;
@@ -863,13 +1030,11 @@ const gestureExclusions = "button, a, input, label, select, textarea, summary, d
 let horizontalSwipe = null;
 let turnDrag = null;
 let valleyDrag = null;
-let suppressValleyClick = false;
 
 function endValleyDrag() {
   if (!valleyDrag) return;
-  const { world, pointerId, dragging, moved } = valleyDrag;
+  const { world, pointerId, dragging } = valleyDrag;
   valleyDrag = null;
-  if (moved) suppressValleyClick = true;
   if (dragging) world.classList.remove("is-dragging");
   if (world.hasPointerCapture(pointerId)) world.releasePointerCapture(pointerId);
 }
@@ -902,9 +1067,67 @@ function swipeBetweenScreens(forward) {
   }
 }
 
+// A browser may omit its compatibility click after a run of touch pans.
+// Recognize a tap only if it began AND ended on the fixed HUD seal. Never
+// promote a tap landing from the map, a drag, a long press or a pinch.
+let hallEntryTouch = null;
+let hallCompatibilityGuard = null;
+function matchingTouch(list, id) {
+  return Array.from(list).find(touch => touch.identifier === id);
+}
+function suppressHallCompatibility(event) {
+  const last = hallCompatibilityGuard;
+  if (!last || !event.isTrusted || performance.now() - last.time > 700) return;
+  if (!event.detail && event.pointerType !== "touch" && !event.sourceCapabilities?.firesTouchEvents) return;
+  if (Math.hypot(event.clientX - last.x, event.clientY - last.y) > 18) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+app.addEventListener("mousedown", suppressHallCompatibility, true);
+app.addEventListener("click", suppressHallCompatibility, true);
+app.addEventListener("touchstart", event => {
+  // A new physical touch (likewise a mouse/pencil down below) is never the
+  // delayed synthetic click from a previous touch.
+  hallCompatibilityGuard = null;
+  if (!iosGame) return;
+  if (event.touches.length !== 1) {
+    if (hallEntryTouch) hallEntryTouch.moved = true;
+    return;
+  }
+  hallEntryTouch = null;
+  const target = event.target.closest?.("[data-action='enter-hall']");
+  if (!target || state.screen !== "main" || app.inert) return;
+  const touch = event.touches[0];
+  hallEntryTouch = { target, id: touch.identifier, x: touch.clientX, y: touch.clientY,
+    time: performance.now(), moved: false };
+}, { passive: true });
+app.addEventListener("touchmove", event => {
+  const hold = hallEntryTouch;
+  if (!hold) return;
+  const touch = matchingTouch(event.changedTouches, hold.id);
+  if (touch && Math.hypot(touch.clientX - hold.x, touch.clientY - hold.y) > 9) hold.moved = true;
+}, { passive: true });
+app.addEventListener("touchcancel", () => { hallEntryTouch = null; }, { passive: true });
+app.addEventListener("touchend", event => {
+  const hold = hallEntryTouch;
+  if (!hold) return;
+  const touch = matchingTouch(event.changedTouches, hold.id);
+  if (!touch) return;
+  hallEntryTouch = null;
+  // The replacement panel may put another control underneath this position.
+  // Cancel native click synthesis; also guard delayed events from older UAs.
+  if (event.cancelable) event.preventDefault();
+  hallCompatibilityGuard = { time: performance.now(), x: touch.clientX, y: touch.clientY };
+  if (hold.moved || event.touches.length || performance.now() - hold.time > 650 ||
+      Math.hypot(touch.clientX - hold.x, touch.clientY - hold.y) > 9 || state.screen !== "main" ||
+      app.inert || !hold.target.isConnected ||
+      !hold.target.contains(document.elementFromPoint(touch.clientX, touch.clientY))) return;
+  hold.target.click();
+}, { passive: false });
+
 app.addEventListener("pointerdown", (event) => {
   if (!event.isPrimary || event.button !== 0) return;
-  suppressValleyClick = false;
+  hallCompatibilityGuard = null;
   // Drag the model to turn it. Swiping elsewhere still changes screens.
   const figure = event.target.closest(".portrait-stage");
   if (figure && state.screen === "character" && !app.inert) {
@@ -920,7 +1143,7 @@ app.addEventListener("pointerdown", (event) => {
     const travel = valleyTravel(world);
     valleyDrag = {
       world, pointerId: event.pointerId, x: event.clientX, y: event.clientY, travel,
-      marker: event.target.closest(".world-building"), moved: false, dragging: false,
+      dragging: false,
     };
     return;
   }
@@ -954,10 +1177,8 @@ document.addEventListener("pointermove", (event) => {
   const dx = event.clientX - drag.x;
   if (!drag.dragging) {
     const dy = event.clientY - drag.y;
-    if (Math.hypot(dx, dy) >= 8) drag.moved = true;
     if (Math.abs(drag.travel) <= 1 || Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
     drag.dragging = true;
-    drag.moved = true;
     drag.world.setPointerCapture(event.pointerId);
     drag.world.classList.add("is-dragging");
   }
@@ -969,17 +1190,8 @@ document.addEventListener("pointermove", (event) => {
 document.addEventListener("pointerup", (event) => {
   if (turnDrag?.pointerId === event.pointerId) { turnDrag = null; return; }
   if (valleyDrag?.pointerId === event.pointerId) {
-    const drag = valleyDrag;
-    if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 8) drag.moved = true;
     endValleyDrag();
-    // A touch pan may prevent the browser's synthesized click. Treat a
-    // stationary lift on the same building as a tap, and ignore any duplicate.
-    if (event.pointerType === "touch" && drag.marker && !drag.moved
-      && !app.inert && !app.querySelector("dialog[open]")
-      && drag.marker.contains(document.elementFromPoint(event.clientX, event.clientY))) {
-      suppressValleyClick = true;
-      drag.marker.click();
-    }
+
     return;
   }
   const swipe = horizontalSwipe;
@@ -1005,27 +1217,7 @@ app.addEventListener("lostpointercapture", (event) => {
   if (valleyDrag?.world === event.target && valleyDrag.pointerId === event.pointerId) endValleyDrag();
 });
 
-// The touch lift can replace the Valley before the compatibility mouse
-// event arrives. Don't let that event steal focus from the new Back control.
-app.addEventListener("mousedown", (event) => {
-  if (suppressValleyClick && event.detail) event.preventDefault();
-}, true);
-
-app.addEventListener("click", (event) => {
-  if (!suppressValleyClick || !event.detail) return;
-  suppressValleyClick = false;
-  event.preventDefault();
-  event.stopPropagation();
-}, true);
-
-app.addEventListener("focusin", (event) => {
-  if (!iosGame || app.inert || restoringMapFocus) return;
-  const plaque = event.target.closest(".world-building:focus-visible")?.querySelector(".world-plaque");
-  if (!plaque) return;
-  const box = plaque.getBoundingClientRect();
-  const view = plaque.closest(".main-game-world").getBoundingClientRect();
-  if (box.left < view.left + 6 || box.right > view.right - 6) setValleyCamera(.5);
-});
+// The Valley camera is independent of the fixed Inner Hall entrance.
 
 render();
 syncGameOrientation();
