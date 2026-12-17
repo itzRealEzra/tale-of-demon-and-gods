@@ -138,9 +138,9 @@ const FACING = [
   "Front", "Front right", "Right", "Back right",
   "Back", "Back left", "Left", "Front left",
 ];
-const CHARACTERS = "./assets/soft-characters/";
+const CHARACTERS = "./assets/character-sprites/";
 function portraitPath(angle = state.facing, path = state.path, gender = state.gender) {
-  return CHARACTERS + path + "-" + gender + "-" + angle + ".svg";
+  return CHARACTERS + path + "-" + gender + "-" + angle + ".webp";
 }
 
 function viewLabel() {
@@ -427,7 +427,7 @@ const hallBackground = sceneArt("hall");
 const hallMat = SCENES + "mat.svg";
 
 function meditationPose() {
-  return CHARACTERS + portraitKey() + "-sit.svg";
+  return CHARACTERS + portraitKey() + "-sit.webp";
 }
 
 function renderCultivation() {
