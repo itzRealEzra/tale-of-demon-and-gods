@@ -669,8 +669,7 @@ button { color: inherit; }
 @keyframes ink-arrive { from { opacity: 0; translate: 0 9px; } }
 @keyframes altar-suspend { 0%,100% { translate: 0 -1.2%; } 50% { translate: 0 1.2%; } }
 
-/* A single sized altar holds every stage, from the closing jade relic to
-   the selected root. Layers can rotate without shifting the result text. */
+/* The calligraphic bloom and the revealed emblem share one altar center. */
 .root-seal {
   position: relative;
   display: grid;
@@ -681,18 +680,19 @@ button { color: inherit; }
   min-height: 0;
   container-type: size;
 }
-.root-seal > .root-showcase, .roll-layer { grid-area: 1 / 1; }
-.roll-layer {
-  width: min(91cqh,89cqw,61dvh);
+.root-seal > .root-showcase, .root-ritual { grid-area: 1 / 1; }
+.root-ritual {
+  z-index: 1;
+  width: min(100cqh,98cqw,66dvh);
+  height: auto;
   aspect-ratio: 1;
-  display: block;
   pointer-events: none;
 }
-.roll-light {
-  background: radial-gradient(circle,#f8f1db 0%,#f4e5b8bd 12%,var(--root-color) 34%,transparent 69%);
-  mix-blend-mode: screen;
+#root-vfx .root-showcase, .root-panel[aria-busy="true"] .root-details {
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
 }
-.root-panel[aria-busy="true"] .root-details { visibility: hidden; }
 .roll-status {
   position: absolute;
   top: 55%;
@@ -701,11 +701,6 @@ button { color: inherit; }
   transform: translate(-50%,-50%);
   color: var(--chalk);
 }
-.roll-fallback .roll-layer:not(.roll-seal) { display: none; }
-.roll-fallback .roll-seal { animation: altar-turn var(--roll-time) ease-out forwards; }
-.roll-fallback .root-showcase { animation: altar-awaken var(--roll-time) ease-out both; }
-@keyframes altar-turn { from { transform: rotate(120deg) scale(.45); } to { transform: rotate(0deg); opacity: 0; } }
-@keyframes altar-awaken { 0%,45% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: scale(1); } }
 
 /* Valley: a fixed desktop composition and one shared, pannable iOS plane. */
 #game:is([data-screen="main"],[data-screen="cultivation"]) { max-width: none; min-height: 0; padding: 0; background: var(--lacquer); }
@@ -880,9 +875,14 @@ button { color: inherit; }
   grid-template-rows: repeat(9,minmax(0,1fr));
   place-items: center;
   color: #f8e7c5;
-  font: 700 calc(var(--sign-height) * .065)/1 var(--body-font);
+  font: 400 calc(var(--sign-height) * .072)/1 var(--brush-font);
+  text-transform: none;
   text-shadow: 0 0 2px #3e3026, 0 1px 1px #3e3026;
   pointer-events: none;
+}
+/* Center the short lowercase forms (u, v, a, e) between the taller strokes. */
+.world-plaque__name--vertical > span:is(:nth-child(2), :nth-child(6), :nth-child(7), :nth-child(9)) {
+  transform: translateY(-.14em);
 }
 /* Move beside the eaves on shallow windows rather than clipping the crest. */
 @container (height < 410px) or (aspect-ratio > 3/1) {

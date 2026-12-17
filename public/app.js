@@ -1,3 +1,5 @@
+import { drawRootRitual } from "./root-ritual.js?v=moonrise-1";
+
 function syncVisualViewportHeight() {
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
   document.documentElement.style.setProperty("--app-viewport-height", Math.round(viewportHeight) + "px");
@@ -114,8 +116,7 @@ window.addEventListener("resize", syncGameOrientation, { passive: true });
 function prepareRollArt() {
   if (preparedRollArt) return;
   preparedRollArt = true;
-  warmArt([sceneArt("roots"), INK + "root-relic.svg",
-           INK + "roll-wash.svg", INK + "roll-seal.svg", INK + "roll-bloom.svg"]);
+  warmArt([sceneArt("roots"), INK + "root-relic.svg"]);
   for (const root of ROOT_POOL) {
     const showcase = new Image();
     showcase.src = rootArt(root);
@@ -357,14 +358,9 @@ function renderRootResult() {
     </div>`;
   const rank = rootRank(root);
   return `
-    <article class="root-reveal" style="--root-color:${root.color}">
+    <article class="root-reveal">
       <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
-        ${busy ? `
-          <img class="roll-layer roll-wash" src="${INK}roll-wash.svg" alt="">
-          <img class="roll-layer roll-seal" src="${INK}roll-seal.svg" alt="">
-          <img class="roll-layer roll-core" src="${INK}root-relic.svg" alt="">
-          <img class="roll-layer roll-bloom" src="${INK}roll-bloom.svg" alt="">
-          <span class="roll-layer roll-light"></span>` : ""}
+        ${busy ? '<canvas class="root-ritual" width="640" height="640"></canvas>' : ""}
         <img class="root-showcase" src="${rootArt(root)}" alt="">
       </div>
       <div class="result-plaque">
@@ -415,6 +411,7 @@ const overview = VALLEY + "main-bg.png";
 const structureArt = id => VALLEY + "structures/Structure%20" + id + ".png";
 // The project build of art-style/empty_plaque.png preserves the transparent crest.
 const cultivatePlaque = "./assets/ui/world-plaque.webp";
+const spiritStoneArt = "./assets/ui/spirit-stone-moonrise.png";
 // Each plane uses main-bg's native coordinates. Slots are [center x, ground y,
 // width, optional structure number]. Unassigned slots have no DOM or requests.
 const valleyPlanes = [
@@ -478,7 +475,7 @@ function renderValleySite([x, y, width, id]) {
       <button class="world-building" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
         <span class="world-plaque" aria-hidden="true">
           <img src="${cultivatePlaque}" alt="" width="384" height="1032" draggable="false">
-          <span class="world-plaque__name--vertical">${Array.from("CULTIVATE", letter => `<span>${letter}</span>`).join("")}</span>
+          <span class="world-plaque__name--vertical">${Array.from("Cultivate", letter => `<span>${letter}</span>`).join("")}</span>
         </span>
       </button>
     </div>`;
@@ -499,7 +496,7 @@ function renderMain() {
     <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
       <header class="main-game-hud">
         <div class="main-game-hud__stones" role="group" aria-label="Spirit Stones">
-          <img class="main-game-hud__stone-icon" src="${INK}spirit-stone.svg" alt="">
+          <img class="main-game-hud__stone-icon" src="${spiritStoneArt}" alt="">
           <span class="main-game-hud__balance"><span aria-hidden="true">: </span><strong data-hud-stones>${state.spiritStones}</strong></span>
         </div>
       </header>
@@ -609,17 +606,19 @@ function openRootDialog(kind, trigger) {
 const ROOT_REVEAL_MS = 2200;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-// Pause the same timeline behind the orientation notice or a background tab.
+// Each roll owns its clock. Time behind the rotation notice or a background
+// tab doesn't count, and a callback from an old roll cannot settle a new one.
 function syncRootPlayback() {
   const attempt = state.pending;
   if (!attempt) return;
-  if (reducedMotion.matches) {
+  if (reducedMotion.matches || state.skipReveal) {
     finishRoll(attempt);
-    return;
-  }
-  for (const effect of attempt.effects) {
-    if (document.hidden || app.inert) effect.pause();
-    else if (effect.playState === "paused") effect.play();
+  } else if (document.hidden || app.inert) {
+    cancelAnimationFrame(attempt.frame);
+    attempt.frame = null;
+    attempt.last = null;
+  } else if (attempt.frame === null) {
+    attempt.frame = requestAnimationFrame(attempt.tick);
   }
 }
 
@@ -627,94 +626,59 @@ document.addEventListener("visibilitychange", syncRootPlayback);
 if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", syncRootPlayback);
 else reducedMotion.addListener(syncRootPlayback);
 
-async function playRootReveal(attempt) {
-  const stage = app.querySelector("#root-vfx");
-  if (!stage.animate) {
-    stage.style.setProperty("--roll-time", ROOT_REVEAL_MS + "ms");
-    stage.classList.add("roll-fallback");
-    await new Promise((resolve) => window.setTimeout(resolve, ROOT_REVEAL_MS));
+function paintRoll(attempt, now) {
+  if (state.pending !== attempt) return;
+  attempt.elapsed += now - (attempt.last ?? now);
+  attempt.last = now;
+  if (attempt.elapsed >= ROOT_REVEAL_MS) {
+    finishRoll(attempt);
     return;
   }
 
-  // All layers share the same clock. The chosen root lands at its final
-  // display size so the transition to the result has no change of scale.
-  const layer = (selector, frames) => {
-    const effect = stage.querySelector(selector).animate(frames, {
-      duration: ROOT_REVEAL_MS, fill: "both",
-    });
-    attempt.effects.push(effect);
-  };
-  layer(".roll-core", [
-    { opacity: 1, transform: "scale(.74)" },
-    { offset: .09, opacity: 1, transform: "scale(.78)", easing: "ease-in" },
-    { offset: .29, opacity: 0, transform: "scale(.08)" },
-    { opacity: 0 },
-  ]);
-  layer(".roll-wash", [
-    { opacity: .2, transform: "rotate(-90deg) scale(.35)" },
-    { offset: .3, opacity: 1, transform: "rotate(35deg) scale(.96)" },
-    { offset: .63, opacity: 1, transform: "rotate(160deg) scale(1.02)", easing: "ease-out" },
-    { offset: .91, opacity: 0, transform: "rotate(220deg) scale(1.08)" },
-    { opacity: 0 },
-  ]);
-  layer(".roll-seal", [
-    { opacity: 0, transform: "rotate(145deg) scale(.36)" },
-    { offset: .28, opacity: .88, transform: "rotate(65deg) scale(.92)", easing: "ease-out" },
-    { offset: .58, opacity: 1, transform: "rotate(0deg) scale(1)" },
-    { offset: .75, opacity: .88, transform: "rotate(0deg) scale(.97)", easing: "ease-out" },
-    { opacity: 0, transform: "rotate(-13deg) scale(1.05)" },
-  ]);
-  layer(".roll-bloom", [
-    { opacity: 0 },
-    { offset: .24, opacity: 0, transform: "rotate(-7deg) scale(.08)", easing: "ease-out" },
-    { offset: .49, opacity: 1, transform: "rotate(0deg) scale(.95)" },
-    { offset: .59, opacity: 1, transform: "rotate(0deg) scale(1)" },
-    { offset: .76, opacity: 0, transform: "rotate(5deg) scale(1.18)" },
-    { opacity: 0 },
-  ]);
-  layer(".roll-light", [
-    { opacity: 0 },
-    { offset: .48, opacity: 0, transform: "scale(.2)" },
-    { offset: .62, opacity: .92, transform: "scale(1)" },
-    { opacity: 0, transform: "scale(1.12)" },
-  ]);
-  layer(".root-showcase", [
-    { opacity: 0 },
-    { offset: .56, opacity: 0, transform: "scale(.14)", easing: "ease-out" },
-    { offset: .73, opacity: 1, transform: "scale(.78)", easing: "ease-in-out" },
-    { offset: .91, opacity: 1, transform: "scale(1.035)" },
-    { opacity: 1, transform: "scale(1)" },
-  ]);
-  syncRootPlayback();
-  await Promise.all(attempt.effects.map((effect) => effect.finished));
+  const t = attempt.elapsed / ROOT_REVEAL_MS;
+  if (attempt.ctx) {
+    try {
+      drawRootRitual(attempt.ctx, t);
+    } catch (error) {
+      // A lost canvas must not block the reveal or cost another random draw.
+      console.warn("Root ink interrupted", error);
+      attempt.ctx.canvas.hidden = true;
+      attempt.ctx = null;
+    }
+  }
+  // The actual rolled emblem opens out of the bloom at 1.9 s. Land on its
+  // final size and exchange the status for the result before restoring input.
+  const phase = attempt.ctx ? Math.min(1, Math.max(0, (t - .86) / .13)) : t;
+  const open = phase * phase * (3 - 2 * phase);
+  attempt.emblem.style.opacity = open;
+  attempt.emblem.style.transform = "scale(" + (.85 + .15 * open) + ")";
+  attempt.status.style.opacity = Math.max(0, Math.min(1, (.86 - t) / .1));
+  attempt.details.style.opacity = Math.max(0, (t - .86) / .14);
+  attempt.frame = requestAnimationFrame(attempt.tick);
 }
 
-async function beginRoll() {
+function beginRoll() {
   if (state.screen !== "root" || state.kept || state.pending) return;
-  // The same root may be drawn twice. Each tap still gets a unique attempt.
-  const attempt = { root: rollRoot(), effects: [] };
+  const attempt = { root: rollRoot(), elapsed: 0, last: null, frame: null };
   state.pending = attempt;
   if (state.skipReveal || reducedMotion.matches) {
     finishRoll(attempt);
     return;
   }
   render();
-  app.querySelector(".root-placeholder").focus({ preventScroll: true });
-  try {
-    await playRootReveal(attempt);
-  } catch (error) {
-    // Cancelling motion mid-roll settles the attempt first. An unexpected
-    // animation failure must likewise never leave the player locked out.
-    if (state.pending === attempt) console.warn("Root reveal interrupted", error);
-  } finally {
-    finishRoll(attempt);
-  }
+  attempt.ctx = app.querySelector(".root-ritual").getContext("2d");
+  attempt.emblem = app.querySelector(".root-showcase");
+  attempt.status = app.querySelector(".roll-status");
+  attempt.details = app.querySelector(".root-details");
+  attempt.status.focus({ preventScroll: true });
+  attempt.tick = (now) => paintRoll(attempt, now);
+  syncRootPlayback();
 }
 
 function finishRoll(attempt) {
   if (state.pending !== attempt) return;
   state.pending = null;
-  for (const effect of attempt.effects) effect.cancel();
+  if (attempt.frame !== null) cancelAnimationFrame(attempt.frame);
   const root = attempt.root;
   state.rolls += 1;
   state.history.unshift({ root, number: state.rolls });
@@ -790,6 +754,7 @@ document.addEventListener("compositionend", (event) => {
 document.addEventListener("change", (event) => {
   if (event.target.name === "skip-root-reveal") {
     state.skipReveal = event.target.checked;
+    syncRootPlayback();
   }
   if (event.target.name === "gender") {
     state.gender = event.target.value;
@@ -871,8 +836,7 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      warmArt([overview, structureArt(2), INK + "valley-rail.svg?v=palette-1", INK + "spirit-stone.svg",
-               cultivatePlaque]);
+      warmArt([overview, structureArt(2), INK + "valley-rail.svg?v=palette-1", spiritStoneArt, cultivatePlaque]);
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
