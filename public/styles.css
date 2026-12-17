@@ -708,13 +708,13 @@ button { color: inherit; }
 /* A single camera moves all three map layers together. */
 .main-game-world {
   position: relative;
-  grid-area: 1 / 1 / -1 / -1;
+  grid-area: 2 / 1;
   min-height: 0;
   overflow: hidden;
   overflow: clip;
   isolation: isolate;
   container-type: size;
-  background: #88aa94;
+  background: #ded9ce;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -724,18 +724,14 @@ button { color: inherit; }
 .main-game-world.is-dragging .world-landscape { will-change: translate; }
 .main-game-world:focus-visible { outline: 2px solid var(--gilt); outline-offset: -3px; }
 .world-landscape {
-  --landscape-width: 100cqw;
+  /* Fit the original PNG to the open area between the two safe-area rails. */
+  --landscape-width: max(100cqw,calc(100cqh * 1672 / 941));
   position: absolute;
   top: 50%;
   left: 0;
   width: var(--landscape-width);
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1672 / 941;
   translate: calc((100cqw - var(--landscape-width)) * var(--valley-camera)) -50%;
-}
-/* The tall painting extends the same 1920 × 1080 map with sky and foreground.
-   Show roughly half of the map on phones and two thirds on iPad. */
-:root[data-game-layout="ios"] .world-landscape {
-  --landscape-width: max(640px,150cqw,95cqh);
 }
 .world-landscape > [data-layer] {
   position: absolute;
@@ -745,34 +741,23 @@ button { color: inherit; }
   height: 100%;
   pointer-events: none;
 }
-.world-landscape__art {
-  position: absolute;
-  top: 50%;
-  left: 0;
+.world-landscape__art, .world-building__art {
+  display: block;
   width: 100%;
   height: auto;
-  transform: translateY(-50%);
 }
-/* Place the original hall by its front step (960,688) on the new terrace
-   at (960,620). Only the visible building and sign are tappable. */
-.world-landscape > [data-layer="structures"] {
-  --hall-foot: calc(620 / 1080 * 100%);
-  --hall-scale: .414;
-}
-.world-building__art, .world-building {
+/* Each sprite and its optional entrance share the same bottom-center anchor. */
+.world-site {
   position: absolute;
-  left: 50%;
-  top: var(--hall-foot);
-}
-.world-building__art {
-  width: calc(100% * var(--hall-scale));
-  height: auto;
-  transform: translate(-50%,calc(-688 / 1080 * 100%));
+  transform: translate(-50%,-100%);
 }
 .world-building {
-  width: max(44px,calc(384 / 1920 * 100% * var(--hall-scale)));
-  height: max(44px,calc(318 / 1080 * 100% * var(--hall-scale)));
-  transform: translate(-50%,-100%);
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: max(44px,100%);
+  height: max(44px,100%);
+  transform: translateX(-50%);
   background: transparent;
   padding: 0;
   border: 0;

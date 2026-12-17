@@ -368,9 +368,27 @@ function renderRoot() {
 }
 
 const VALLEY = "./assets/valley/";
-const wideMap = "(min-aspect-ratio: 16/9)";
-const overview = VALLEY + "city-overview.webp";
-const tallOverview = VALLEY + "city-overview-tall.webp";
+const overview = VALLEY + "main-bg.png";
+const structureArt = id => VALLEY + "structures/Structure%20" + id + ".png";
+// Native main-bg coordinates: [sheet number, center x, footprint y, width].
+// Keep unused variations in the numbered set, not as additional game actions.
+const valleySites = [
+  [ 5,  523, 244, 109],
+  [17, 1248, 292,  90],
+  [16,  389, 390, 143],
+  [ 9, 1443, 440, 106],
+  [ 2,  836, 445, 136],
+  [21,  636, 468, 123],
+  [10, 1072, 477, 103],
+  [ 7, 1214, 547, 110],
+  [13,  349, 554, 102],
+  [24,  766, 587, 117],
+  [14,  179, 603, 126],
+  [20,  997, 665, 165],
+  [ 6, 1290, 662,  99],
+  [ 8,  585, 755, 113],
+  [12, 1464, 784, 101],
+];
 const HALL = "./assets/cultivation/";
 const hallBackground = HALL + (iosGame ? "hall-tall.svg" : "hall.svg");
 
@@ -409,19 +427,25 @@ function showValley(returning = false) {
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
 
-function renderCultivateBuilding() {
+function renderValleySite([id, x, y, width]) {
+  const art = `<img class="world-building__art" data-structure="${id}"
+    src="${structureArt(id)}" alt="" draggable="false">`;
+  const layout = `left:${x / 1672 * 100}%;top:${y / 941 * 100}%;width:${width / 1672 * 100}%`;
+  if (id !== 2) return `<div class="world-site" style="${layout}">${art}</div>`;
   return `
-    <img class="world-building__art" src="${VALLEY}cultivate-hall.svg" alt="" width="1920" height="1080" draggable="false">
-    <button class="world-building" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
-      <span class="world-plaque" aria-hidden="true">
-        <img src="${HALL}cultivate-plaque.svg" alt="" width="24" height="100" draggable="false">
-        <span class="world-plaque__name--vertical">Cultivate</span>
-      </span>
-    </button>`;
+    <div class="world-site" style="${layout}">
+      ${art}
+      <button class="world-building" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
+        <span class="world-plaque" aria-hidden="true">
+          <img src="${HALL}cultivate-plaque.svg" alt="" width="24" height="100" draggable="false">
+          <span class="world-plaque__name--vertical">Cultivate</span>
+        </span>
+      </button>
+    </div>`;
 }
 
 function renderMain() {
-  // All layers share a single 1920 x 1080 world transform. The reserved
+  // All layers share a single native 1672 x 941 world transform. The reserved
   // layer deliberately has no art, controls, or event targets yet.
   return `
     <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
@@ -434,12 +458,11 @@ function renderMain() {
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
         aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore." : "Mountain valley"}">
         <div class="world-landscape">
-          <picture data-layer="terrain">
-            <source media="${wideMap}" srcset="${overview}" width="1920" height="1080">
-            <img class="world-landscape__art" src="${tallOverview}" alt="" width="1920" height="2160" draggable="false">
-          </picture>
+          <div data-layer="terrain">
+            <img class="world-landscape__art" src="${overview}" alt="" width="1672" height="941" draggable="false" fetchpriority="high">
+          </div>
           <nav data-layer="structures" aria-label="Valley locations">
-            ${renderCultivateBuilding()}
+            ${valleySites.map(renderValleySite).join("")}
           </nav>
           <div data-layer="future" aria-hidden="true" inert></div>
         </div>
@@ -789,8 +812,8 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      warmArt([matchMedia(wideMap).matches ? overview : tallOverview, VALLEY + "cultivate-hall.svg", VALLEY + "valley-rail.svg",
-               VALLEY + "spirit-stone.svg", HALL + "cultivate-plaque.svg"]);
+      warmArt([overview, structureArt(2), VALLEY + "valley-rail.svg", VALLEY + "spirit-stone.svg",
+               HALL + "cultivate-plaque.svg", ...valleySites.filter(([id]) => id !== 2).map(([id]) => structureArt(id))]);
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
