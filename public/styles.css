@@ -111,7 +111,6 @@ button { color: inherit; }
 .root-history img { width: 25px; height: 25px; object-fit: contain; }
 .root-history small { display: block; color: #495f55; }
 
-.root-dialog.world-dialog { color-scheme: light; }
 
 /* Opening: a full-bleed composition inside the device's safe controls. */
 #game:not([data-screen="main"]) { padding: 0; min-height: 0; }
@@ -655,76 +654,165 @@ button { color: inherit; }
 @keyframes altar-turn { from { transform: rotate(120deg) scale(.45); } to { transform: rotate(0deg); opacity: 0; } }
 @keyframes altar-awaken { 0%,45% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: scale(1); } }
 
-/* The Valley is fixed on desktop and has a touch camera on iOS. */
-#game[data-screen="main"] { max-width: none; padding: 0; background: #14291f; }
-.main-game-view { position: relative; display: grid; grid-template-rows: auto minmax(0,1fr) auto; grid-template-columns: minmax(0,1fr); width: 100%; height: 100%; overflow: hidden; color: #f5f4ec; }
-/* Full-width square panels, with content inset independently for safe areas. */
+/* Valley: a fixed desktop composition and one shared, pannable iOS plane. */
+#game[data-screen="main"] { max-width: none; min-height: 0; padding: 0; background: #14291f; }
+.main-game-view {
+  --gilt: #e4c690;
+  --chalk: #fff5d6;
+  --rail: clamp(52px,8dvh,64px);
+  --gutter: clamp(8px,3vw,36px);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--chalk);
+}
 .main-game-hud, .world-cultivation-bar {
-  --hud-height: clamp(52px,8dvh,64px);
   position: relative;
   z-index: 3;
-  min-height: var(--hud-height);
-  border-radius: 0;
-  background: var(--ui-surface);
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  padding-inline: max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right));
+  background: #132c2c;
+  isolation: isolate;
+}
+.main-game-hud::before, .world-cultivation-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 100%;
+  height: var(--rail);
+  background: url("./assets/valley/valley-rail.svg") center bottom / auto 100% repeat-x;
+  pointer-events: none;
 }
 .main-game-hud {
   grid-area: 1 / 1;
-  display: flex;
-  align-items: center;
-  padding: max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));
-  border-bottom: 1px solid var(--ui-line);
+  padding-top: env(safe-area-inset-top);
+  grid-template-rows: var(--rail);
 }
-.main-game-hud__stones { display: flex; min-width: 0; align-items: center; gap: 6px; }
-.main-game-hud__balance { color: #f4f1e8; font-size: clamp(14px,1.3vw,18px); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.main-game-hud__stone-icon { display: block; flex: 0 0 auto; width: clamp(27px,3vw,36px); height: clamp(27px,3vw,36px); object-fit: contain; }
-/* The painting and world markers share a 16:9 plane behind the edge HUD. */
+.main-game-hud::before { bottom: 0; }
+.main-game-hud h1 {
+  margin: 0;
+  font: 400 clamp(25px,4.4vmin,34px)/1 var(--brush-font);
+  color: var(--chalk);
+  text-shadow: 0 2px 4px #001713;
+}
+.main-game-hud__stones { display: flex; align-items: center; gap: 5px; }
+.main-game-hud__balance { font-size: clamp(15px,1.5vw,18px); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.main-game-hud__stone-icon { display: block; width: clamp(30px,4.5vmin,38px); aspect-ratio: 1; }
+.world-cultivation-bar {
+  grid-area: -2 / 1;
+  grid-template-rows: var(--rail);
+  gap: clamp(5px,2.8vw,28px);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.world-cultivation-bar::before { top: 0; transform: scaleY(-1); }
+.valley-tool {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  gap: clamp(4px,1vw,9px);
+  background: none;
+  border: 0;
+  font: 400 clamp(20px,3vmin,23px)/1 var(--brush-font);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+.valley-tool img { width: clamp(24px,3.8vmin,30px); aspect-ratio: 1; pointer-events: none; }
+.valley-view, .valley-character { justify-self: end; }
+.valley-market { justify-self: start; }
+.valley-view { grid-column: 3; }
+.valley-divider { width: 1px; height: 26px; background: linear-gradient(transparent,var(--gilt),transparent); }
+.valley-compass { flex-direction: column; gap: 4px; padding: 0; }
+.valley-track { position: relative; width: clamp(44px,15vw,100px); height: 1px; background: #edd6a87a; }
+.valley-track::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--valley-camera) * 100%);
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  background: #f6e3bd;
+  transform: translate(-50%,-50%) rotate(45deg);
+}
+.valley-hint {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  justify-self: center;
+  padding: 6px 16px;
+  color: var(--chalk);
+  background: #122c29e8;
+  font-size: 14px;
+  pointer-events: none;
+  animation: valley-hint-out .45s 4s forwards;
+}
+@keyframes valley-hint-out { to { opacity: 0; } }
+@media (hover: hover) {
+  .valley-tool:hover { color: var(--gilt); filter: brightness(1.2); }
+}
+.valley-tool:active { color: var(--gilt); }
+.valley-tool:focus-visible { outline: 2px solid #fff3d1; outline-offset: -1px; }
+@media (max-width: 400px) {
+  .world-cultivation-bar { gap: 4px; }
+  .valley-tool { padding-inline: 2px; }
+}
+.scenery-only :is(.world-cultivation-bar,.world-plaque-map,.main-game-hud__stones,.main-game-hud h1), .scenery-only .main-game-hud::before { display: none; }
+.scenery-only .main-game-hud { background: none; pointer-events: none; }
+.scenery-only .valley-view {
+  padding-inline: 10px;
+  font: 600 13px/1 var(--body-font);
+  background: #102b28e8;
+  pointer-events: auto;
+}
+.scenery-only .valley-view img { width: 20px; }
+
+/* The painting and town marker always use the same 16:9 coordinates. */
 .main-game-world {
   position: relative;
   grid-area: 1 / 1 / -1 / -1;
   min-height: 0;
-  margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   overflow: hidden;
   overflow: clip;
   isolation: isolate;
   container-type: size;
-  background: radial-gradient(ellipse at center,#3d5148,#14291f);
+  background: #88aa94;
   user-select: none;
+  -webkit-user-select: none;
 }
 :root[data-game-layout="ios"] .main-game-world { touch-action: none; }
 .main-game-world.can-pan { cursor: grab; }
 .main-game-world.is-dragging, .main-game-world.is-dragging .world-plaque { cursor: grabbing; }
 .main-game-world.is-dragging .world-landscape { will-change: translate; }
-.main-game-world:focus-visible { outline: 2px solid #e7d7ae; outline-offset: -3px; }
+.main-game-world:focus-visible { outline: 2px solid var(--gilt); outline-offset: -3px; }
 .world-landscape {
-  /* Browser bars can shorten the desktop viewport. Keep the painting full
-     width and crop vertical overflow instead of adding side mattes. */
-  --landscape-width: 100cqw;
-  --landscape-height: calc(var(--landscape-width) * 9 / 16);
-  --landscape-gap-y: calc(100cqh - var(--landscape-height));
-  --landscape-x: calc((100cqw - var(--landscape-width)) * var(--valley-camera));
+  --landscape-width: max(100cqw,calc(100cqh * 16 / 9));
   position: absolute;
-  top: clamp(min(0px,var(--landscape-gap-y)),calc(68cqh - var(--landscape-height) * .652),max(0px,calc(var(--landscape-gap-y) / 2)));
+  top: 50%;
   left: 0;
   width: var(--landscape-width);
   aspect-ratio: 16 / 9;
-}
-:root[data-game-layout="ios"] .world-landscape {
-  /* Fill the tall viewport while keeping a wide scene the player can swipe. */
-  --landscape-width: max(120cqw,calc(100cqh * 16 / 9));
-  top: clamp(calc(100cqh - var(--landscape-height)),calc(65cqh - var(--landscape-height) * .652),0px);
-  translate: var(--landscape-x) 0;
+  translate: calc((100cqw - var(--landscape-width)) * var(--valley-camera)) -50%;
 }
 .world-landscape__art { display: block; width: 100%; height: auto; pointer-events: none; }
-.main-game-world::after { position: absolute; z-index: 0; inset: 0; background: linear-gradient(180deg,rgba(234,244,238,.025),transparent 58%,rgba(21,38,31,.15)); content: ""; pointer-events: none; }
 .world-plaque-map { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .world-plaque {
   position: absolute;
-  /* Tip aligns with the center town's highest roof in the source painting. */
-  top: 65.2%;
-  left: 52.2%;
-  display: block;
-  width: min(clamp(48px,3.8vw,56px),24cqh);
-  aspect-ratio: 765 / 2057;
+  top: 54%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0,1fr);
+  width: 48px;
+  height: clamp(66px,11cqh,98px);
   padding: 0;
   transform: translate(-50%,-100%);
   transform-origin: 50% 100%;
@@ -736,27 +824,54 @@ button { color: inherit; }
   transition: transform 220ms ease,filter 180ms ease;
   -webkit-tap-highlight-color: transparent;
 }
-.world-plaque img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.world-plaque img { display: block; width: auto; height: 100%; object-fit: contain; pointer-events: none; }
 .world-plaque__text { position: absolute; inset: 20% 0 20%; display: grid; place-items: center; color: #fff; text-shadow: 0 1px 3px #111,0 0 7px #111; pointer-events: none; }
 .world-plaque__name--vertical { writing-mode: vertical-rl; text-orientation: upright; color: #f3f0e5; font: 400 clamp(9px,.8vw,11px)/1 var(--brush-font); letter-spacing: .05em; }
 .world-plaque--market:hover { z-index: 1; transform: translate(-50%,-100%) scale(1.04); filter: drop-shadow(0 7px 8px rgba(10,23,18,.48)) drop-shadow(0 0 7px rgba(235,221,189,.38)); }
 .world-plaque--market:active { transform: translate(-50%,-100%) scale(.98); }
 .world-plaque--market:focus-visible { z-index: 1; outline: 2px solid #f2e4c4; outline-offset: 4px; }
-.world-cultivation-bar {
-  display: grid;
-  grid-area: -2 / 1;
-  padding: 4px max(10px,env(safe-area-inset-left),env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom));
-  border-top: 1px solid var(--ui-line);
-  place-items: center;
+.world-dialog {
+  width: min(calc(100% - 28px),420px);
+  max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 16px clamp(14px,4vw,24px) 20px;
+  border: 1px solid var(--gilt);
+  border-radius: 0;
+  color: var(--chalk);
+  background: linear-gradient(150deg,#233e36,#0b2425);
+  box-shadow: inset 0 0 0 4px #132b27, inset 0 0 0 5px #b99d6f75, 0 16px 50px #03150fc4;
+  font-size: 15px;
 }
-.cultivate-slot {
-  display: block;
-  width: clamp(36px,6dvh,48px);
-  aspect-ratio: 1;
+.world-dialog::backdrop { background: #081c1b9c; }
+.world-dialog h2 { color: var(--chalk); }
+.world-dialog button { cursor: pointer; }
+.valley-profile, .valley-kept, .valley-path, .valley-shop, .world-dialog .valley-wallet {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-.world-dialog { color: #303d36; }
-.world-dialog h2 { max-width: 100%; }
-.world-dialog p { line-height: 1.45; }
+.valley-profile, .valley-shop {
+  padding-block: 12px;
+  border-block: 1px solid #e4c69052;
+}
+.valley-portrait {
+  flex: none;
+  width: 32%;
+  height: clamp(96px,24dvh,178px);
+  object-fit: contain;
+  background: url("./assets/awakening/character-stage.svg") center bottom / cover;
+  border: 1px solid #ccb58680;
+}
+.valley-name { display: block; overflow-wrap: anywhere; font: 400 clamp(21px,4.5vmin,30px)/1.18 var(--brush-font); }
+.valley-path, .valley-kept span, .world-dialog .valley-wallet { color: var(--gilt); font-size: 14px; }
+.valley-path { margin-top: 8px; gap: 6px; }
+.valley-path img { width: 28px; }
+.valley-kept { padding-top: 14px; }
+.valley-kept img { width: 48px; }
+.valley-kept span { display: block; margin-top: 3px; }
+.valley-shop img { width: 52px; }
+.valley-shop p { line-height: 1.5; }
+.world-dialog .valley-wallet { margin: 14px 0 2px; justify-content: space-between; }
+.valley-wallet strong { color: var(--chalk); font-size: 17px; }
 
 @media (max-width: 900px) and (orientation: landscape) {
   .world-plaque__name--vertical { font-size: 10px; }

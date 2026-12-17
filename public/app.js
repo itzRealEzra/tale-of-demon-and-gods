@@ -354,32 +354,55 @@ function renderRoot() {
     </section>`;
 }
 
+const VALLEY = "./assets/valley/";
+
 function renderMarketPlaque() {
-  return `<button class="world-plaque world-plaque--market" type="button" data-action="world-market" aria-label="Open Market">
-    <img src="./assets/ui/world-plaque.webp" alt="" width="384" height="1032" draggable="false">
+  return `<button class="world-plaque world-plaque--market" type="button" data-action="world-market" title="Open Market" aria-label="Open Market">
+    <img src="${VALLEY}market-plaque.svg" alt="" width="34" height="89" draggable="false">
     <span class="world-plaque__text"><span class="world-plaque__name world-plaque__name--vertical"></span></span>
   </button>`;
 }
 
 function renderMain() {
+  const compass = iosGame ? `
+    <button class="valley-tool valley-compass" type="button" data-action="valley-center"
+      title="Recenter on town" aria-label="Recenter on town" aria-keyshortcuts="Home">
+      <img src="${VALLEY}locator.svg" alt="">
+      <span class="valley-track" aria-hidden="true"></span>
+    </button>` : '<span class="valley-divider" aria-hidden="true"></span>';
   return `
-    <section class="main-game-view" aria-label="Cultivation world">
+    <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
       <header class="main-game-hud">
         <div class="main-game-hud__stones" role="group" aria-label="Spirit Stones">
-          <img class="main-game-hud__stone-icon" src="./assets/ui/spirit-stones-celadon.png" alt="">
+          <img class="main-game-hud__stone-icon" src="${VALLEY}spirit-stone.svg" alt="">
           <span class="main-game-hud__balance"><span aria-hidden="true">: </span><strong data-hud-stones>${state.spiritStones}</strong></span>
         </div>
+        <h1>The Valley</h1>
+        <button class="valley-tool valley-view" type="button" data-action="valley-view"
+          aria-label="Hide HUD" title="Hide HUD (V)" aria-keyshortcuts="V">
+          <img src="${VALLEY}view.svg" alt=""><span hidden>Show HUD</span>
+        </button>
       </header>
-      <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}" aria-label="${iosGame ? "Mountain valley. Swipe sideways or use the left and right arrow keys to explore." : "Mountain valley"}" style="--valley-camera:${state.valleyCamera}">
+      <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
+        aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore. Home returns to town." : "Mountain valley"}">
         <div class="world-landscape">
-          <img class="world-landscape__art" src="./assets/ui/main-world.webp" alt="" width="1440" height="810" draggable="false">
+          <img class="world-landscape__art" src="${VALLEY}valley-panorama.svg" alt="" width="1920" height="1080" draggable="false">
           <nav class="world-plaque-map" aria-label="Valley locations">
             ${renderMarketPlaque()}
           </nav>
         </div>
       </div>
       <footer class="world-cultivation-bar">
-        <span class="cultivate-slot" aria-hidden="true"></span>
+        ${iosGame ? '<span class="valley-hint" aria-hidden="true">Swipe to explore</span>' : ""}
+        <button class="valley-tool valley-character" type="button" data-action="valley-character"
+          title="Character (C)" aria-keyshortcuts="C" aria-haspopup="dialog">
+          <img src="${VALLEY}character.svg" alt="">Character
+        </button>
+        ${compass}
+        <button class="valley-tool valley-market" type="button" data-action="valley-market"
+          title="Market (M)" aria-keyshortcuts="M" aria-haspopup="dialog">
+          <img src="${VALLEY}market.svg" alt="">Market
+        </button>
       </footer>
       <dialog class="root-dialog world-dialog" id="world-dialog" aria-labelledby="world-dialog-title"></dialog>
     </section>`;
@@ -411,16 +434,58 @@ app.addEventListener("keydown", (event) => {
   const controls = dialog.querySelectorAll("button:enabled, input:enabled, a[href]");
   const first = controls[0];
   const last = controls[controls.length - 1];
-  if (first && event.target === (event.shiftKey ? first : last)) {
+  if (first && (event.target === dialog || event.target === (event.shiftKey ? first : last))) {
     event.preventDefault();
     (event.shiftKey ? last : first).focus();
   }
 });
 
-function openMarketDialog(trigger) {
+function openValleyDialog(trigger, title, content) {
+  // Keyboard shortcuts also need a real return target for native dialog focus.
+  trigger.focus({ preventScroll: true });
   const dialog = app.querySelector("#world-dialog");
-  dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form><h2 id="world-dialog-title">Market</h2><p>The stalls are ready, but no wares have been listed yet.</p><p>Spirit Stones held: <strong>${state.spiritStones}</strong></p>`;
+  dialog.innerHTML = `<form method="dialog">
+      <button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.svg" alt=""></button>
+    </form>
+    <h2 id="world-dialog-title">${title}</h2>
+    ${content}`;
   showGameDialog(dialog, trigger);
+}
+
+function openMarketDialog(trigger) {
+  openValleyDialog(trigger, "Market", `
+    <div class="valley-shop">
+      <img src="${VALLEY}market.svg" alt="">
+      <p>No wares are available yet.</p>
+    </div>
+    <p class="valley-wallet">Spirit Stones held: <strong>${state.spiritStones}</strong></p>`);
+}
+
+function openCharacterDialog(trigger) {
+  const root = state.root;
+  openValleyDialog(trigger, "Character", `
+    <div class="valley-profile">
+      <img class="valley-portrait" src="${portraitPath()}" alt="${portraitAlt()} cultivator">
+      <div>
+        <bdi class="valley-name">${escapeHtml(state.name)}</bdi>
+        <span class="valley-path"><img src="${INK}path-${state.path}.svg" alt="">${PATHS[state.path].label}</span>
+      </div>
+    </div>
+    <div class="valley-kept">
+      <img src="${rootArt(root, "chip")}" alt="">
+      <div><strong>${root.name}</strong><span>${root.grade} &middot; ${root.affinity}</span></div>
+    </div>`);
+}
+
+function toggleValleyView(button) {
+  const scene = app.querySelector(".main-game-view");
+  const hidden = scene.classList.toggle("scenery-only");
+  const label = hidden ? "Show HUD" : "Hide HUD";
+  button.setAttribute("aria-label", label);
+  button.title = label + " (V)";
+  button.querySelector("span").hidden = !hidden;
+  button.focus({ preventScroll: true });
+  announce(hidden ? "Scenery view. Show HUD or press Escape to return." : "Valley controls restored.");
 }
 
 function valleyTravel(world) {
@@ -433,7 +498,8 @@ function setValleyCamera(position) {
   const camera = Math.max(0, Math.min(1, position));
   if (!iosGame || camera === state.valleyCamera) return;
   state.valleyCamera = camera;
-  app.querySelector(".main-game-world").style.setProperty("--valley-camera", camera);
+  app.querySelector(".main-game-view").style.setProperty("--valley-camera", camera);
+  app.querySelector(".valley-hint")?.remove();
 }
 
 const valleySizeObserver = new ResizeObserver(([entry]) => {
@@ -442,15 +508,29 @@ const valleySizeObserver = new ResizeObserver(([entry]) => {
 });
 
 app.addEventListener("keydown", (event) => {
-  if (!iosGame || app.inert || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || app.querySelector("dialog[open]")) return;
-  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-  const world = event.target;
-  if (!world.matches(".main-game-world")) return;
-  const travel = valleyTravel(world);
-  if (Math.abs(travel) <= 1) return;
+  if (state.screen !== "main" || app.inert || event.altKey || event.ctrlKey || event.metaKey
+    || event.shiftKey || event.isComposing || app.querySelector("dialog[open]")) return;
+  const key = event.key.toLowerCase();
+  const scenery = app.querySelector(".scenery-only");
+  const action = key === "v" || (scenery && key === "escape") ? "valley-view"
+    : !scenery && key === "c" ? "valley-character"
+    : !scenery && key === "m" ? "valley-market"
+    : null;
+  if (action) {
+    event.preventDefault();
+    if (!event.repeat) useScreenAction(action);
+    return;
+  }
+  if (!iosGame) return;
+  if (key === "home") {
+    event.preventDefault();
+    setValleyCamera(.5);
+    return;
+  }
+  if (key !== "arrowleft" && key !== "arrowright") return;
+  if (!event.target.matches(".main-game-world, .valley-compass") && !scenery) return;
   event.preventDefault();
-  const direction = event.key === "ArrowLeft" ? -1 : 1;
-  setValleyCamera(state.valleyCamera + direction * Math.sign(travel) * .25);
+  setValleyCamera(state.valleyCamera + (key === "arrowleft" ? -.25 : .25));
 });
 
 function openRootDialog(kind, trigger) {
@@ -729,6 +809,8 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
+      warmArt(["valley-panorama", "market-plaque", "valley-rail", "spirit-stone", "character", "market", "view"]
+        .map((asset) => VALLEY + asset + ".svg"));
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
@@ -744,6 +826,17 @@ document.addEventListener("click", (event) => {
       }
       announce("The Valley opens.");
       break;
+    case "valley-view":
+      toggleValleyView(button);
+      break;
+    case "valley-center":
+      setValleyCamera(.5);
+      announce("Centered on the market town.");
+      break;
+    case "valley-character":
+      openCharacterDialog(button);
+      break;
+    case "valley-market":
     case "world-market":
       openMarketDialog(button);
       break;
