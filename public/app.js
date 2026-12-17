@@ -62,6 +62,18 @@ let previousOrientationFocus = null;
 let announcementFrame = null;
 let dialogOpener = null;
 let portraitWidth = 0;
+let restoringMapFocus = false;
+
+// A visible edge of the hall can be tapped while its plaque is offscreen.
+// Restore focus without treating a return or rotation as keyboard navigation.
+function restoreScreenFocus(target) {
+  restoringMapFocus = true;
+  try {
+    target?.focus({ preventScroll: true });
+  } finally {
+    restoringMapFocus = false;
+  }
+}
 
 function syncGameOrientation() {
   const viewportIsPortrait = portraitGameQuery.matches;
@@ -87,7 +99,7 @@ function syncGameOrientation() {
     const target = previousOrientationFocus?.isConnected && !previousOrientationFocus.disabled
       ? previousOrientationFocus
       : app.querySelector("h1, .main-game-world");
-    target?.focus({ preventScroll: true });
+    restoreScreenFocus(target);
     previousOrientationFocus = null;
   }
   syncRootPlayback();
@@ -386,29 +398,28 @@ function showValley(returning = false) {
   render();
   const world = app.querySelector(".main-game-world");
   if (iosGame) valleySizeObserver.observe(world);
-  if (returning) app.querySelector(".valley-hint")?.remove();
-  const target = returning ? world.querySelector(".world-plaque") : world;
-  target.focus({ preventScroll: true });
+  const target = returning ? world.querySelector(".world-building") : world;
+  restoreScreenFocus(target);
   if (!returning) {
     warmArt([hallBackground, HALL + "meditation-mat.svg", HALL + "hall-back.svg", meditationPose()]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
 
-function renderCultivatePlaque() {
-  return `<button class="world-plaque" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
-    <img src="${HALL}cultivate-plaque.svg" alt="" width="24" height="100" draggable="false">
-    <span class="world-plaque__name--vertical" aria-hidden="true">${Array.from("Cultivate", letter => "<span>" + letter + "</span>").join("")}</span>
-  </button>`;
+function renderCultivateBuilding() {
+  return `
+    <img class="world-building__art" src="${VALLEY}cultivate-hall.svg" alt="" width="1920" height="1080" draggable="false">
+    <button class="world-building" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
+      <span class="world-plaque" aria-hidden="true">
+        <img src="${HALL}cultivate-plaque.svg" alt="" width="24" height="100" draggable="false">
+        <span class="world-plaque__name--vertical">${Array.from("Cultivate", letter => "<span>" + letter + "</span>").join("")}</span>
+      </span>
+    </button>`;
 }
 
 function renderMain() {
-  const compass = iosGame ? `
-    <button class="valley-tool valley-compass" type="button" data-action="valley-center"
-      title="Recenter on town" aria-label="Recenter on town" aria-keyshortcuts="Home">
-      <img src="${VALLEY}locator.svg" alt="">
-      <span class="valley-track" aria-hidden="true"></span>
-    </button>` : "";
+  // All layers share a single 1920 x 1080 world transform. The reserved
+  // layer deliberately has no art, controls, or event targets yet.
   return `
     <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
       <header class="main-game-hud">
@@ -416,35 +427,18 @@ function renderMain() {
           <img class="main-game-hud__stone-icon" src="${VALLEY}spirit-stone.svg" alt="">
           <span class="main-game-hud__balance"><span aria-hidden="true">: </span><strong data-hud-stones>${state.spiritStones}</strong></span>
         </div>
-        <h1>The Valley</h1>
-        <div class="valley-tools">
-          <button class="valley-tool valley-character" type="button" data-action="valley-character"
-            title="Character (C)" aria-label="Character" aria-keyshortcuts="C" aria-haspopup="dialog">
-            <img src="${VALLEY}character.svg" alt="">
-          </button>
-          <button class="valley-tool valley-market" type="button" data-action="valley-market"
-            title="Market (M)" aria-label="Market" aria-keyshortcuts="M" aria-haspopup="dialog">
-            <img src="${VALLEY}market.svg" alt="">
-          </button>
-          ${compass}
-          <button class="valley-tool valley-view" type="button" data-action="valley-view"
-            aria-label="Hide HUD" title="Hide HUD (V)" aria-keyshortcuts="V">
-            <img src="${VALLEY}view.svg" alt=""><span hidden>Show HUD</span>
-          </button>
-        </div>
       </header>
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
-        aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore. Home returns to town." : "Mountain valley"}">
+        aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore." : "Mountain valley"}">
         <div class="world-landscape">
-          <img class="world-landscape__art" src="${VALLEY}valley-panorama.svg" alt="" width="1920" height="1080" draggable="false">
-          <nav class="world-plaque-map" aria-label="Valley locations">
-            ${renderCultivatePlaque()}
+          <img class="world-landscape__art" data-layer="terrain" src="${VALLEY}city-terrain.webp" alt="" width="1920" height="1080" draggable="false">
+          <nav data-layer="structures" aria-label="Valley locations">
+            ${renderCultivateBuilding()}
           </nav>
+          <div data-layer="future" aria-hidden="true" inert></div>
         </div>
       </div>
-      ${iosGame ? '<span class="valley-hint" aria-hidden="true">Swipe to explore</span>' : ""}
       <footer class="world-cultivation-bar" aria-hidden="true"></footer>
-      <dialog class="root-dialog world-dialog" id="world-dialog" aria-labelledby="world-dialog-title"></dialog>
     </section>`;
 }
 
@@ -480,54 +474,6 @@ app.addEventListener("keydown", (event) => {
   }
 });
 
-function openValleyDialog(trigger, title, content) {
-  // Keyboard shortcuts also need a real return target for native dialog focus.
-  trigger.focus({ preventScroll: true });
-  const dialog = app.querySelector("#world-dialog");
-  dialog.innerHTML = `<form method="dialog">
-      <button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.svg" alt=""></button>
-    </form>
-    <h2 id="world-dialog-title">${title}</h2>
-    ${content}`;
-  showGameDialog(dialog, trigger);
-}
-
-function openMarketDialog(trigger) {
-  openValleyDialog(trigger, "Market", `
-    <div class="valley-shop">
-      <img src="${VALLEY}market.svg" alt="">
-      <p>No wares are available yet.</p>
-    </div>
-    <p class="valley-wallet">Spirit Stones held: <strong>${state.spiritStones}</strong></p>`);
-}
-
-function openCharacterDialog(trigger) {
-  const root = state.root;
-  openValleyDialog(trigger, "Character", `
-    <div class="valley-profile">
-      <img class="valley-portrait" src="${portraitPath()}" alt="${portraitAlt()} cultivator">
-      <div>
-        <bdi class="valley-name">${escapeHtml(state.name)}</bdi>
-        <span class="valley-path"><img src="${INK}path-${state.path}.svg" alt="">${PATHS[state.path].label}</span>
-      </div>
-    </div>
-    <div class="valley-kept">
-      <img src="${rootArt(root, "chip")}" alt="">
-      <div><strong>${root.name}</strong><span>${root.grade} &middot; ${root.affinity}</span></div>
-    </div>`);
-}
-
-function toggleValleyView(button) {
-  const scene = app.querySelector(".main-game-view");
-  const hidden = scene.classList.toggle("scenery-only");
-  const label = hidden ? "Show HUD" : "Hide HUD";
-  button.setAttribute("aria-label", label);
-  button.title = label + " (V)";
-  button.querySelector("span").hidden = !hidden;
-  button.focus({ preventScroll: true });
-  announce(hidden ? "Scenery view. Show HUD or press Escape to return." : "Valley controls restored.");
-}
-
 function valleyTravel(world) {
   const artwork = world.querySelector(".world-landscape");
   // Negative because the portrait painting is wider than the window.
@@ -539,7 +485,6 @@ function setValleyCamera(position) {
   if (!iosGame || camera === state.valleyCamera) return;
   state.valleyCamera = camera;
   app.querySelector(".main-game-view").style.setProperty("--valley-camera", camera);
-  app.querySelector(".valley-hint")?.remove();
 }
 
 const valleySizeObserver = new ResizeObserver(([entry]) => {
@@ -556,25 +501,8 @@ document.addEventListener("keydown", (event) => {
     if (!event.repeat) useScreenAction("back-valley");
     return;
   }
-  if (state.screen !== "main") return;
-  const scenery = app.querySelector(".scenery-only");
-  const action = key === "v" || (scenery && key === "escape") ? "valley-view"
-    : !scenery && key === "c" ? "valley-character"
-    : !scenery && key === "m" ? "valley-market"
-    : null;
-  if (action) {
-    event.preventDefault();
-    if (!event.repeat) useScreenAction(action);
-    return;
-  }
-  if (!iosGame) return;
-  if (key === "home") {
-    event.preventDefault();
-    setValleyCamera(.5);
-    return;
-  }
+  if (state.screen !== "main" || !iosGame || !event.target.matches(".main-game-world")) return;
   if (key !== "arrowleft" && key !== "arrowright") return;
-  if (!event.target.matches(".main-game-world, .valley-compass") && !scenery) return;
   event.preventDefault();
   setValleyCamera(state.valleyCamera + (key === "arrowleft" ? -.25 : .25));
 });
@@ -855,8 +783,8 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      warmArt(["valley-panorama", "valley-rail", "spirit-stone", "character", "market", "view"]
-        .map((asset) => VALLEY + asset + ".svg").concat(HALL + "cultivate-plaque.svg"));
+      warmArt([VALLEY + "city-terrain.webp", VALLEY + "cultivate-hall.svg", VALLEY + "valley-rail.svg",
+               VALLEY + "spirit-stone.svg", HALL + "cultivate-plaque.svg"]);
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
@@ -875,19 +803,6 @@ document.addEventListener("click", (event) => {
       break;
     case "back-valley":
       showValley(true);
-      break;
-    case "valley-view":
-      toggleValleyView(button);
-      break;
-    case "valley-center":
-      setValleyCamera(.5);
-      announce("Centered on the market town.");
-      break;
-    case "valley-character":
-      openCharacterDialog(button);
-      break;
-    case "valley-market":
-      openMarketDialog(button);
       break;
   }
 });
@@ -944,7 +859,7 @@ app.addEventListener("pointerdown", (event) => {
     const travel = valleyTravel(world);
     valleyDrag = {
       world, pointerId: event.pointerId, x: event.clientX, y: event.clientY, travel,
-      marker: event.target.closest(".world-plaque"), moved: false, dragging: false,
+      marker: event.target.closest(".world-building"), moved: false, dragging: false,
     };
     return;
   }
@@ -983,7 +898,7 @@ document.addEventListener("pointerup", (event) => {
     if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 8) drag.moved = true;
     endValleyDrag();
     // A touch pan may prevent the browser's synthesized click. Treat a
-    // stationary lift on the same plaque as a tap, and ignore any duplicate.
+    // stationary lift on the same building as a tap, and ignore any duplicate.
     if (event.pointerType === "touch" && drag.marker && !drag.moved
       && !app.inert && !app.querySelector("dialog[open]")
       && drag.marker.contains(document.elementFromPoint(event.clientX, event.clientY))) {
@@ -1027,8 +942,8 @@ app.addEventListener("click", (event) => {
 }, true);
 
 app.addEventListener("focusin", (event) => {
-  if (!iosGame || app.inert) return;
-  const plaque = event.target.closest(".world-plaque:focus-visible");
+  if (!iosGame || app.inert || restoringMapFocus) return;
+  const plaque = event.target.closest(".world-building:focus-visible")?.querySelector(".world-plaque");
   if (!plaque) return;
   const box = plaque.getBoundingClientRect();
   const view = plaque.closest(".main-game-world").getBoundingClientRect();
