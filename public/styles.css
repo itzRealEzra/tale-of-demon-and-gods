@@ -746,6 +746,28 @@ button { color: inherit; }
   width: 100%;
   height: auto;
 }
+/* Ridges trace the supplied mountain painting. All three placement planes
+   inherit one camera; the uncut base prevents seams at fractional scales. */
+.world-plane, .world-ridge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.world-plane { isolation: isolate; }
+.world-plane[data-depth="middle"] .world-ridge {
+  clip-path: polygon(0 30%, 8% 43%, 14% 47%, 21% 55%, 26% 59%, 31% 51%,
+    33% 52%, 37% 45%, 42% 47%, 46% 45%, 49% 42%, 53% 44%, 56% 48%,
+    60% 50%, 65% 47%, 69% 50%, 71% 56%, 75% 56%, 80% 63%, 87% 70%,
+    93% 72%, 100% 61%, 100% 100%, 0 100%);
+}
+.world-plane[data-depth="near"] .world-ridge {
+  clip-path: polygon(0 59%, 5% 69%, 8% 62%, 11% 60%, 19% 69%, 24% 76%,
+    32% 75%, 36% 66%, 40% 64%, 44% 59%, 48% 59%, 53% 65%, 59% 67%,
+    64% 69%, 69% 74%, 74% 80%, 81% 85%, 86% 83%, 89% 81%, 94% 86%,
+    100% 76%, 100% 100%, 0 100%);
+}
 /* Each sprite and its optional entrance share the same bottom-center anchor. */
 .world-site {
   position: absolute;
@@ -772,11 +794,12 @@ button { color: inherit; }
   display: grid;
   place-items: center;
   grid-template-rows: minmax(0,1fr);
-  width: 48px;
-  --sign-height: clamp(68px,5cqw,78px);
+  --sign-height: clamp(120px,32cqh,156px);
+  --sign-y: -100%;
+  width: max(48px,calc(var(--sign-height) * 384 / 1032));
   height: var(--sign-height);
   padding: 0;
-  transform: translate(-50%,-100%);
+  transform: translate(-50%,var(--sign-y));
   transform-origin: 50% 100%;
   border: 0;
   background: transparent;
@@ -787,23 +810,31 @@ button { color: inherit; }
   -webkit-tap-highlight-color: transparent;
 }
 .world-plaque img { display: block; width: auto; height: 100%; object-fit: contain; pointer-events: none; }
+/* Nine upright glyphs, positioned between the crest and the seal. */
 .world-plaque__name--vertical {
   position: absolute;
-  inset: 10% 0;
+  inset: 25% 0 16% 1%;
   display: grid;
-  writing-mode: vertical-rl;
-  white-space: nowrap;
+  grid-template-rows: repeat(9,minmax(0,1fr));
   place-items: center;
-  color: #fff1cb;
-  font: 600 calc(var(--sign-height) * .16)/1 var(--body-font);
-  text-shadow: 0 1px 1px #081814;
+  color: #ffedb7;
+  font: 700 calc(var(--sign-height) * .065)/1 var(--body-font);
+  text-shadow: 0 0 2px #130c05, 0 1px 1px #130c05;
   pointer-events: none;
+}
+/* Move beside the eaves on shallow windows rather than clipping the crest. */
+@container (height < 410px) or (aspect-ratio > 3/1) {
+  .world-plaque {
+    --sign-height: min(134px,71cqh);
+    --sign-y: -29%;
+    left: calc(100% + 28px);
+  }
 }
 .world-building:hover .world-plaque,
 .world-building:focus-visible .world-plaque {
   filter: drop-shadow(0 7px 8px rgba(10,23,18,.48)) drop-shadow(0 0 7px rgba(235,221,189,.38));
 }
-.world-building:active .world-plaque { transform: translate(-50%,-100%) scale(.98); }
+.world-building:active .world-plaque { transform: translate(-50%,var(--sign-y)) scale(.98); }
 .world-building:focus-visible { outline: 2px solid #f2e4c4; outline-offset: 4px; }
 
 /* Inner Hall: position the seat and the mat on a single shared floor point. */

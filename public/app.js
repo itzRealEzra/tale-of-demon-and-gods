@@ -370,24 +370,20 @@ function renderRoot() {
 const VALLEY = "./assets/valley/";
 const overview = VALLEY + "main-bg.png";
 const structureArt = id => VALLEY + "structures/Structure%20" + id + ".png";
-// Native main-bg coordinates: [sheet number, center x, footprint y, width].
-// Keep unused variations in the numbered set, not as additional game actions.
-const valleySites = [
-  [ 5,  523, 244, 109],
-  [17, 1248, 292,  90],
-  [16,  389, 390, 143],
-  [ 9, 1443, 440, 106],
-  [ 2,  836, 445, 136],
-  [21,  636, 468, 123],
-  [10, 1072, 477, 103],
-  [ 7, 1214, 547, 110],
-  [13,  349, 554, 102],
-  [24,  766, 587, 117],
-  [14,  179, 603, 126],
-  [20,  997, 665, 165],
-  [ 6, 1290, 662,  99],
-  [ 8,  585, 755, 113],
-  [12, 1464, 784, 101],
+// The project build of art-style/empty_plaque.png preserves the transparent crest.
+const cultivatePlaque = "./assets/ui/world-plaque.webp";
+// Each plane uses main-bg's native coordinates. Slots are [center x, ground y,
+// width, optional structure number]. Unassigned slots have no DOM or requests.
+const valleyPlanes = [
+  { depth: "far", slots: [
+    [523,244,109], [1248,292,90], [389,390,143], [1443,440,106],
+  ] },
+  { depth: "middle", slots: [
+    [836,445,136,2], [636,468,123], [1072,477,103], [1214,547,110], [349,554,102],
+  ] },
+  { depth: "near", slots: [
+    [766,587,117], [179,603,126], [997,665,165], [1290,662,99], [585,755,113], [1464,784,101],
+  ] },
 ];
 const HALL = "./assets/cultivation/";
 const hallBackground = HALL + (iosGame ? "hall-tall.svg" : "hall.svg");
@@ -427,7 +423,8 @@ function showValley(returning = false) {
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
 
-function renderValleySite([id, x, y, width]) {
+function renderValleySite([x, y, width, id]) {
+  if (!id) return "";
   const art = `<img class="world-building__art" data-structure="${id}"
     src="${structureArt(id)}" alt="" draggable="false">`;
   const layout = `left:${x / 1672 * 100}%;top:${y / 941 * 100}%;width:${width / 1672 * 100}%`;
@@ -437,11 +434,19 @@ function renderValleySite([id, x, y, width]) {
       ${art}
       <button class="world-building" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
         <span class="world-plaque" aria-hidden="true">
-          <img src="${HALL}cultivate-plaque.svg" alt="" width="24" height="100" draggable="false">
-          <span class="world-plaque__name--vertical">Cultivate</span>
+          <img src="${cultivatePlaque}" alt="" width="384" height="1032" draggable="false">
+          <span class="world-plaque__name--vertical">${Array.from("CULTIVATE", letter => `<span>${letter}</span>`).join("")}</span>
         </span>
       </button>
     </div>`;
+}
+
+function renderValleyPlane({depth, slots}) {
+  // Register both ridges over the same uncut painting, behind this plane's
+  // structures. The foreground can occlude a more distant building, not its own.
+  const ridge = depth === "far" ? "" :
+    `<img class="world-ridge" src="${overview}" alt="" width="1672" height="941" draggable="false">`;
+  return `<div class="world-plane" data-depth="${depth}">${ridge}${slots.map(renderValleySite).join("")}</div>`;
 }
 
 function renderMain() {
@@ -462,7 +467,7 @@ function renderMain() {
             <img class="world-landscape__art" src="${overview}" alt="" width="1672" height="941" draggable="false" fetchpriority="high">
           </div>
           <nav data-layer="structures" aria-label="Valley locations">
-            ${valleySites.map(renderValleySite).join("")}
+            ${valleyPlanes.map(renderValleyPlane).join("")}
           </nav>
           <div data-layer="future" aria-hidden="true" inert></div>
         </div>
@@ -813,7 +818,7 @@ document.addEventListener("click", (event) => {
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
       warmArt([overview, structureArt(2), VALLEY + "valley-rail.svg", VALLEY + "spirit-stone.svg",
-               HALL + "cultivate-plaque.svg", ...valleySites.filter(([id]) => id !== 2).map(([id]) => structureArt(id))]);
+               cultivatePlaque]);
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
