@@ -100,6 +100,7 @@ window.addEventListener("resize", syncGameOrientation, { passive: true });
 function prepareRollArt() {
   if (preparedRollArt) return;
   preparedRollArt = true;
+  warmArt([INK + "roots-stage.svg", INK + "root-relic.svg"]);
   for (const root of ROOT_POOL) {
     const showcase = new Image();
     showcase.src = rootArt(root, "showcase");
@@ -139,59 +140,75 @@ function render() {
   else delete app.dataset.slideDirection;
 }
 
+const INK = "./assets/awakening/";
+
+// Warm only the next scene so slow image decodes don't leave an empty stage.
+function warmArt(paths) {
+  for (const src of paths) {
+    const art = new Image();
+    art.fetchPriority = "low";
+    art.src = src;
+  }
+}
+
+window.addEventListener("load", () => {
+  warmArt([INK + "character-stage.svg", "./assets/roll-cultivators/orthodox-female.webp",
+           "./assets/roll-cultivators/orthodox-male.webp"]);
+}, { once: true });
+
 function renderWelcome() {
   return `
     <section class="screen-view welcome-view" aria-labelledby="welcome-title">
-      <div class="welcome-panel">
-        <header class="welcome-plaque"><h1 id="welcome-title" tabindex="-1">Tale of Demon and Gods</h1></header>
-        <nav class="title-menu" aria-label="Game menu">
-          <button class="art-button welcome-continue" type="button" data-action="continue-game"><span class="title-menu__cursor" aria-hidden="true"></span>Continue</button>
-        </nav>
-      </div>
-      <footer class="title-utilities">
-        <details class="welcome-notes">
-          <summary>Patch Notes <span aria-hidden="true"></span></summary>
+      <header class="title-brush">
+        <h1 id="welcome-title" tabindex="-1">
+          <span>Tale of</span> Demon <em>and</em> Gods
+        </h1>
+        <svg class="mountain-chop" aria-hidden="true" viewBox="0 0 32 42">
+          <path fill="#a63422" d="M1 1 30 0l2 21-1 20-30 1L0 14Z"/>
+          <path fill="none" stroke="#f8eccd" stroke-width="1.5" d="M4 4h23l1 32-24 1ZM6 26l5-13 5 11 4-14 6 16M9 30h14M16 8v5"/>
+        </svg>
+      </header>
+      <nav class="title-menu" aria-label="Game menu">
+        <button class="ink-command welcome-continue" type="button" data-action="continue-game">Continue</button>
+      </nav>
+      <details class="welcome-notes">
+        <summary class="ink-tool" title="Patch Notes" aria-label="Patch Notes">
+          <img src="${INK}notes.svg" alt=""><span class="visually-hidden">Patch Notes</span>
+        </summary>
+        <div class="notes-leaf" tabindex="0" role="region" aria-labelledby="notes-title">
+          <h2 id="notes-title">Patch Notes</h2>
           <ul>
             <li>Choose your gender and cultivation path.</li>
             <li>Roll one spiritual root at a time. Rerolls are free until you keep one.</li>
           </ul>
-        </details>
-      </footer>
+        </div>
+      </details>
     </section>
   `;
 }
 
 function renderCharacter() {
-  const currentName = escapeHtml(state.name);
-  const safePath = escapeHtml(state.path);
-  const safeGender = escapeHtml(state.gender);
-  const identityStep = state.characterStep === "identity";
-  const panel = identityStep
-    ? renderIdentityPanel(currentName, safeGender)
-    : renderPathPanel(safePath);
-
-  return [
-    '<section class="screen-view character-view" aria-labelledby="character-title">',
-    '<header class="screen-heading"><div>',
-    '<div class="step-track" role="progressbar" aria-label="Character creation progress" aria-valuemin="1" aria-valuemax="2" aria-valuenow="' + (identityStep ? "1" : "2") + '" aria-valuetext="' + (identityStep ? "Step 1 of 2: Name and gender" : "Step 2 of 2: Cultivation path") + '"><span class="step-track__dot ' + (identityStep ? "is-active" : "is-complete") + '"></span><span class="step-track__line"></span><span class="step-track__dot ' + (!identityStep ? "is-active" : "") + '"></span><span class="step-track__count" aria-hidden="true">0' + (identityStep ? "1" : "2") + ' / 02</span></div>',
-    '<h1 id="character-title" tabindex="-1">' + (identityStep ? "Character Creation" : "Choose your path") + '</h1>',
-    '</div>',
-    identityStep ? '' : '<button class="text-button back-button" type="button" data-action="back-identity"><span aria-hidden="true">&#8592;</span> Name & Gender</button>',
-    '</header>',
-    '<div class="creation-layout">',
-    '<aside class="cultivator-display" aria-label="Cultivator preview">',
-    '<div class="portrait-stage study-portrait">',
-    '<div class="study-portrait__well">',
-    '<img id="character-portrait" src="' + portraitPath() + '" alt="' + portraitAlt() + ' cultivator wearing ' + PATHS[state.path].label + ' robes" fetchpriority="high"></div>',
-    '<span class="study-portrait__seal" aria-hidden="true">&#21021;</span></div>',
-    '<div class="cultivator-display__caption"><span class="path-caption">' + (identityStep ? "Your path awaits" : PATHS[state.path].tone) + '</span>',
-    '<strong id="character-name">' + (currentName || "Unnamed Disciple") + '</strong>',
-    '<span id="character-caption">' + (identityStep ? "FORM · " + safeGender : PATHS[state.path].label + " · " + safeGender) + '</span></div>',
-    '</aside>',
-    panel,
-    '</div>',
-    '</section>',
-  ].join("");
+  const identity = state.characterStep === "identity";
+  const back = identity ? "back-welcome" : "back-identity";
+  const backLabel = identity ? "Back to title" : "Name &amp; Gender";
+  return `
+    <section class="screen-view character-view" aria-labelledby="character-title">
+      <button class="ink-tool return-control" type="button" data-action="${back}" aria-label="${backLabel}" title="${backLabel}">
+        <img src="${INK}back.svg" alt="">
+      </button>
+      <header class="chapter-heading">
+        <h1 id="character-title" tabindex="-1">${identity ? "Character Creation" : "Choose Your Path"}</h1>
+        <div class="step-track" role="progressbar" aria-label="Character creation progress" aria-valuemin="1" aria-valuemax="2"
+             aria-valuenow="${identity ? 1 : 2}" aria-valuetext="${identity ? "Step 1 of 2: Name and gender" : "Step 2 of 2: Cultivation path"}">
+          <span class="${identity ? "active" : ""}">Identity</span>
+          <span class="${identity ? "" : "active"}">Path</span>
+        </div>
+      </header>
+      <aside class="cultivator-display" aria-label="Cultivator preview">
+        <img id="character-portrait" src="${portraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" fetchpriority="high" draggable="false">
+      </aside>
+      ${identity ? renderIdentityPanel() : renderPathPanel()}
+    </section>`;
 }
 
 const MAX_NAME_LENGTH = 24;
@@ -212,35 +229,56 @@ function limitName(value) {
   return { name, count };
 }
 
-function renderIdentityPanel(currentName, safeGender) {
-  return [
-    '<form class="creation-panel identity-panel" id="character-form" novalidate>',
-    '<label class="field-label" for="cultivator-name">Enter a name</label>',
-    '<input id="cultivator-name" name="cultivatorName" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Enter a name" value="' + currentName + '" aria-describedby="name-hint name-error" required>',
-    '<div class="field-meta"><span id="name-hint">Up to ' + MAX_NAME_LENGTH + ' characters</span><span id="name-count">' + limitName(state.name).count + '/' + MAX_NAME_LENGTH + '</span></div>',
-    '<p class="field-error" id="name-error" aria-live="polite"></p>',
-    '<fieldset class="choice-fieldset gender-fieldset"><legend>Select gender</legend><div class="choice-row" role="radiogroup" aria-label="Gender">',
-    '<label class="choice-card"><input type="radio" name="gender" value="female" ' + (safeGender === "female" ? "checked" : "") + '><span>Female</span></label>',
-    '<label class="choice-card"><input type="radio" name="gender" value="male" ' + (safeGender === "male" ? "checked" : "") + '><span>Male</span></label>',
-    '</div></fieldset>',
-    '<button class="primary-button form-submit" type="submit"><span>Continue · Select Path</span><span aria-hidden="true">→</span></button>',
-    '</form>',
-  ].join("");
+function renderIdentityPanel() {
+  const { count } = limitName(state.name);
+  return `
+    <form class="creation-panel identity-panel" id="character-form" novalidate>
+      <fieldset class="choice-fieldset gender-fieldset">
+        <legend class="visually-hidden">Select gender</legend>
+        <div class="choice-row" role="radiogroup" aria-label="Gender">
+          ${["female", "male"].map((gender) => `
+            <label class="medallion choice-card">
+              <input class="visually-hidden" type="radio" name="gender" value="${gender}" ${gender === state.gender ? "checked" : ""}>
+              <span class="medallion-art"><img src="./assets/roll-cultivators/${state.path}-${gender}.webp" alt=""></span>
+              <span>${gender === "female" ? "Female" : "Male"}</span>
+            </label>`).join("")}
+        </div>
+      </fieldset>
+      <div class="inscription">
+        <label class="field-label" for="cultivator-name">Cultivator Name</label>
+        <div class="name-line">
+          <input id="cultivator-name" name="cultivatorName" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Enter a name"
+            value="${escapeHtml(state.name)}" aria-describedby="name-hint name-error" required>
+          <span id="name-count" aria-hidden="true">${count}/${MAX_NAME_LENGTH}</span>
+        </div>
+        <span id="name-hint" class="visually-hidden">Up to ${MAX_NAME_LENGTH} characters</span>
+        <p class="field-error" id="name-error" aria-live="polite"></p>
+      </div>
+      <button class="ink-command form-submit" type="submit">Select Path</button>
+    </form>`;
 }
 
-function renderPathPanel(safePath) {
-  return [
-    '<section class="creation-panel path-panel" id="path-panel" aria-labelledby="path-title">',
-    '<h2 id="path-title" class="visually-hidden">Select Path</h2>',
-    '<fieldset class="choice-fieldset path-fieldset" aria-label="Cultivation path"><div class="path-options" role="radiogroup" aria-label="Cultivation path">',
-    '<label class="path-option path-option--orthodox"><input type="radio" name="path" value="orthodox" ' + (safePath === "orthodox" ? "checked" : "") + '><img class="path-option__art" src="./assets/paths/orthodox-banner.webp" alt="" width="512" height="768"><span class="path-option__details"><span class="path-option__name">Orthodox</span><span class="path-option__desc">Order · discipline</span></span></label>',
-    '<label class="path-option path-option--demonic"><input type="radio" name="path" value="demonic" ' + (safePath === "demonic" ? "checked" : "") + '><img class="path-option__art" src="./assets/paths/demonic-banner.webp" alt="" width="512" height="768"><span class="path-option__details"><span class="path-option__name">Demonic</span><span class="path-option__desc">Will · force</span></span></label>',
-    '<label class="path-option path-option--unorthodox"><input type="radio" name="path" value="unorthodox" ' + (safePath === "unorthodox" ? "checked" : "") + '><img class="path-option__art" src="./assets/paths/unorthodox-banner.webp" alt="" width="512" height="768"><span class="path-option__details"><span class="path-option__name">Unorthodox</span><span class="path-option__desc">Instinct · change</span></span></label>',
-    '</div></fieldset>',
-    '<p class="creation-note"><span aria-hidden="true">✦</span> All three paths share the same spiritual-root pool.</p>',
-    '<button class="primary-button form-submit" type="button" data-action="seek-root"><span>Seek a Spiritual Root</span><span aria-hidden="true">→</span></button>',
-    '</section>',
-  ].join("");
+function renderPathPanel() {
+  return `
+    <section class="creation-panel path-panel" id="path-panel" aria-label="Select Path">
+      <fieldset class="choice-fieldset path-fieldset">
+        <legend class="visually-hidden">Cultivation path</legend>
+        <div class="path-options" role="radiogroup" aria-label="Cultivation path">
+          ${Object.entries(PATHS).map(([id, path]) => `
+            <label class="medallion path-option path-option--${id}">
+              <input class="visually-hidden" type="radio" name="path" value="${id}" ${state.path === id ? "checked" : ""}>
+              <span class="medallion-art"><img class="path-option__art" src="${INK}path-${id}.svg" alt=""></span>
+              <span class="path-option__name">${path.label}</span>
+            </label>`).join("")}
+        </div>
+      </fieldset>
+      <div class="inscription">
+        <bdi id="character-name">${escapeHtml(state.name)}</bdi>
+        <span class="path-caption" aria-live="polite">${PATHS[state.path].tone}</span>
+        <p class="creation-note">All paths share the same root odds.</p>
+      </div>
+      <button class="ink-command form-submit" type="button" data-action="seek-root">Seek a Root</button>
+    </section>`;
 }
 
 function rootArt(root, size) {
@@ -253,8 +291,15 @@ function rootRank(root) {
 
 function renderRootResult() {
   const root = state.root;
-  if (state.pending) return '<p class="root-placeholder root-placeholder--status" tabindex="-1" role="status">Gathering qi…</p><canvas class="root-vfx" id="root-vfx" aria-hidden="true"></canvas>';
-  if (!root) return '<p class="root-placeholder" tabindex="-1">Roll to awaken your first spiritual root.</p>';
+  if (state.pending) return `
+    <canvas class="root-vfx" id="root-vfx" aria-hidden="true"></canvas>
+    <p class="root-placeholder" tabindex="-1" role="status">Gathering qi…</p>`;
+  if (!root) return `
+    <div class="root-seal"><img class="relic" src="${INK}root-relic.svg" alt="" fetchpriority="high"></div>
+    <div class="result-plaque">
+      <p class="root-placeholder" tabindex="-1">Awaken your spiritual root</p>
+      <p class="root-affinity">Reroll freely until you keep one.</p>
+    </div>`;
   const rank = rootRank(root);
   return `
     <article class="root-reveal" style="--root-color:${root.color}">
@@ -262,42 +307,40 @@ function renderRootResult() {
         <img class="root-showcase" src="${rootArt(root, "showcase")}" alt="">
       </div>
       <div class="result-plaque">
-        <p class="root-grade">${root.grade} · <span aria-label="${rank} of 6 stars">${"★".repeat(rank)}</span></p>
+        <p class="root-grade">${root.grade} <span aria-label="${rank} of 6 stars">${"★".repeat(rank)}</span></p>
         <h2 id="root-name" tabindex="-1">${root.name}</h2>
         <p class="root-affinity">${root.affinity} · ${formatChance(root.chance)} odds</p>
-        <p class="root-description">${root.description}</p>
-        ${state.kept ? '<strong class="kept-stamp">✓ Kept for this session</strong>' : ""}
+        ${state.kept ? '<strong class="kept-stamp">Kept for this session</strong>' : `<p class="root-description">${root.description}</p>`}
       </div>
     </article>`;
 }
 
 function renderRoot() {
   const busy = Boolean(state.pending);
-  const icons = {
-    edit: '<path d="m4 16 1-4 8-8 3 3-8 8z M12 5l3 3"/>',
-    history: '<path d="M3 8a7 7 0 1 1 .5 6 M3 4v4h4 M10 6v4l3 2"/>',
-    settings: '<path d="M3 5h14M3 10h14M3 15h14M7 3v4M13 8v4M8 13v4"/>',
+  const tools = {
+    "back-character": '<img src="' + INK + 'back.svg" alt="">',
+    "root-history": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a9 9 0 1 1 0 8 M4 3v6h5 M12 6v6l4 3"/></svg>',
+    "root-settings": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h4m4 0h12M2 12h12m4 0h4M2 19h4m4 0h12"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="19" r="2"/></svg>',
   };
-  const tool = (action, label, icon) => `<button class="seal-button" type="button" data-action="${action}" aria-label="${label}" title="${label}" ${busy ? "disabled" : ""}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[icon]}</svg></button>`;
+  const tool = (action, label) => `<button class="ink-tool" type="button" data-action="${action}" aria-label="${label}" title="${label}" ${busy ? "disabled" : ""}>${tools[action]}</button>`;
   const actions = state.kept
-    ? '<button class="primary-button root-enter-world" type="button" data-action="enter-cultivation">Enter the Cultivation World <span aria-hidden="true">&#8594;</span></button>'
-    : `<button class="seal-button ${state.root ? "" : "seal-button--confirm"}" type="button" data-action="reroll" ${busy ? "disabled" : ""}>${state.root ? "Reroll Root" : "Roll Root"}</button>
-      ${state.root ? '<button class="seal-button seal-button--confirm" type="button" data-action="keep">Keep Root</button>' : ""}`;
+    ? '<button class="ink-command root-enter-world" type="button" data-action="enter-cultivation">Enter the Valley</button>'
+    : `<button class="ink-command" type="button" data-action="reroll" ${busy ? "disabled" : ""}>${state.root ? "Reroll Root" : "Roll Root"}</button>
+      ${state.root ? '<button class="ink-command" type="button" data-action="keep">Keep Root</button>' : ""}`;
   return `
     <section class="screen-view root-view" aria-labelledby="root-title">
-      <header class="root-header">
-        <div><h1 id="root-title" tabindex="-1">Spiritual Roots</h1><p>${state.rolls} ${state.rolls === 1 ? "roll" : "rolls"}</p></div>
+      <header class="chapter-heading root-header">
+        <h1 id="root-title" tabindex="-1">Spiritual Roots</h1>
+        <p>${state.rolls} ${state.rolls === 1 ? "roll" : "rolls"}</p>
         <div class="root-toolbar" role="group" aria-label="Ritual tools">
-          ${state.kept ? "" : tool("back-character", "Edit cultivator", "edit")}
-          ${tool("root-history", "Roll history", "history")}
-          ${tool("root-settings", "Roll settings", "settings")}
+          ${state.kept ? "" : tool("back-character", "Edit cultivator")}
+          ${tool("root-history", "Roll history")}
+          ${tool("root-settings", "Roll settings")}
         </div>
       </header>
-      <div class="root-layout">
-        <div class="root-panel" aria-busy="${busy}">
-          <div class="root-result-slot${!state.root && !busy ? " root-result-slot--idle" : ""}">${renderRootResult()}</div>
-          <div class="root-actions">${actions}</div>
-        </div>
+      <div class="root-panel" aria-busy="${busy}">
+        <div class="root-result-slot">${renderRootResult()}</div>
+        <div class="root-actions">${actions}</div>
       </div>
       <dialog class="root-dialog" id="root-dialog" aria-labelledby="root-dialog-title"></dialog>
     </section>`;
@@ -414,7 +457,7 @@ function openRootDialog(kind, trigger) {
       <h3>Shared pool odds</h3>
       <ul class="root-history root-odds">${ROOT_POOL.map((root) => `<li><img src="${rootArt(root, "chip")}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
   };
-  dialog.innerHTML = `<form method="dialog"><button class="seal-button root-dialog__close" value="close" aria-label="Close dialog">×</button></form>${contents[kind]()}`;
+  dialog.innerHTML = `<form method="dialog"><button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.svg" alt=""></button></form>${contents[kind]()}`;
   showGameDialog(dialog, trigger);
 }
 
@@ -646,9 +689,7 @@ function updateCharacterPreview() {
   const path = PATHS[state.path];
   portrait.src = portraitPath();
   portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes";
-  document.querySelector("#character-caption").textContent = state.characterStep === "identity" ? "FORM · " + state.gender : path.label + " · " + state.gender;
-  document.querySelector(".path-caption").textContent = state.characterStep === "identity" ? "Your path awaits" : path.tone;
-  document.querySelector("#character-name").textContent = state.name.trim() || "Unnamed Disciple";
+  if (state.characterStep === "path") document.querySelector(".path-caption").textContent = path.tone;
   app.dataset.path = state.path;
 }
 
@@ -664,7 +705,6 @@ function updateName(input) {
   if (input.value !== name) input.value = name;
   state.name = name;
   document.querySelector("#name-count").textContent = count + "/" + MAX_NAME_LENGTH;
-  document.querySelector("#character-name").textContent = name.trim() || "Unnamed Disciple";
   document.querySelector("#name-error").textContent = "";
 }
 
@@ -704,6 +744,7 @@ document.addEventListener("submit", (event) => {
   state.name = name;
   state.characterStep = "path";
   render();
+  warmArt(Object.keys(PATHS).map((path) => "./assets/roll-cultivators/" + path + "-" + state.gender + ".webp"));
   prepareRollArt();
   announce("Name and gender set. Select a cultivation path.");
   focusCreationControl(document.querySelector('input[name="path"]:checked'));
@@ -713,6 +754,11 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button || button.disabled) return;
   switch (button.dataset.action) {
+    case "back-welcome":
+      state.screen = "welcome";
+      render();
+      app.querySelector("[data-action=continue-game]").focus({ preventScroll: true });
+      break;
     case "continue-game":
       state.screen = "character";
       state.characterStep = "identity";
