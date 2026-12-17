@@ -127,8 +127,12 @@ function escapeHtml(value) {
   });
 }
 
+function portraitKey() {
+  return state.path + "-" + state.gender;
+}
+
 function portraitPath() {
-  return "./assets/roll-cultivators/" + state.path + "-" + state.gender + ".webp";
+  return "./assets/roll-cultivators/" + portraitKey() + ".webp";
 }
 
 function portraitAlt() {
@@ -386,10 +390,12 @@ const valleyPlanes = [
   ] },
 ];
 const HALL = "./assets/cultivation/";
-const hallBackground = HALL + (iosGame ? "hall-tall.svg" : "hall.svg");
+const hallBackground = HALL + (iosGame ? "hall-portrait.webp" : "hall-wide.webp");
+const hallMat = HALL + "meditation-mat.svg?v=hall-portrait-1";
 
 function meditationPose() {
-  return HALL + state.path + "-" + state.gender + ".svg";
+  // Each seated pose retains the matching Path portrait inside its SVG.
+  return HALL + portraitKey() + ".svg?v=hall-portrait-1";
 }
 
 function renderCultivation() {
@@ -403,8 +409,8 @@ function renderCultivation() {
         </button>
         <h1 id="hall-title">Inner Hall</h1>
       </header>
-      <img class="hall-mat" src="${HALL}meditation-mat.svg" width="800" height="220" alt="" draggable="false">
-      <img class="hall-character" src="${meditationPose()}" width="480" height="520" draggable="false"
+      <img class="hall-mat" src="${hallMat}" width="696" height="200" alt="" draggable="false">
+      <img class="hall-character" src="${meditationPose()}" width="480" height="520" fetchpriority="high" draggable="false"
         alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
       <bdi class="hall-name">${escapeHtml(state.name)}</bdi>
     </section>`;
@@ -418,7 +424,7 @@ function showValley(returning = false) {
   const target = returning ? world.querySelector(".world-building") : world;
   restoreScreenFocus(target);
   if (!returning) {
-    warmArt([hallBackground, HALL + "meditation-mat.svg", HALL + "hall-back.svg", meditationPose()]);
+    warmArt([meditationPose(), hallBackground, hallMat, HALL + "hall-back.svg"]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }

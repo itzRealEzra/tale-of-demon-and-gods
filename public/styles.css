@@ -851,6 +851,8 @@ button { color: inherit; }
   color: #ffedc4;
 }
 .hall-background {
+  /* Keep the floor registered to the seat when a wide or tall painting crops. */
+  object-position: 50% 70%;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -898,7 +900,7 @@ button { color: inherit; }
   background: radial-gradient(ellipse,#09211fe6 35%,transparent 73%);
 }
 .hall-mat, .hall-character {
-  --mat-width: min(82cqw,69cqh);
+  --mat-width: min(94cqw,77cqh,calc(95cqh - 75px));
   position: absolute;
   left: 50%;
   top: 70%;
@@ -908,10 +910,10 @@ button { color: inherit; }
   pointer-events: none;
 }
 .hall-character {
-  width: calc(var(--mat-width) * .75);
-  /* Seat baseline of the 480x520 pose is y=462. */
-  translate: -50% -88.85%;
-  transform-origin: 50% 88.85%;
+  width: calc(var(--mat-width) * .8);
+  /* All six poses place the seat at (240,455) in a 480 by 520 viewBox. */
+  translate: -50% -87.5%;
+  transform-origin: 50% 87.5%;
 }
 .hall-name {
   position: absolute;
