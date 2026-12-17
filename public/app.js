@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-1";
-import { drawRootRitual, rootRitualTiming, drawBreakthrough, breakthroughTiming } from "./root-ritual.js?v=meridian-1";
+import { rootRitualTiming, breakthroughTiming, warmRitual, newInkPlayback, nextInkFrame } from "./root-ritual.js?v=divine-ink-1";
 
 function syncVisualViewportHeight() {
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -111,6 +111,7 @@ function prepareRollArt() {
   if (preparedRollArt) return;
   preparedRollArt = true;
   warmArt([sceneArt("roots"), INK + "root-relic.svg"]);
+  if (!reducedMotion.matches && !state.skipReveal) warmRitual(rootRitualTiming("cloud"));
   for (const root of ROOT_POOL) {
     const showcase = new Image();
     showcase.src = rootArt(root);
@@ -356,7 +357,7 @@ function renderRootResult() {
   return `
     <article class="root-reveal">
       <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
-        ${busy ? '<canvas class="root-ritual" width="640" height="640"></canvas>' : ""}
+        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.svg" alt=""><canvas class="root-ritual" width="640" height="640"></canvas>` : ""}
         <img class="root-showcase" src="${rootArt(root)}" alt="">
       </div>
       <div class="result-plaque">
@@ -426,6 +427,7 @@ let cultivation = null;
 let hallTimer = null;
 let hallFx = null;
 let hallResult = "";
+let hallDeferredOutcome = "";
 let hallEligible = false;
 let hallPaintKey = "";
 
@@ -449,11 +451,11 @@ function renderCultivation() {
         </div>
       </header>
       <div class="hall-stage">
+        <canvas class="hall-vfx" width="512" height="512" aria-hidden="true" hidden></canvas>
         <div class="hall-seat">
           <img class="hall-mat" src="${hallMat}" width="696" height="200" alt="" draggable="false">
           <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
             alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
-          <canvas class="hall-vfx" width="512" height="512" aria-hidden="true" hidden></canvas>
         </div>
       </div>
       <section class="hall-practice" aria-labelledby="hall-realm">
@@ -478,13 +480,19 @@ const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }
 const countQi = value => numberFormat.format(value);
 // Only the visible panel ticks. Currency comes from the session clock, not
 // the number of intervals delivered by the browser (including while hidden).
-function syncHallPanel() {
+function syncHallPanel(quiet = false) {
   if (!cultivation || state.screen !== "cultivation") return;
-  const snap = cultivation.snapshot();
+  const live = cultivation.snapshot();
+  // The engine has already settled this attempt once. Keep both the visual
+  // numbers and the accessibility tree on the previous ledger until the
+  // painted ceremony reaches its release. Timers never change the outcome.
+  const concealed = Boolean(hallFx && !hallFx.revealed);
+  const snap = concealed ? { ...hallFx.before, pending:live.pending, canBreakthrough:false } : live;
+  const displayedResult = concealed ? "Gathering qi..." : hallResult;
   const { qi, rate, required, failureLoss, realmLabel, started, chance, pending, canBreakthrough } = snap;
   const panel = app.querySelector(".hall-practice");
   if (!panel) return;
-  const key = [qi,rate,realmLabel,started,pending?.id,canBreakthrough,hallResult].join("|");
+  const key = [qi,rate,realmLabel,started,pending?.id,canBreakthrough,displayedResult].join("|");
   if (hallPaintKey === key) return;
   hallPaintKey = key;
   const update = (selector, value) => {
@@ -513,7 +521,8 @@ function syncHallPanel() {
   const advance = panel.querySelector("[data-action='breakthrough']");
   const passive = panel.querySelector("#hall-passive");
   start.hidden = started;
-  // Even during VFX, don't offer a breakthrough the new balance cannot afford.
+  // While the outcome is veiled, leave the old control visibly locked. At
+  // the reveal, the real new balance decides whether it remains visible.
   advance.hidden = !started || required === null || qi < required;
   advance.title = snap.nextRealmLabel ? "Attempt to reach " + snap.nextRealmLabel : "";
   advance.disabled = Boolean(pending);
@@ -521,8 +530,8 @@ function syncHallPanel() {
   update("#hall-passive", pending ? "Settling qi..." : "Cultivating");
   update("#hall-terms", required === null ? "Practice continues. More realms await." :
     countQi(required) + " Qi · " + Math.round(chance * 100) + "% success · Fail: −" + countQi(failureLoss) + " Qi");
-  update("#hall-result", hallResult);
-  if (canBreakthrough && !hallEligible && !document.hidden && !app.inert) announce("Breakthrough ready. " + countQi(required) + " Qi required.");
+  update("#hall-result", displayedResult);
+  if (!quiet && !hallFx && !hallDeferredOutcome && canBreakthrough && !hallEligible && !document.hidden && !app.inert) announce("Breakthrough ready. " + countQi(required) + " Qi required.");
   hallEligible = canBreakthrough;
 }
 
@@ -549,29 +558,59 @@ function enterHall() {
   render();
   // Returning to the Hall does not re-start cultivation or repeat an outcome.
   hallEligible = cultivation.snapshot().canBreakthrough;
+  const returningOutcome = hallDeferredOutcome;
+  hallDeferredOutcome = "";
+  warmHallRituals();
   syncHallVisibility();
   restoreScreenFocus(app.querySelector(".hall-back"));
-  announce("Inner Hall. " + state.name + " is meditating.");
+  announce("Inner Hall. " + (returningOutcome || state.name + " is meditating."));
 }
 
-function finishHallFx(fx) {
+// Only anticipate the next reachable kind. A new character spends time on
+// the mat before the first breakthrough; no Hall atlas delays Welcome.
+function warmHallRituals() {
+  if (reducedMotion.matches || !cultivation || state.screen !== "cultivation") return;
+  const snap = cultivation.snapshot();
+  if (snap.required === null) return;
+  warmRitual(breakthroughTiming({major:snap.kind === "major",success:true}));
+  if (snap.started) warmRitual(breakthroughTiming({success:false}));
+}
+
+function speakHallOutcome() {
+  if (!hallDeferredOutcome || document.hidden || app.inert || state.screen !== "cultivation") return;
+  const message = hallDeferredOutcome;
+  hallDeferredOutcome = "";
+  announce(message);
+}
+
+function revealHallOutcome(fx, leaving = false) {
+  if (hallFx !== fx || fx.revealed) return;
+  fx.revealed = true;
+  hallResult = fx.outcome;
+  hallDeferredOutcome = fx.outcome;
+  if (!leaving) { syncHallPanel(true); speakHallOutcome(); }
+}
+
+function finishHallFx(fx, leaving = false) {
   if (hallFx !== fx) return;
+  revealHallOutcome(fx,leaving);
   hallFx = null;
   if (fx.frame !== null) cancelAnimationFrame(fx.frame);
   fx.canvas.hidden = true;
   fx.owner.finish(fx.event.id);
-  syncHallPanel();
+  if (!leaving && fx.owner === cultivation && state.screen === "cultivation") {
+    syncHallPanel(true);
+    warmHallRituals();
+  }
 }
 
 function stepHallFx(fx, now) {
   if (hallFx !== fx) return;
   fx.frame = null;
-  if (document.hidden || app.inert) { fx.last = null; return; }
-  fx.elapsed += now - (fx.last ?? now);
-  fx.last = now;
-  if (fx.elapsed >= fx.ms) { finishHallFx(fx); return; }
-  try { drawBreakthrough(fx.ctx, fx.elapsed / fx.ms, fx.options); }
-  catch { finishHallFx(fx); return; }
+  if (document.hidden || app.inert) { fx.playback.last = null; return; }
+  const t = nextInkFrame(fx.playback,now);
+  if (t >= 1 || fx.playback.state === "fallback") { finishHallFx(fx); return; }
+  if (t >= fx.playback.timing.revealAt) revealHallOutcome(fx);
   fx.frame = requestAnimationFrame(time => stepHallFx(fx, time));
 }
 
@@ -584,11 +623,12 @@ function syncHallVisibility() {
     else if (document.hidden || app.inert) {
       if (fx.frame !== null) cancelAnimationFrame(fx.frame);
       fx.frame = null;
-      fx.last = null;
+      fx.playback.last = null;
     } else if (fx.frame === null) fx.frame = requestAnimationFrame(time => stepHallFx(fx, time));
   }
   if (!document.hidden && !app.inert) {
     syncHallPanel();
+    speakHallOutcome();
     if (cultivation?.snapshot().started) hallTimer = setInterval(syncHallPanel, 250);
   }
 }
@@ -596,25 +636,26 @@ function syncHallVisibility() {
 function stopHall() {
   if (hallTimer !== null) clearInterval(hallTimer);
   hallTimer = null;
-  if (hallFx) finishHallFx(hallFx);
+  if (hallFx) finishHallFx(hallFx,true);
 }
 
 function beginCultivating() {
   if (state.screen !== "cultivation" || !cultivation?.start()) return;
   hallResult = "";
+  warmHallRituals();
   syncHallVisibility();
   restoreScreenFocus(app.querySelector("#hall-realm"));
   announce("Cultivation begun. Qi will continue to gather throughout this session.");
 }
 
 function attemptBreakthrough() {
-  if (state.screen !== "cultivation" || !cultivation) return;
+  if (state.screen !== "cultivation" || !cultivation || hallFx) return;
+  const before = cultivation.snapshot();
   const event = cultivation.attempt();
   if (!event) return;
   const options = { major: event.kind === "major", success: event.success, seed: event.id };
   const outcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent." :
     "Breakthrough failed. " + countQi(event.loss) + " Qi lost (20% of the cost).";
-  hallResult = outcome;
   const canvas = app.querySelector(".hall-vfx");
   let ctx = null;
   if (!reducedMotion.matches) {
@@ -624,12 +665,16 @@ function attemptBreakthrough() {
     canvas.hidden = false;
     canvas.dataset.kind = options.major ? "major" : "minor";
     canvas.dataset.outcome = event.success ? "success" : "failure";
-    hallFx = { owner: cultivation, event, canvas, ctx, options,
-      ms: breakthroughTiming(options).durationMs, elapsed: 0, last: null, frame: null };
-  } else cultivation.finish(event.id);
+    hallFx = { owner: cultivation, event, canvas, before, outcome, revealed:false,
+      playback: newInkPlayback(breakthroughTiming(options),ctx), frame: null };
+    announce("Gathering qi.");
+  } else {
+    // Reduced motion or a missing canvas: no artificial suspense.
+    cultivation.finish(event.id);
+    hallResult = hallDeferredOutcome = outcome;
+  }
   syncHallVisibility();
   restoreScreenFocus(app.querySelector("#hall-realm"));
-  announce(outcome);
 }
 
 function renderValleyPlane({depth}) {
@@ -771,7 +816,7 @@ function syncRootPlayback() {
   } else if (document.hidden || app.inert) {
     cancelAnimationFrame(attempt.frame);
     attempt.frame = null;
-    attempt.last = null;
+    attempt.playback.last = null;
   } else if (attempt.frame === null) {
     attempt.frame = requestAnimationFrame(attempt.tick);
   }
@@ -785,27 +830,20 @@ else reducedMotion.addListener(syncVisibleEffects);
 
 function paintRoll(attempt, now) {
   if (state.pending !== attempt) return;
-  attempt.elapsed += now - (attempt.last ?? now);
-  attempt.last = now;
-  if (attempt.elapsed >= attempt.durationMs) {
-    finishRoll(attempt);
+  attempt.frame = null;
+  if (document.hidden || app.inert) { attempt.playback.last = null; return; }
+  const t = nextInkFrame(attempt.playback,now);
+  if (t >= 1) { finishRoll(attempt); return; }
+  if (t < 0) {
+    attempt.frame = requestAnimationFrame(attempt.tick);
     return;
   }
-
-  const t = attempt.elapsed / attempt.durationMs;
-  if (attempt.ctx) {
-    try {
-      drawRootRitual(attempt.ctx, t, attempt.root, attempt.seed);
-    } catch (error) {
-      // A lost canvas must not block the reveal or cost another random draw.
-      console.warn("Root ink interrupted", error);
-      attempt.ctx.canvas.hidden = true;
-      attempt.ctx = null;
-    }
-  }
-  // Crossfade the actual selected emblem into the cleared center of the ink.
-  const reveal = attempt.revealAt;
-  const phase = attempt.ctx ? Math.min(1, Math.max(0, (t - reveal) / .17)) : t;
+  // The neutral altar stays visible on a cold connection. A failed sheet
+  // fades straight to the selected emblem; no new RNG draw and no wrong film.
+  const painted = attempt.playback.state === "painting";
+  const reveal = painted ? attempt.timing.revealAt : 0;
+  const phase = painted ? Math.min(1, Math.max(0, (t - reveal) / .17)) : t;
+  attempt.waitArt.style.opacity = Math.max(0,1-t/(painted ? .18 : .9));
   const open = phase * phase * (3 - 2 * phase);
   attempt.emblem.style.opacity = open;
   attempt.emblem.style.transform = "scale(" + (.88 + .12 * open) + ")";
@@ -818,7 +856,7 @@ function paintRoll(attempt, now) {
 function beginRoll() {
   if (state.screen !== "root" || state.kept || state.pending) return;
   const root = rollRoot();
-  const attempt = { root, ...rootRitualTiming(root), seed: state.rolls + 1, elapsed: 0, last: null, frame: null };
+  const attempt = { root, timing: rootRitualTiming(root), frame: null };
   state.pending = attempt;
   if (state.skipReveal || reducedMotion.matches) {
     finishRoll(attempt);
@@ -827,8 +865,11 @@ function beginRoll() {
   render();
   const canvas = app.querySelector(".root-ritual");
   canvas.dataset.root = root.id;
-  try { attempt.ctx = canvas.getContext("2d"); } catch { attempt.ctx = null; }
-  if (!attempt.ctx) canvas.hidden = true;
+  let ctx = null;
+  try { ctx = canvas.getContext("2d"); } catch { /* The real emblem remains available. */ }
+  if (!ctx) canvas.hidden = true;
+  attempt.playback = newInkPlayback(attempt.timing,ctx);
+  attempt.waitArt = app.querySelector(".ritual-wait");
   attempt.emblem = app.querySelector(".root-showcase");
   attempt.status = app.querySelector(".roll-status");
   attempt.details = app.querySelector(".root-details");

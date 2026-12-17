@@ -680,7 +680,8 @@ button { color: inherit; }
   min-height: 0;
   container-type: size;
 }
-.root-seal > .root-showcase, .root-ritual { grid-area: 1 / 1; }
+.root-seal > .root-showcase, .root-ritual, .ritual-wait { grid-area: 1 / 1; }
+.ritual-wait { width: min(49cqh,52cqw,31dvh); height: auto; max-height: 80%; object-fit: contain; pointer-events: none; }
 .root-ritual {
   z-index: 1;
   width: min(100cqh,98cqw,66dvh);
@@ -688,6 +689,7 @@ button { color: inherit; }
   aspect-ratio: 1;
   pointer-events: none;
 }
+#root-vfx .root-showcase { z-index: 2; }
 #root-vfx .root-showcase, .root-panel[aria-busy="true"] .root-details {
   opacity: 0;
   pointer-events: none;
@@ -866,15 +868,41 @@ button { color: inherit; }
 .hall-titles { min-width: 0; padding: 1px 14px 5px; text-align: center; text-shadow: 0 1px 3px #302319,0 2px 9px #2d2119; background: radial-gradient(ellipse,#3d2e22a8 18%,transparent 73%); }
 .hall-heading h1 { margin: 0; font: 400 clamp(26px,5.2cqmin,43px)/1.08 var(--brush-font); }
 .hall-name { display: block; overflow: hidden; max-width: min(52cqw,32em); color: #ffecd0; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(12px,2.5cqmin,17px); }
-.hall-stage { position: relative; grid-area: 2 / 1; container-type: size; min-height: 0; pointer-events: none; }
-.hall-seat { position: absolute; left: 50%; bottom: clamp(2px,2cqh,16px); width: min(93cqw,86cqh,610px); aspect-ratio: 696 / 200; translate: -50% 0; }
+.hall-stage {
+  position: relative; grid-area: 2 / 1; container: hall-stage / size; min-height: 0; pointer-events: none; overflow: hidden;
+  --seat-width: min(93cqw,86cqh,610px); --seat-floor: clamp(2px,2cqh,16px);
+}
+.hall-seat {
+  position: absolute; z-index: 1; left: 50%; bottom: var(--seat-floor); width: var(--seat-width);
+  aspect-ratio: 696 / 200; translate: -50% 0; transform-origin: 50% 100%;
+}
 .hall-mat { display: block; width: 100%; height: auto; }
 .hall-character {
   position: absolute; left: 50%; top: 50%; width: 80%; height: auto;
   /* All six seated sprites share the y=585 baseline on a 576 x 648 painting. */
   translate: -50% -90.277778%; transform-origin: 50% 90.277778%;
 }
-.hall-vfx { position: absolute; left: 50%; top: 50%; translate: -50% -79%; width: min(108%,95cqw,96cqh); height: auto; aspect-ratio: 1; pointer-events: none; }
+/* The lotus opens at the real sitter's joined hands. An ascension, in
+   contrast, opens the room above their head; it never paints over their face.
+   The source paintings register each crest at 43% of the square's height. */
+.hall-vfx {
+  --ink-size: min(63cqw,59cqh,calc(var(--seat-width) * .73),406px);
+  --ink-crest: calc(100% - var(--seat-floor) - var(--seat-width) * .39);
+  position: absolute; z-index: 2; left: 50%; translate: -50% 0;
+  top: clamp(0px,calc(var(--ink-crest) - var(--ink-size) * .43),calc(100% - var(--ink-size)));
+  width: var(--ink-size); height: auto; aspect-ratio: 1; pointer-events: none;
+}
+.hall-vfx[data-atlas="bt-major"] {
+  z-index: 0; --ink-size: min(98cqw,81cqh,710px);
+  --ink-crest: calc(100% - var(--seat-floor) - var(--seat-width) * .94);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hall-seat { transition: scale 360ms cubic-bezier(.25,.65,.25,1); }
+  .hall-vfx[data-atlas="bt-major"][data-ink-state="painting"]:not([hidden]) + .hall-seat { scale: .8; }
+}
+@container hall-stage (max-height: 360px) {
+  .hall-vfx[data-atlas="bt-major"][data-ink-state="painting"]:not([hidden]) + .hall-seat { scale: .72; }
+}
 .hall-practice {
   grid-area: 3 / 1; position: relative; isolation: isolate; width: min(100%,460px); margin: 0 auto; padding: clamp(4px,1.1cqh,10px) 5px 2px;
   display: grid; justify-items: center; align-content: start; gap: clamp(2px,.5cqh,5px); text-align: center; color: #fff0d8;
