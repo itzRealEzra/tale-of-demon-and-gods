@@ -14,12 +14,12 @@ const PATHS = Object.freeze({
 });
 
 const ROOT_POOL = Object.freeze([
-  { id: "cloud", color: "#416f83", name: "Azure Cloud Root", grade: "Common", affinity: "Wind · Water", chance: 40, description: "A quiet current gathers where others see only empty air." },
-  { id: "flame", color: "#a13f38", name: "Vermilion Flame Root", grade: "Uncommon", affinity: "Fire", chance: 30, description: "A stubborn spark answers the pulse beneath your ribs." },
-  { id: "frost", color: "#426d97", name: "Frost Moon Root", grade: "Rare", affinity: "Ice · Yin", chance: 18, description: "Cold light settles into the meridians with patient precision." },
-  { id: "mountain", color: "#786235", name: "Golden Mountain Root", grade: "Epic", affinity: "Earth · Metal", chance: 9, description: "A heavy, steady force takes shape like a peak above the clouds." },
-  { id: "heaven", color: "#3e7562", name: "Fivefold Heaven Root", grade: "Heavenly", affinity: "Five Elements", chance: 2.5, description: "Five currents turn together, each one holding the others in balance." },
-  { id: "star", color: "#654884", name: "Primordial Star Root", grade: "Mythic", affinity: "Void · Stars", chance: 0.5, description: "An ancient light wakes beyond the reach of ordinary senses." },
+  { id: "cloud", color: "#72909a", name: "Azure Cloud Root", grade: "Common", affinity: "Wind · Water", chance: 40, description: "A quiet current gathers where others see only empty air." },
+  { id: "flame", color: "#a6786c", name: "Vermilion Flame Root", grade: "Uncommon", affinity: "Fire", chance: 30, description: "A stubborn spark answers the pulse beneath your ribs." },
+  { id: "frost", color: "#8195a7", name: "Frost Moon Root", grade: "Rare", affinity: "Ice · Yin", chance: 18, description: "Cold light settles into the meridians with patient precision." },
+  { id: "mountain", color: "#a5916d", name: "Golden Mountain Root", grade: "Epic", affinity: "Earth · Metal", chance: 9, description: "A heavy, steady force takes shape like a peak above the clouds." },
+  { id: "heaven", color: "#769084", name: "Fivefold Heaven Root", grade: "Heavenly", affinity: "Five Elements", chance: 2.5, description: "Five currents turn together, each one holding the others in balance." },
+  { id: "star", color: "#867892", name: "Primordial Star Root", grade: "Mythic", affinity: "Void · Stars", chance: 0.5, description: "An ancient light wakes beyond the reach of ordinary senses." },
 ]);
 
 const state = {
@@ -27,6 +27,7 @@ const state = {
   characterStep: "identity",
   name: "",
   gender: "female",
+  facing: 0,
   path: "orthodox",
   root: null,
   rolls: 0,
@@ -85,6 +86,7 @@ function syncGameOrientation() {
   if (blocked === app.inert) return;
   if (blocked) {
     endValleyDrag();
+    turnDrag = null;
     horizontalSwipe = null;
     previousOrientationFocus = dialogOpener ?? (app.contains(document.activeElement) ? document.activeElement : null);
     app.inert = true;
@@ -112,11 +114,11 @@ window.addEventListener("resize", syncGameOrientation, { passive: true });
 function prepareRollArt() {
   if (preparedRollArt) return;
   preparedRollArt = true;
-  warmArt([INK + "roots-stage.svg", INK + "root-relic.svg",
+  warmArt([sceneArt("roots"), INK + "root-relic.svg",
            INK + "roll-wash.svg", INK + "roll-seal.svg", INK + "roll-bloom.svg"]);
   for (const root of ROOT_POOL) {
     const showcase = new Image();
-    showcase.src = rootArt(root, "showcase");
+    showcase.src = rootArt(root);
   }
 }
 
@@ -131,8 +133,28 @@ function portraitKey() {
   return state.path + "-" + state.gender;
 }
 
-function portraitPath() {
-  return "./assets/roll-cultivators/" + portraitKey() + ".webp";
+// Front is the player's default. Positive steps turn towards screen-right.
+const FACING = [
+  "Front", "Front right", "Right", "Back right",
+  "Back", "Back left", "Left", "Front left",
+];
+const CHARACTERS = "./assets/soft-characters/";
+function portraitPath(angle = state.facing, path = state.path, gender = state.gender) {
+  return CHARACTERS + path + "-" + gender + "-" + angle + ".svg";
+}
+
+function viewLabel() {
+  return FACING[state.facing] + " \u00b7 " + (state.facing + 1) + " / " + FACING.length;
+}
+
+function changeView(delta) {
+  if (state.screen !== "character" || app.inert) return;
+  // A fast drag can cross several complete rotations in a single event.
+  const index = (state.facing + delta) % FACING.length;
+  state.facing = (index + FACING.length) % FACING.length;
+  updateCharacterPreview();
+  // Prime the two neighboring frames only after the first turn.
+  warmArt([-1, 1].map(step => portraitPath((state.facing + step + FACING.length) % FACING.length)));
 }
 
 function portraitAlt() {
@@ -147,8 +169,6 @@ function render() {
   clearAnnouncement();
   app.dataset.screen = state.screen;
   app.dataset.path = state.path;
-  const accents = { orthodox: "#abc7b6", demonic: "#f09a91", unorthodox: "#9bc5ce" };
-  app.style.setProperty("--accent", accents[state.path]);
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
   else if (state.screen === "character") app.innerHTML = renderCharacter();
   else if (state.screen === "main") app.innerHTML = renderMain();
@@ -158,7 +178,11 @@ function render() {
   else delete app.dataset.slideDirection;
 }
 
-const INK = "./assets/awakening/";
+const INK = "./assets/soft-ui/";
+const SCENES = "./assets/soft-scenes/";
+function sceneArt(scene) {
+  return SCENES + scene + (iosGame ? "-tall" : "") + ".webp";
+}
 
 // Warm only the next scene so slow image decodes don't leave an empty stage.
 function warmArt(paths) {
@@ -170,8 +194,7 @@ function warmArt(paths) {
 }
 
 window.addEventListener("load", () => {
-  warmArt([INK + "character-stage.svg", "./assets/roll-cultivators/orthodox-female.webp",
-           "./assets/roll-cultivators/orthodox-male.webp"]);
+  warmArt([sceneArt("character"), portraitPath(0, "orthodox", "female"), portraitPath(0, "orthodox", "male")]);
 }, { once: true });
 
 function renderWelcome() {
@@ -182,8 +205,8 @@ function renderWelcome() {
           <span>Tale of</span> Demon <em>and</em> Gods
         </h1>
         <svg class="mountain-chop" aria-hidden="true" viewBox="0 0 32 42">
-          <path fill="#a63422" d="M1 1 30 0l2 21-1 20-30 1L0 14Z"/>
-          <path fill="none" stroke="#f8eccd" stroke-width="1.5" d="M4 4h23l1 32-24 1ZM6 26l5-13 5 11 4-14 6 16M9 30h14M16 8v5"/>
+          <path fill="#9a695b" d="M1 1 30 0l2 21-1 20-30 1L0 14Z"/>
+          <path fill="none" stroke="#faefdc" stroke-width="1.5" d="M4 4h23l1 32-24 1ZM6 26l5-13 5 11 4-14 6 16M9 30h14M16 8v5"/>
         </svg>
       </header>
       <nav class="title-menu" aria-label="Game menu">
@@ -223,7 +246,18 @@ function renderCharacter() {
         </div>
       </header>
       <aside class="cultivator-display" aria-label="Cultivator preview">
-        <img id="character-portrait" src="${portraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" fetchpriority="high" draggable="false">
+        <div class="portrait-stage">
+          <img id="character-portrait" src="${portraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes, ${FACING[state.facing]} view" width="512" height="768" fetchpriority="high" draggable="false">
+        </div>
+        <div class="turn-controls" role="group" aria-label="Rotate character">
+          <button type="button" class="turn-control" data-action="turn-left" aria-label="Turn character left" aria-controls="character-portrait" aria-keyshortcuts="ArrowLeft" title="Turn left">
+            <img src="${INK}turn-left.svg" alt="">
+          </button>
+          <output class="turn-caption" aria-live="polite" aria-atomic="true">${viewLabel()}</output>
+          <button type="button" class="turn-control" data-action="turn-right" aria-label="Turn character right" aria-controls="character-portrait" aria-keyshortcuts="ArrowRight" title="Turn right">
+            <img src="${INK}turn-right.svg" alt="">
+          </button>
+        </div>
       </aside>
       ${identity ? renderIdentityPanel() : renderPathPanel()}
     </section>`;
@@ -257,7 +291,7 @@ function renderIdentityPanel() {
           ${["female", "male"].map((gender) => `
             <label class="medallion choice-card">
               <input class="visually-hidden" type="radio" name="gender" value="${gender}" ${gender === state.gender ? "checked" : ""}>
-              <span class="medallion-art"><img src="./assets/roll-cultivators/${state.path}-${gender}.webp" alt=""></span>
+              <span class="medallion-art"><img src="${portraitPath(0, state.path, gender)}" alt=""></span>
               <span>${gender === "female" ? "Female" : "Male"}</span>
             </label>`).join("")}
         </div>
@@ -299,8 +333,8 @@ function renderPathPanel() {
     </section>`;
 }
 
-function rootArt(root, size) {
-  return "./assets/roots/" + root.id + "-" + size + ".webp";
+function rootArt(root) {
+  return INK + root.id + ".svg";
 }
 
 function rootRank(root) {
@@ -326,7 +360,7 @@ function renderRootResult() {
           <img class="roll-layer roll-core" src="${INK}root-relic.svg" alt="">
           <img class="roll-layer roll-bloom" src="${INK}roll-bloom.svg" alt="">
           <span class="roll-layer roll-light"></span>` : ""}
-        <img class="root-showcase" src="${rootArt(root, "showcase")}" alt="">
+        <img class="root-showcase" src="${rootArt(root)}" alt="">
       </div>
       <div class="result-plaque">
         ${busy ? '<p class="root-placeholder roll-status" tabindex="-1" role="status">Gathering qi...</p>' : ""}
@@ -344,8 +378,8 @@ function renderRoot() {
   const busy = Boolean(state.pending);
   const tools = {
     "back-character": '<img src="' + INK + 'back.svg" alt="">',
-    "root-history": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a9 9 0 1 1 0 8 M4 3v6h5 M12 6v6l4 3"/></svg>',
-    "root-settings": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h4m4 0h12M2 12h12m4 0h4M2 19h4m4 0h12"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="19" r="2"/></svg>',
+    "root-history": '<img src="' + INK + 'history.svg" alt="">',
+    "root-settings": '<img src="' + INK + 'settings.svg" alt="">',
   };
   const tool = (action, label) => `<button class="ink-tool" type="button" data-action="${action}" aria-label="${label}" title="${label}" ${busy ? "disabled" : ""}>${tools[action]}</button>`;
   const actions = state.kept
@@ -389,13 +423,11 @@ const valleyPlanes = [
     [766,587,117], [179,603,126], [997,665,165], [1290,662,99], [585,755,113], [1464,784,101],
   ] },
 ];
-const HALL = "./assets/cultivation/";
-const hallBackground = HALL + (iosGame ? "hall-portrait.webp" : "hall-wide.webp");
-const hallMat = HALL + "meditation-mat.svg?v=hall-portrait-1";
+const hallBackground = sceneArt("hall");
+const hallMat = SCENES + "mat.svg";
 
 function meditationPose() {
-  // Each seated pose retains the matching Path portrait inside its SVG.
-  return HALL + portraitKey() + ".svg?v=hall-portrait-1";
+  return CHARACTERS + portraitKey() + "-sit.svg";
 }
 
 function renderCultivation() {
@@ -405,12 +437,12 @@ function renderCultivation() {
       <header class="hall-heading">
         <button class="hall-back" type="button" data-action="back-valley"
           title="Back to the Valley (Esc)" aria-label="Back to the Valley" aria-keyshortcuts="Escape">
-          <img src="${HALL}hall-back.svg" width="44" height="44" alt="">
+          <img src="${INK}hall-back.svg" width="44" height="44" alt="">
         </button>
         <h1 id="hall-title">Inner Hall</h1>
       </header>
       <img class="hall-mat" src="${hallMat}" width="696" height="200" alt="" draggable="false">
-      <img class="hall-character" src="${meditationPose()}" width="480" height="520" fetchpriority="high" draggable="false"
+      <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
         alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
       <bdi class="hall-name">${escapeHtml(state.name)}</bdi>
     </section>`;
@@ -424,7 +456,7 @@ function showValley(returning = false) {
   const target = returning ? world.querySelector(".world-building") : world;
   restoreScreenFocus(target);
   if (!returning) {
-    warmArt([meditationPose(), hallBackground, hallMat, HALL + "hall-back.svg"]);
+    warmArt([meditationPose(), hallBackground, hallMat, INK + "hall-back.svg"]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
@@ -462,7 +494,7 @@ function renderMain() {
     <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
       <header class="main-game-hud">
         <div class="main-game-hud__stones" role="group" aria-label="Spirit Stones">
-          <img class="main-game-hud__stone-icon" src="${VALLEY}spirit-stone.svg" alt="">
+          <img class="main-game-hud__stone-icon" src="${INK}spirit-stone.svg" alt="">
           <span class="main-game-hud__balance"><span aria-hidden="true">: </span><strong data-hud-stones>${state.spiritStones}</strong></span>
         </div>
       </header>
@@ -505,7 +537,7 @@ app.addEventListener("keydown", (event) => {
   if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
   const dialog = event.target.closest("dialog[open]");
   if (!dialog) return;
-  const controls = dialog.querySelectorAll("button:enabled, input:enabled, a[href]");
+  const controls = dialog.querySelectorAll("button:enabled, input:enabled, a[href], [tabindex='0']");
   const first = controls[0];
   const last = controls[controls.length - 1];
   if (first && (event.target === dialog || event.target === (event.shiftKey ? first : last))) {
@@ -536,6 +568,12 @@ document.addEventListener("keydown", (event) => {
   if (app.inert || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
     || event.isComposing || app.querySelector("dialog[open]")) return;
   const key = event.key.toLowerCase();
+  if (state.screen === "character" && event.target.closest?.(".turn-controls")
+    && (key === "arrowleft" || key === "arrowright")) {
+    event.preventDefault();
+    changeView(key === "arrowleft" ? -1 : 1);
+    return;
+  }
   if (state.screen === "cultivation" && key === "escape") {
     event.preventDefault();
     if (!event.repeat) useScreenAction("back-valley");
@@ -551,13 +589,13 @@ function openRootDialog(kind, trigger) {
   const dialog = app.querySelector("#root-dialog");
   const contents = {
     history: () => `<h2 id="root-dialog-title">Roll History</h2>
-      ${state.history.length ? `<ol class="root-history">${state.history.map(({ root, number }) => `
-        <li><img src="${rootArt(root, "chip")}" alt=""><span>${root.name}<small>${root.grade}</small></span><span>#${number}</span></li>`).join("")}</ol>`
+      ${state.history.length ? `<ol class="root-history" tabindex="0" aria-label="Previous rolls">${state.history.map(({ root, number }) => `
+        <li><img src="${rootArt(root)}" alt=""><span>${root.name}<small>${root.grade}</small></span><span>#${number}</span></li>`).join("")}</ol>`
         : "<p>Your rolls will appear here.</p>"}`,
     settings: () => `<h2 id="root-dialog-title">Roll Settings</h2>
       <label class="root-setting"><input type="checkbox" name="skip-root-reveal" ${state.skipReveal ? "checked" : ""}> Skip roll animation</label>
       <h3>Shared pool odds</h3>
-      <ul class="root-history root-odds">${ROOT_POOL.map((root) => `<li><img src="${rootArt(root, "chip")}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
+      <ul class="root-history root-odds" tabindex="0" aria-label="Root odds">${ROOT_POOL.map((root) => `<li><img src="${rootArt(root)}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
   };
   dialog.innerHTML = `<form method="dialog"><button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.svg" alt=""></button></form>${contents[kind]()}`;
   showGameDialog(dialog, trigger);
@@ -715,7 +753,8 @@ function updateCharacterPreview() {
   if (!portrait) return;
   const path = PATHS[state.path];
   portrait.src = portraitPath();
-  portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes";
+  portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes, " + FACING[state.facing] + " view";
+  app.querySelector(".turn-caption").textContent = viewLabel();
   if (state.characterStep === "path") document.querySelector(".path-caption").textContent = path.tone;
   app.dataset.path = state.path;
 }
@@ -771,7 +810,7 @@ document.addEventListener("submit", (event) => {
   state.name = name;
   state.characterStep = "path";
   render();
-  warmArt(Object.keys(PATHS).map((path) => "./assets/roll-cultivators/" + path + "-" + state.gender + ".webp"));
+  warmArt(Object.keys(PATHS).map((path) => portraitPath(state.facing, path)));
   prepareRollArt();
   announce("Name and gender set. Select a cultivation path.");
   focusCreationControl(document.querySelector('input[name="path"]:checked'));
@@ -781,6 +820,10 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button || button.disabled) return;
   switch (button.dataset.action) {
+    case "turn-left":
+    case "turn-right":
+      changeView(button.dataset.action === "turn-left" ? -1 : 1);
+      break;
     case "back-welcome":
       state.screen = "welcome";
       render();
@@ -823,7 +866,7 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      warmArt([overview, structureArt(2), VALLEY + "valley-rail.svg", VALLEY + "spirit-stone.svg",
+      warmArt([overview, structureArt(2), INK + "valley-rail.svg", INK + "spirit-stone.svg",
                cultivatePlaque]);
       render();
       announce(state.root.name + " kept for this session.");
@@ -849,6 +892,7 @@ document.addEventListener("click", (event) => {
 
 const gestureExclusions = "button, a, input, label, select, textarea, summary, dialog, [contenteditable], [role='button'], [role='slider']";
 let horizontalSwipe = null;
+let turnDrag = null;
 let valleyDrag = null;
 let suppressValleyClick = false;
 
@@ -892,6 +936,14 @@ function swipeBetweenScreens(forward) {
 app.addEventListener("pointerdown", (event) => {
   if (!event.isPrimary || event.button !== 0) return;
   suppressValleyClick = false;
+  // Drag the model to turn it. Swiping elsewhere still changes screens.
+  const figure = event.target.closest(".portrait-stage");
+  if (figure && state.screen === "character" && !app.inert) {
+    horizontalSwipe = null;
+    turnDrag = { figure, pointerId: event.pointerId, x: event.clientX, y: event.clientY, rotating: false };
+    figure.setPointerCapture(event.pointerId);
+    return;
+  }
   if (!iosGame || app.inert || event.pointerType !== "touch" || app.querySelector("dialog[open]")) return;
   if (state.screen === "main") {
     const world = event.target.closest(".main-game-world");
@@ -911,6 +963,19 @@ app.addEventListener("pointerdown", (event) => {
 });
 
 document.addEventListener("pointermove", (event) => {
+  if (turnDrag?.pointerId === event.pointerId) {
+    const dx = event.clientX - turnDrag.x;
+    if (app.inert || !turnDrag.figure.isConnected) { turnDrag = null; return; }
+    if (!turnDrag.rotating && Math.abs(dx) < Math.abs(event.clientY - turnDrag.y)) return;
+    const step = Math.min(64, Math.max(36, turnDrag.figure.clientWidth * .14));
+    if (Math.abs(dx) >= step) {
+      turnDrag.rotating = true;
+      const steps = Math.trunc(dx / step);
+      changeView(steps);
+      turnDrag.x += steps * step;
+    }
+    return;
+  }
   const drag = valleyDrag;
   if (!drag || drag.pointerId !== event.pointerId) return;
   if (app.inert || state.screen !== "main" || app.querySelector("dialog[open]")) {
@@ -933,6 +998,7 @@ document.addEventListener("pointermove", (event) => {
 });
 
 document.addEventListener("pointerup", (event) => {
+  if (turnDrag?.pointerId === event.pointerId) { turnDrag = null; return; }
   if (valleyDrag?.pointerId === event.pointerId) {
     const drag = valleyDrag;
     if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 8) drag.moved = true;
@@ -958,6 +1024,7 @@ document.addEventListener("pointerup", (event) => {
 });
 
 document.addEventListener("pointercancel", (event) => {
+  if (turnDrag?.pointerId === event.pointerId) turnDrag = null;
   if (valleyDrag?.pointerId === event.pointerId) endValleyDrag();
   if (horizontalSwipe?.pointerId === event.pointerId) horizontalSwipe = null;
 });
@@ -965,6 +1032,7 @@ document.addEventListener("pointercancel", (event) => {
 // Touch starts with implicit capture on the touched element. Taking capture
 // from it is expected; only a later loss of the camera's own capture ends it.
 app.addEventListener("lostpointercapture", (event) => {
+  if (turnDrag?.figure === event.target && turnDrag.pointerId === event.pointerId) turnDrag = null;
   if (valleyDrag?.world === event.target && valleyDrag.pointerId === event.pointerId) endValleyDrag();
 });
 
