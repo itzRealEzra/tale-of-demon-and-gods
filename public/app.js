@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-1";
-import { rootRitualTiming, breakthroughTiming, warmRitual, newInkPlayback, nextInkFrame } from "./root-ritual.js?v=divine-ink-1";
+import { rootRitualTiming, breakthroughTiming, warmRitual, newInkPlayback, nextInkFrame, realmBand, dantianTiming, ritualArtUrl, mountDantian } from "./root-ritual.js?v=solar-cels-1";
 
 function syncVisualViewportHeight() {
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -357,7 +357,7 @@ function renderRootResult() {
   return `
     <article class="root-reveal">
       <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
-        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.svg" alt=""><canvas class="root-ritual" width="640" height="640"></canvas>` : ""}
+        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.svg" alt=""><canvas class="root-ritual" width="384" height="384"></canvas>` : ""}
         <img class="root-showcase" src="${rootArt(root)}" alt="">
       </div>
       <div class="result-plaque">
@@ -426,6 +426,7 @@ const hallMat = SCENES + "mat.svg";
 let cultivation = null;
 let hallTimer = null;
 let hallFx = null;
+let hallDantian = null;
 let hallResult = "";
 let hallDeferredOutcome = "";
 let hallEligible = false;
@@ -435,10 +436,22 @@ function meditationPose() {
   return CHARACTERS + portraitKey() + "-sit.webp";
 }
 
+// Measured on each original 576 x 648 seated painting, not the viewport.
+const lowerBelly = Object.freeze({
+  "orthodox-female":[292,353], "orthodox-male":[286,432],
+  "demonic-female":[286,374], "demonic-male":[288,401],
+  "unorthodox-female":[280,388], "unorthodox-male":[276,431]
+});
 function renderCultivation() {
   hallPaintKey = "";
+  const [x,y] = lowerBelly[portraitKey()];
+  const band = realmBand(cultivation.snapshot().realmIndex);
+  // The buffer fits between the actual abdomen and the stage boundary. No
+  // viewport-dependent repositioning of a crop or animation of the sitter.
+  const floorSpan = 2 * (100/696 + .8*(585-y)/576);
+  const registration = `--dantian-x:${100*x/576}%;--dantian-y:${100*y/648}%;--wave-room:${floorSpan}`;
   return `
-    <section class="cultivation-view" aria-labelledby="hall-title">
+    <section class="cultivation-view" data-realm="${band}" aria-labelledby="hall-title">
       <img class="hall-background" src="${hallBackground}" alt="" draggable="false">
       <header class="hall-heading">
         <button class="hall-back" type="button" data-action="back-valley"
@@ -451,11 +464,19 @@ function renderCultivation() {
         </div>
       </header>
       <div class="hall-stage">
-        <canvas class="hall-vfx" width="512" height="512" aria-hidden="true" hidden></canvas>
         <div class="hall-seat">
           <img class="hall-mat" src="${hallMat}" width="696" height="200" alt="" draggable="false">
-          <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
-            alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
+          <div class="hall-figure" style="${registration}">
+            <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
+              alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
+            <div class="hall-origin" aria-hidden="true">
+              <span class="hall-dantian" data-mode="still" data-realm="${band}">
+                <img class="dantian-still" src="${ritualArtUrl(dantianTiming(band).film+"-still")}" alt="" width="96" height="96" draggable="false">
+                <canvas class="dantian-loop" width="96" height="96" hidden></canvas>
+              </span>
+              <canvas class="hall-vfx" width="384" height="384" hidden></canvas>
+            </div>
+          </div>
         </div>
       </div>
       <section class="hall-practice" aria-labelledby="hall-realm">
@@ -492,6 +513,10 @@ function syncHallPanel(quiet = false) {
   const { qi, rate, required, failureLoss, realmLabel, started, chance, pending, canBreakthrough } = snap;
   const panel = app.querySelector(".hall-practice");
   if (!panel) return;
+  const band = realmBand(snap.realmIndex);
+  const view = panel.closest(".cultivation-view");
+  if (view.dataset.realm !== band) view.dataset.realm = band;
+  hallDantian?.sync(band,!document.hidden && !app.inert,reducedMotion.matches);
   const key = [qi,rate,realmLabel,started,pending?.id,canBreakthrough,displayedResult].join("|");
   if (hallPaintKey === key) return;
   hallPaintKey = key;
@@ -556,6 +581,7 @@ function enterHall() {
   valleySizeObserver.disconnect();
   state.screen = "cultivation";
   render();
+  hallDantian = mountDantian(app.querySelector(".hall-dantian"));
   // Returning to the Hall does not re-start cultivation or repeat an outcome.
   hallEligible = cultivation.snapshot().canBreakthrough;
   const returningOutcome = hallDeferredOutcome;
@@ -572,8 +598,8 @@ function warmHallRituals() {
   if (reducedMotion.matches || !cultivation || state.screen !== "cultivation") return;
   const snap = cultivation.snapshot();
   if (snap.required === null) return;
-  warmRitual(breakthroughTiming({major:snap.kind === "major",success:true}));
-  if (snap.started) warmRitual(breakthroughTiming({success:false}));
+  warmRitual(breakthroughTiming({major:snap.kind === "major",success:true,realmIndex:snap.realmIndex}));
+  if (snap.started) warmRitual(breakthroughTiming({success:false,realmIndex:snap.realmIndex}));
 }
 
 function speakHallOutcome() {
@@ -618,6 +644,10 @@ function syncHallVisibility() {
   if (state.screen !== "cultivation") return;
   if (hallTimer !== null) { clearInterval(hallTimer); hallTimer = null; }
   const fx = hallFx;
+  if (document.hidden || app.inert) {
+    const current = fx && !fx.revealed ? fx.before : cultivation.snapshot();
+    hallDantian?.sync(realmBand(current.realmIndex),false,reducedMotion.matches);
+  }
   if (fx) {
     if (reducedMotion.matches) finishHallFx(fx);
     else if (document.hidden || app.inert) {
@@ -634,6 +664,8 @@ function syncHallVisibility() {
 }
 
 function stopHall() {
+  hallDantian?.destroy();
+  hallDantian = null;
   if (hallTimer !== null) clearInterval(hallTimer);
   hallTimer = null;
   if (hallFx) finishHallFx(hallFx,true);
@@ -653,7 +685,7 @@ function attemptBreakthrough() {
   const before = cultivation.snapshot();
   const event = cultivation.attempt();
   if (!event) return;
-  const options = { major: event.kind === "major", success: event.success, seed: event.id };
+  const options = { major:event.kind === "major", success:event.success, realmIndex:before.realmIndex };
   const outcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent." :
     "Breakthrough failed. " + countQi(event.loss) + " Qi lost (20% of the cost).";
   const canvas = app.querySelector(".hall-vfx");
@@ -665,6 +697,7 @@ function attemptBreakthrough() {
     canvas.hidden = false;
     canvas.dataset.kind = options.major ? "major" : "minor";
     canvas.dataset.outcome = event.success ? "success" : "failure";
+    canvas.dataset.originRealm = realmBand(before.realmIndex);
     hallFx = { owner: cultivation, event, canvas, before, outcome, revealed:false,
       playback: newInkPlayback(breakthroughTiming(options),ctx), frame: null };
     announce("Gathering qi.");
@@ -833,20 +866,19 @@ function paintRoll(attempt, now) {
   attempt.frame = null;
   if (document.hidden || app.inert) { attempt.playback.last = null; return; }
   const t = nextInkFrame(attempt.playback,now);
-  if (t >= 1) { finishRoll(attempt); return; }
+  if (t >= 1 || attempt.playback.state === "fallback") { finishRoll(attempt); return; }
   if (t < 0) {
     attempt.frame = requestAnimationFrame(attempt.tick);
     return;
   }
-  // The neutral altar stays visible on a cold connection. A failed sheet
-  // fades straight to the selected emblem; no new RNG draw and no wrong film.
-  const painted = attempt.playback.state === "painting";
-  const reveal = painted ? attempt.timing.revealAt : 0;
-  const phase = painted ? Math.min(1, Math.max(0, (t - reveal) / .17)) : t;
-  attempt.waitArt.style.opacity = Math.max(0,1-t/(painted ? .18 : .9));
+  // During a normal painting, the emblem opens on its authored cue. A slow
+  // or failed sheet reveals the already-rolled result above without a second wait.
+  const reveal = attempt.timing.revealAt;
+  const phase = Math.min(1, Math.max(0, (t - reveal) / .17));
+  attempt.waitArt.style.opacity = Math.max(0, 1 - t / .18);
   const open = phase * phase * (3 - 2 * phase);
   attempt.emblem.style.opacity = open;
-  attempt.emblem.style.transform = "scale(" + (.88 + .12 * open) + ")";
+  // Opacity alone uncovers the emblem. Its bounds and the altar never move.
   attempt.status.style.opacity = Math.max(0, Math.min(1, (reveal - t) / .10));
   attempt.details.style.opacity = open;
 

@@ -1,160 +1,195 @@
-// The painted inks are transparent, row-major 4 x 4 exposures. Their pixels,
-// not paths drawn by the renderer, contain the changing silhouettes. The
-// score is presentation-only: it cannot roll, spend Qi, or commit an outcome.
-const timing = (film, durationMs, revealAt) => Object.freeze({film, durationMs, revealAt});
+// Presentation only. The game chooses/settles its outcome before it asks for
+// a film. Every cell has the same optical registration and a zero-alpha gutter.
+const film = (id, cols, rows, frames, cell, durationMs, revealAt=1) =>
+  Object.freeze({film:id,cols,rows,frames,cell,durationMs,revealAt});
 const ROOT = {
-  ordinary: timing("root-ordinary", 2200, .65),
-  epic: timing("root-epic", 2400, .67),
-  heavenly: timing("root-heavenly", 2750, .69),
-  mythic: timing("root-mythic", 3050, .71)
+  ordinary: film("root-ordinary",12,11,132,176,2200,.65),
+  epic: film("root-epic",12,12,144,176,2400,.67),
+  heavenly: film("root-heavenly",15,11,165,176,2750,.69),
+  mythic: film("root-mythic",14,14,183,176,3050,.71)
 };
 const HALL = {
-  minor: timing("bt-minor", 1730, .77),
-  major: timing("bt-major", 2750, .79),
-  failure: timing("bt-failure", 1460, .76)
+  minor: film("bt-minor",10,10,96,192,1600,.77),
+  major: film("bt-major",12,12,144,192,2400,.79),
+  foundation: film("bt-major-foundation",12,12,144,192,2400,.79),
+  failure: film("bt-failure",10,10,84,192,1400,.76),
+  greenFailure: film("bt-failure-green",10,10,84,192,1400,.76)
 };
+const AMBIENT = {
+  mortal: film("dantian-mortal",12,10,120,96,2000),
+  refinement: film("dantian-refinement",12,10,120,96,2000)
+};
+export const RITUAL_FILMS = Object.freeze(Object.fromEntries(
+  [...Object.values(ROOT),...Object.values(HALL),...Object.values(AMBIENT)].map(s=>[s.film,s])
+));
 export function rootRitualTiming(root) {
-  const key = String((root && (root.id || root.grade)) || root || "").toLowerCase();
-  return key === "star" || key === "mythic" ? ROOT.mythic
-    : key === "heaven" || key === "heavenly" ? ROOT.heavenly
-    : key === "mountain" || key === "epic" ? ROOT.epic : ROOT.ordinary;
+  const key=String((root && (root.id || root.grade)) || root || "").toLowerCase();
+  return key==="star" || key==="mythic" ? ROOT.mythic :
+    key==="heaven" || key==="heavenly" ? ROOT.heavenly :
+    key==="mountain" || key==="epic" ? ROOT.epic : ROOT.ordinary;
 }
-export function breakthroughTiming({major = false, success = true} = {}) {
-  return !success ? HALL.failure : major ? HALL.major : HALL.minor;
+export function realmBand(index) {
+  return index < 0 ? "mortal" : index === 0 ? "refinement" : "foundation";
 }
-const films = new Map();
-const filmIds = new Set([...Object.values(ROOT), ...Object.values(HALL)].map(x => x.film));
-const soft = value => { const t = Math.min(1,Math.max(0,value)); return t*t*(3-2*t); };
-const GRID = 4, LAST = 15, MAX_WAIT = 1250, FALLBACK_MS = 420;
+export function breakthroughTiming({major=false,success=true,realmIndex=-1}={}) {
+  if (!success) return realmIndex < 0 ? HALL.failure : HALL.greenFailure;
+  if (!major) return HALL.minor;
+  return realmIndex < 0 ? HALL.major : HALL.foundation;
+}
+export function dantianTiming(band) {
+  return band === "mortal" ? AMBIENT.mortal : AMBIENT.refinement;
+}
+const base = new URL("./assets/solar-ink/",import.meta.url);
+const sheets = new Map();
+const bytes = s => s.cols*s.rows*s.cell*s.cell*4;
+const DECODE_BUDGET = 52*1024*1024, MAX_WAIT = 1250, FALLBACK_MS = 420;
+const bound = (x,min=0,max=1) => Math.max(min,Math.min(max,x));
+const smooth = x => {const t=bound(x); return t*t*(3-2*t);};
+export function ritualArtUrl(name) { return new URL(name+".webp",base).href; }
 
-// Keep up to three decoded atlases, not all 112 animation cels in separate
-// images. Demand for an in-flight low-priority sheet upgrades the same request.
-function acquireFilm(id, warm) {
-  if (!filmIds.has(id) || typeof Image === "undefined") return null;
-  if (warm && globalThis.navigator?.connection?.saveData) return null;
-  let item = films.get(id);
-  if (item && (item.status !== "failed" || (warm && Date.now() - item.failedAt < 15000))) {
-    films.delete(id); films.set(id,item);
-    if (!warm && item.status === "loading") item.image.fetchPriority = "high";
+// Limit reserved decoded memory as well as the number of simultaneous sheets.
+// A running player holds its own reference even when another sheet leaves LRU.
+function acquireFilm(s,warm) {
+  if (!s || !RITUAL_FILMS[s.film] || typeof Image==="undefined" ||
+      (warm && globalThis.navigator?.connection?.saveData)) return null;
+  let item=sheets.get(s.film);
+  if (item && (item.status!=="failed" || (warm && Date.now()-item.failedAt<15000))) {
+    sheets.delete(s.film); sheets.set(s.film,item);
+    if (!warm && item.status==="loading") item.image.fetchPriority="high";
     return item;
   }
-  if (item) films.delete(id);
-  const image = new Image();
-  image.decoding = "async";
-  image.fetchPriority = warm ? "low" : "high";
-  item = {id, image, status:"loading", cell:0, failedAt:0};
-  films.set(id,item);
-  while (films.size > 3) films.delete(films.keys().next().value);
-  const finish = loaded => {
-    image.onload = image.onerror = null;
-    if (loaded && image.naturalWidth === image.naturalHeight &&
-        image.naturalWidth >= GRID*128 && image.naturalWidth % GRID === 0) {
-      item.cell = image.naturalWidth / GRID;
-      item.status = "ready";
-    } else {
-      item.status = "failed";
-      item.failedAt = Date.now();
-    }
+  const image=new Image();
+  image.decoding="async";
+  image.fetchPriority=warm ? "low" : "high";
+  item={id:s.film,score:s,image,status:"loading",failedAt:0};
+  sheets.delete(s.film); sheets.set(s.film,item);
+  let reserved=0;
+  for (const it of sheets.values()) reserved+=bytes(it.score);
+  while (sheets.size>1 && (sheets.size>3 || reserved>DECODE_BUDGET)) {
+    const [key,oldest]=sheets.entries().next().value;
+    reserved-=bytes(oldest.score); sheets.delete(key);
+  }
+  const finish=ok=>{
+    image.onload=image.onerror=null;
+    if (ok && image.naturalWidth===s.cols*s.cell && image.naturalHeight===s.rows*s.cell)
+      item.status="ready";
+    else {item.status="failed";item.failedAt=Date.now();}
   };
-  image.onerror = () => finish(false);
-  image.onload = () => {
-    // Safari may reject decode() for a usable image. The validated natural
-    // dimensions and a guarded drawImage keep that case on the painted path.
-    if (typeof image.decode !== "function") { finish(true); return; }
-    image.decode().then(() => finish(true), () => finish(image.complete));
+  image.onerror=()=>finish(false);
+  image.onload=()=>{
+    if (typeof image.decode!=="function") {finish(true);return;}
+    image.decode().then(()=>finish(true),()=>finish(image.complete));
   };
-  image.src = new URL("./assets/divine-ink/" + id + ".webp", import.meta.url).href;
+  image.src=ritualArtUrl(s.film);
   return item;
 }
-export function warmRitual(timing) { return acquireFilm(timing.film,true); }
-export function newInkPlayback(timing, ctx) {
-  const sheet = ctx ? acquireFilm(timing.film,false) : null;
-  if (ctx?.canvas?.dataset) {
-    ctx.canvas.dataset.atlas = timing.film;
-    ctx.canvas.dataset.inkState = "waiting";
-    delete ctx.canvas.dataset.cel;
-  }
-  return {timing, ctx, sheet, last:null, elapsed:0, waited:0, state:"waiting", redraw:""};
-}
+export function warmRitual(s) {return acquireFilm(s,true);}
 
-// A cel is exposed for most of its interval. A short optical dissolve at
-// the edge joins adjacent pencil drawings without making double silhouettes.
-// The crest is held; the last exposures lift the pigment off the real scene.
-const STANDARD = [0,.055,.115,.175,.232,.292,.35,.407,.452,.502,.598,.669,.733,.799,.867,.94,1];
-const CEREMONIAL = [0,.055,.12,.188,.254,.312,.363,.413,.453,.50,.604,.674,.751,.817,.88,.946,1];
-const FAULT = [0,.06,.129,.198,.268,.334,.393,.437,.48,.526,.59,.659,.731,.808,.877,.94,1];
-export function inkExposure(id,t) {
-  const marks = id === HALL.failure.film ? FAULT :
-    id === HALL.major.film || id === ROOT.heavenly.film || id === ROOT.mythic.film ? CEREMONIAL : STANDARD;
-  let n = 0; while (n < LAST && t >= marks[n+1]) n++;
-  const dwell = Math.min(1,Math.max(0,(t-marks[n])/(marks[n+1]-marks[n])));
-  const mix = n === LAST ? 0 : Math.round(soft((dwell-.55)/.45)*8)/8;
-  const opacity = Math.round(soft(t/.045)*(1-soft((t-.92)/.08))*24)/24;
-  return {n, mix, opacity};
+// Pure continuous time; no held exposure, time quantization or stepped alpha.
+// The last ambient exposure interpolates directly into the first, not a copy.
+export function inkExposure(id,t,loop=false) {
+  const s=RITUAL_FILMS[id];
+  const p=loop ? ((t%1)+1)%1 : bound(t);
+  const x=loop ? p*s.frames : Math.min(s.frames-1,p*s.frames);
+  const n=Math.min(s.frames-1,Math.floor(x)), mix=x-n;
+  return {n, next:loop ? (n+1)%s.frames : Math.min(n+1,s.frames-1), mix,
+    opacity:loop ? 1 : smooth(p/.035)*(1-smooth((p-.965)/.035))};
 }
-function drawCel(player,t) {
-  const {ctx:c,sheet} = player, {n,mix,opacity} = inkExposure(sheet.id,t);
-  const canvas = c.canvas, w = canvas.width, h = canvas.height, size = Math.min(w,h);
-  const key = [w,h,n,mix,opacity].join(":");
-  if (player.redraw === key) return;
-  player.redraw = key;
-  const cell = sheet.cell, x = (w-size)/2, y = (h-size)/2;
-  c.save();
+function drawExposure(ctx,item,t,loop=false) {
+  const s=item.score, {n,next,mix,opacity}=inkExposure(s.film,t,loop);
+  const surface=ctx.canvas, w=surface.width,h=surface.height,size=Math.min(w,h);
+  const x=(w-size)/2,y=(h-size)/2,cell=s.cell;
+  if (surface.dataset && surface.dataset.cel!==String(n)) surface.dataset.cel=String(n);
+  ctx.save();
   try {
-    if (c.isContextLost?.()) throw new Error("Ink surface unavailable");
-    c.setTransform(1,0,0,1,0,0);
-    c.clearRect(0,0,w,h);
-    if (canvas.dataset) canvas.dataset.cel = String(n);
-    if (!opacity || !size) return;
-    c.imageSmoothingEnabled = true;
-    c.globalCompositeOperation = "source-over";
-    const draw = (cel,alpha) => {
-      if (alpha <= 0) return;
-      c.globalAlpha = alpha;
-      c.drawImage(sheet.image, (cel % GRID)*cell, Math.floor(cel/GRID)*cell, cell,cell, x,y,size,size);
+    if (ctx.isContextLost?.()) throw Error("Ink surface unavailable");
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,w,h);
+    if (!size || !opacity) return;
+    ctx.imageSmoothingEnabled=true;
+    ctx.globalCompositeOperation="source-over";
+    const stamp=(cel,alpha)=>{
+      ctx.globalAlpha=alpha;
+      ctx.drawImage(item.image,(cel%s.cols)*cell,Math.floor(cel/s.cols)*cell,cell,cell,x,y,size,size);
     };
-    draw(n,opacity*(1-mix));
-    if (mix) {
-      // Both weights together never exceed one. On a cleared transparent
-      // canvas, additive premultiplied pixels give a true alpha crossfade.
-      c.globalCompositeOperation = "lighter";
-      draw(n+1,opacity*mix);
+    stamp(n,opacity*(1-mix));
+    if (mix>0) {
+      // Linear combination in premultiplied-alpha space, including empty ink.
+      // Nothing ever fills or tints the rectangular canvas or moves its origin.
+      ctx.globalCompositeOperation="lighter"; stamp(next,opacity*mix);
     }
-  } finally { c.restore(); }
+  } finally {ctx.restore();}
 }
-function enter(player, state) {
-  player.state = state;
-  const canvas = player.ctx?.canvas;
-  if (canvas?.dataset) canvas.dataset.inkState = state;
-  if (state === "fallback" && canvas) {
-    // The game already has the real emblem / seated cultivator and exact
-    // outcome. Never replace them with a different rarity's animation.
-    canvas.hidden = true;
-  }
+function enter(p,state) {
+  p.state=state;
+  if (p.ctx?.canvas?.dataset) p.ctx.canvas.dataset.inkState=state;
+  if (state==="fallback" && p.ctx?.canvas) p.ctx.canvas.hidden=true;
 }
-// Returns -1 while warming; otherwise progress on the current presentation
-// clock. Callers reset last=null while hidden, so neither time budget runs
-// under the orientation curtain or in another tab. Every new attempt gets a
-// fresh state, including a second roll of precisely the same root.
-export function nextInkFrame(player, now) {
-  const dt = Math.max(0,now - (player.last ?? now));
-  player.last = now;
-  if (player.state === "waiting") {
-    player.waited += dt;
-    if (player.sheet?.status === "ready") enter(player,"painting");
-    else if (!player.sheet || player.sheet.status === "failed" || player.waited >= MAX_WAIT) enter(player,"fallback");
+export function newInkPlayback(s,ctx) {
+  const p={timing:s,ctx,sheet:ctx?acquireFilm(s,false):null,elapsed:0,waited:0,last:null,state:"waiting"};
+  if (ctx?.canvas?.dataset) {ctx.canvas.dataset.atlas=s.film;delete ctx.canvas.dataset.cel;}
+  enter(p,"waiting");
+  return p;
+}
+export function nextInkFrame(p,now) {
+  const dt=Math.max(0,now-(p.last??now));p.last=now;
+  if (p.state==="waiting") {
+    p.waited+=dt;
+    // A late atlas can finish warming the shared cache; it cannot extend
+    // this presentation's wait or start playing over an already shown result.
+    if (!p.sheet || p.sheet.status==="failed" || p.waited>=MAX_WAIT) enter(p,"fallback");
+    else if (p.sheet.status==="ready") enter(p,"painting");
     else return -1;
-    player.elapsed = 0;
-  } else player.elapsed += dt;
-  let t = Math.min(1,player.elapsed / (player.state === "fallback" ? FALLBACK_MS : player.timing.durationMs));
-  if (player.state === "painting") {
-    try { drawCel(player,t); }
-    catch {
-      // A lost drawing context must not strand a committed breakthrough.
-      enter(player,"fallback");
-      player.elapsed = 0;
-      t = 0;
-    }
+    p.elapsed=0;
+  } else p.elapsed+=dt;
+  const t=Math.min(1,p.elapsed/(p.state==="fallback"?FALLBACK_MS:p.timing.durationMs));
+  if (p.state==="painting") {
+    try {drawExposure(p.ctx,p.sheet,t);}
+    catch {enter(p,"fallback");p.elapsed=0;return 0;}
   }
   return t;
+}
+
+// The still is transparent, separately downloadable, and stays present before
+// decode, when motion is reduced, and if a canvas or image is unavailable.
+export function mountDantian(scope) {
+  const still=scope.querySelector("img"), surface=scope.querySelector("canvas");
+  let ctx=null;
+  try {ctx=surface.getContext("2d",{alpha:true});} catch { /* still */ }
+  let band=null, score=null, sheet=null, frame=null, last=null, elapsed=0, active=false, failed=false;
+  function drawing(on) {
+    if (surface.hidden===on) surface.hidden=!on;
+    const mode=on?"painting":"still";
+    if (scope.dataset.mode!==mode) scope.dataset.mode=mode;
+  }
+  function stopClock() {if (frame!==null) cancelAnimationFrame(frame);frame=null;last=null;}
+  function tick(now) {
+    frame=null;
+    if (!active || !ctx || failed) return;
+    if (sheet.status==="failed") {failed=true;drawing(false);return;}
+    if (sheet.status==="ready") {
+      elapsed=(elapsed+Math.max(0,now-(last??now)))%score.durationMs;
+      try {drawExposure(ctx,sheet,elapsed/score.durationMs,true);drawing(true);}
+      catch {failed=true;drawing(false);return;}
+      last=now;
+    }
+    if (!failed) frame=requestAnimationFrame(tick);
+  }
+  return {
+    sync(nextBand,visible,reduced) {
+      const nextScore=dantianTiming(nextBand);
+      if (nextBand!==band) {
+        band=nextBand;scope.dataset.realm=band;
+        if (nextScore!==score) {
+          score=nextScore;sheet=null;failed=false;last=null;drawing(false);
+          still.src=ritualArtUrl(score.film+"-still");
+        }
+      }
+      active=visible && !reduced;
+      if (!active || !ctx || failed) {stopClock();if (reduced || !ctx || failed) drawing(false);return;}
+      if (!sheet) sheet=acquireFilm(score,false);
+      if (!sheet) {failed=true;drawing(false);return;}
+      if (frame===null) frame=requestAnimationFrame(tick);
+    },
+    destroy() {active=false;stopClock();sheet=null;ctx=null;}
+  };
 }

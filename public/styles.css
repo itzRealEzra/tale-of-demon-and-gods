@@ -659,7 +659,6 @@ button { color: inherit; }
 @media (prefers-reduced-motion: no-preference) {
   .title-brush h1, .mountain-chop { animation: brush-title 760ms ease-out both; }
   .welcome-continue { animation: ink-arrive 550ms 250ms ease-out backwards; }
-  .root-seal .relic { animation: altar-suspend 4.6s ease-in-out infinite; }
   .cultivator-display { animation: ink-arrive 420ms ease-out backwards; }
 }
 @keyframes brush-title {
@@ -667,7 +666,6 @@ button { color: inherit; }
   to { opacity: 1; clip-path: inset(-20% -12%); }
 }
 @keyframes ink-arrive { from { opacity: 0; translate: 0 9px; } }
-@keyframes altar-suspend { 0%,100% { translate: 0 -1.2%; } 50% { translate: 0 1.2%; } }
 
 /* The calligraphic bloom and the revealed emblem share one altar center. */
 .root-seal {
@@ -877,32 +875,37 @@ button { color: inherit; }
   aspect-ratio: 696 / 200; translate: -50% 0; transform-origin: 50% 100%;
 }
 .hall-mat { display: block; width: 100%; height: auto; }
-.hall-character {
-  position: absolute; left: 50%; top: 50%; width: 80%; height: auto;
-  /* All six seated sprites share the y=585 baseline on a 576 x 648 painting. */
-  translate: -50% -90.277778%; transform-origin: 50% 90.277778%;
+/* The complete seated painting is fixed to the mat. Only transparent ink
+   inside the two registered canvases changes; the camera and body never do. */
+.hall-figure {
+  position: absolute; left: 50%; top: 50%; width: 80%; aspect-ratio: 576 / 648;
+  translate: -50% -90.277778%; pointer-events: none;
 }
-/* The lotus opens at the real sitter's joined hands. An ascension, in
-   contrast, opens the room above their head; it never paints over their face.
-   The source paintings register each crest at 43% of the square's height. */
+.hall-character { display: block; width: 100%; height: 100%; object-fit: contain; }
+.hall-origin {
+  position: absolute; left: var(--dantian-x); top: var(--dantian-y);
+  width: 0; height: 0; pointer-events: none;
+}
+.hall-vfx, .hall-dantian {
+  position: absolute; left: 0; top: 0; translate: -50% -50%; background: none;
+  aspect-ratio: 1; border: 0; outline: 0; box-shadow: none; pointer-events: none;
+}
 .hall-vfx {
-  --ink-size: min(63cqw,59cqh,calc(var(--seat-width) * .73),406px);
-  --ink-crest: calc(100% - var(--seat-floor) - var(--seat-width) * .39);
-  position: absolute; z-index: 2; left: 50%; translate: -50% 0;
-  top: clamp(0px,calc(var(--ink-crest) - var(--ink-size) * .43),calc(100% - var(--ink-size)));
-  width: var(--ink-size); height: auto; aspect-ratio: 1; pointer-events: none;
+  z-index: 2; width: min(94cqw,94cqh,calc(var(--seat-floor) * 2 + var(--seat-width) * var(--wave-room)),650px);
+  height: auto;
 }
-.hall-vfx[data-atlas="bt-major"] {
-  z-index: 0; --ink-size: min(98cqw,81cqh,710px);
-  --ink-crest: calc(100% - var(--seat-floor) - var(--seat-width) * .94);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hall-seat { transition: scale 360ms cubic-bezier(.25,.65,.25,1); }
-  .hall-vfx[data-atlas="bt-major"][data-ink-state="painting"]:not([hidden]) + .hall-seat { scale: .8; }
-}
-@container hall-stage (max-height: 360px) {
-  .hall-vfx[data-atlas="bt-major"][data-ink-state="painting"]:not([hidden]) + .hall-seat { scale: .72; }
-}
+.hall-dantian { display: block; z-index: 1; width: clamp(28px,calc(var(--seat-width) * .18),76px); }
+.hall-dantian img, .hall-dantian canvas { position: absolute; inset: 0; display: block; height: 100%; width: 100%; }
+.hall-dantian .dantian-loop[hidden] { display: none; }
+.hall-dantian[data-mode="painting"] .dantian-still { visibility: hidden; }
+.hall-dantian[data-realm="foundation"], .hall-vfx[data-origin-realm="foundation"] { filter: hue-rotate(-63deg) saturate(.78); }
+.cultivation-view[data-realm="mortal"] #hall-realm { color: #c3c6ca; }
+.cultivation-view[data-realm="refinement"] #hall-realm { color: #9edd9a; }
+/* One painted ordinary lotus, with its original cinnabar for Flame and
+   cooler pigment harmonies for its cloud and frost affinities. Alpha is unchanged. */
+.root-ritual[data-root="cloud"] { filter: hue-rotate(170deg) saturate(.78); }
+.root-ritual[data-root="frost"] { filter: hue-rotate(212deg) saturate(.7); }
+.root-ritual { background: none; box-shadow: none; border: none; outline: 0; }
 .hall-practice {
   grid-area: 3 / 1; position: relative; isolation: isolate; width: min(100%,460px); margin: 0 auto; padding: clamp(4px,1.1cqh,10px) 5px 2px;
   display: grid; justify-items: center; align-content: start; gap: clamp(2px,.5cqh,5px); text-align: center; color: #fff0d8;
@@ -933,13 +936,9 @@ button { color: inherit; }
 @container (max-height: 420px) {
   .hall-titles { padding-block: 0; } .hall-heading h1 { font-size: 23px; } .hall-name { font-size: 11px; }
   .hall-practice { padding: 0; gap: 1px; } #hall-realm { font-size: 21px; }
-  #hall-rate, #hall-terms, #hall-result { font-size: 12px; } #hall-result { min-height: 1.4em; }
+  #hall-rate, #hall-terms, #hall-result { font-size: 12px; } #hall-result { min-height: 2.6em; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .hall-character { animation: meditation-breath 5s ease-in-out infinite; }
-}
-@keyframes meditation-breath { 50% { transform: scaleY(1.012); } }
 @media (orientation: landscape) and (max-height: 340px) {
   .game-shell { min-height: 0; }
 }
