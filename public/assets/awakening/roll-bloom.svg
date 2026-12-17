@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+ <defs>
+  <radialGradient id="aura">
+   <stop stop-color="#ffffdc"/><stop offset=".14" stop-color="#f8e7a0" stop-opacity=".92"/>
+   <stop offset=".39" stop-color="#f7d883" stop-opacity=".40"/><stop offset=".74" stop-color="#d6e787" stop-opacity=".17"/>
+   <stop offset="1" stop-color="#eff9b2" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="bark" x1=".03" y1=".1" x2=".78" y2=".94">
+   <stop stop-color="#c7e7af"/><stop offset=".28" stop-color="#fcf9b0"/><stop offset=".48" stop-color="#fff8d1"/>
+   <stop offset=".73" stop-color="#edbf69"/><stop offset="1" stop-color="#fff5bd"/>
+  </linearGradient>
+  <linearGradient id="leaf" x2=".62" y2=".93">
+   <stop stop-color="#ffecad"/><stop offset=".18" stop-color="#b9e99e"/><stop offset=".73" stop-color="#57a47e"/><stop offset="1" stop-color="#1a645c"/>
+  </linearGradient>
+  <g id="bud">
+   <path fill="url(#leaf)" stroke="#f9ebb4" stroke-width="2" d="M0 0C-18-32-3-63 0-79 5-52 23-30 0 0Z"/>
+   <path fill="#f9edac" d="M0-1q4-30 0-57Q13-28 0-1Z"/>
+  </g>
+  <path id="star" fill="#fff9ca" d="M0-16Q2-2 12 0 2 2 0 16-2 2-12 0-2-2 0-16Z"/>
+  <g id="spark">
+   <use href="#star" transform="translate(78 246) scale(.68)"/>
+   <use href="#star" transform="translate(134 138) scale(.76)"/>
+   <use href="#star" transform="translate(183 310) scale(.32)"/>
+   <use href="#star" transform="translate(200 86) scale(.52)"/>
+   <g fill="#ffe597"><circle cx="98" cy="189" r="2.5"/><circle cx="121" cy="291" r="3"/><circle cx="183" cy="126" r="3"/><circle cx="179" cy="219" r="1.8"/></g>
+  </g>
+ </defs>
+ <circle cx="256" cy="256" r="193" fill="url(#aura)"/>
+ <use href="#spark"/><use href="#spark" transform="rotate(90 256 256)"/>
+ <use href="#spark" transform="rotate(180 256 256)"/><use href="#spark" transform="rotate(270 256 256)"/>
+ <g fill="url(#bark)">
+  <path d="M251 264c1-21 26-42 15-72-11-31-26-42-3-79-10 36 6 48 16 71 13 33-6 55-28 80Z"/>
+  <path d="M261 274c-9-26-36-36-45-61-11-27-9-46-45-53 21-1 36 9 44 26 13 29 38 31 46 88Z"/>
+  <path d="M258 237c31-54 66-33 80-79-1 55-41 31-80 79Zm12-44c23-29 14-65 49-76-28 15-14 53-49 76Z"/>
+  <path d="M234 232c-42-7-58 26-103-4 38 17 66-15 103 4Zm43 0q45-29 91-4-48-13-91 4Z"/>
+  <path d="M259 253c-2 28-30 39-26 66 4 30 30 40 16 88 5-43-28-52-31-81-3-31 23-52 41-73Z"/>
+  <path d="M254 258c31 24 56 9 88 39 12 11 15 27 38 33-28-2-35-17-49-25-20-11-69-1-77-47Z"/>
+  <path d="M263 276c14 33-18 61 24 88q14 8 24 29c-11-19-29-15-50-38-20-24 4-48 2-79Z"/>
+  <path d="M230 295c-25 23-61 5-93 50 22-51 56-34 93-50Zm0 38c-14 32-45 24-53 52 3-33 37-30 53-52Z"/>
+ </g>
+ <g fill="none" stroke="#fff2af" stroke-width="2.5" stroke-linecap="round">
+  <path d="M268 304c29 62 49 20 86 62m-45-22q-8-18 10-28m-16-29c18-2 33-18 57-10m-197 43q-12-15-31-13m60 50q9 13-9 20m-14-61q-2 18 10 20m80 17q19 28 6 51M239 222q-10-28-4-57"/>
+ </g>
+ <use href="#bud" transform="translate(257 145) rotate(1) scale(1.06)"/>
+ <use href="#bud" transform="translate(258 162) rotate(-48) scale(.77)"/>
+ <use href="#bud" transform="translate(200 171) rotate(-52) scale(.74)"/>
+ <use href="#bud" transform="translate(213 199) rotate(-78) scale(.95)"/>
+ <use href="#bud" transform="translate(181 233) rotate(-65) scale(.76)"/>
+ <use href="#bud" transform="translate(296 158) rotate(35) scale(.87)"/>
+ <use href="#bud" transform="translate(319 187) rotate(49) scale(1.04)"/>
+ <use href="#bud" transform="translate(331 218) rotate(76) scale(.72)"/>
+ <circle cx="256" cy="256" r="73" fill="url(#aura)"/>
+ <path fill="#fffde1" d="M256 196Q261 250 332 256 261 261 256 324 250 261 180 256 250 250 256 196Z"/>
+</svg>

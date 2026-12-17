@@ -539,14 +539,6 @@ button { color: inherit; }
   filter: drop-shadow(0 12px 24px #112e239e);
 }
 .root-seal .relic { width: min(88cqh,69cqw,44dvh); height: min(88cqh,69cqw,44dvh); }
-.root-vfx {
-  grid-area: 1 / 1;
-  min-height: 0;
-  min-width: 0;
-  height: 100%;
-  width: 100%;
-  pointer-events: none;
-}
 .result-plaque { position: relative; min-width: 0; max-width: 100%; }
 .result-plaque::before {
   content: "";
@@ -568,7 +560,7 @@ button { color: inherit; }
   text-transform: uppercase;
 }
 .root-grade span { font-family: Georgia,serif; font-size: 1.2em; letter-spacing: .06em; color: #ffe3a2; }
-.root-placeholder, #root-name { font: 400 clamp(26px,4.9vmin,54px)/1.05 var(--brush-font); text-wrap: balance; }
+.root-placeholder, .root-name { font: 400 clamp(26px,4.9vmin,54px)/1.05 var(--brush-font); text-wrap: balance; }
 .root-affinity { margin-top: 7px; color: #f7e2bc; font-size: clamp(13px,1.95vmin,17px); }
 .root-description, .kept-stamp { display: block; margin: 5px auto 0; max-width: 38em; text-wrap: balance; font-size: clamp(12px,1.75vmin,16px); }
 .kept-stamp { color: #b4e8c6; letter-spacing: .06em; }
@@ -597,7 +589,7 @@ button { color: inherit; }
 @media (orientation: portrait) {
   .root-view { padding-bottom: max(var(--bottom),5dvh); }
   .root-panel { gap: clamp(14px,3.2dvh,28px); }
-  .root-placeholder, #root-name { font-size: clamp(24px,6.6vw,42px); }
+  .root-placeholder, .root-name { font-size: clamp(24px,6.6vw,42px); }
   .root-actions button:not(:only-child) { font-size: clamp(17px,4.9vw,28px); }
 }
 @media (max-width: 540px) {
@@ -610,7 +602,7 @@ button { color: inherit; }
   .result-plaque::before { display: none; }
   .root-grade, .root-affinity, .root-description, .kept-stamp, .root-header p { margin-block: 2px 0; font-size: 12px; }
   .root-actions .ink-command { min-height: 44px; width: 176px; }
-  .root-placeholder, #root-name { font-size: 23px; }
+  .root-placeholder, .root-name { font-size: 23px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .title-brush h1, .mountain-chop { animation: brush-title 760ms ease-out both; }
@@ -625,7 +617,8 @@ button { color: inherit; }
 @keyframes ink-arrive { from { opacity: 0; translate: 0 9px; } }
 @keyframes altar-suspend { 0%,100% { translate: 0 -1.2%; } 50% { translate: 0 1.2%; } }
 
-/* A rerolled root is already committed while this short seal draws itself. */
+/* A single sized altar holds every stage, from the closing jade relic to
+   the selected root. Layers can rotate without shifting the result text. */
 .root-seal {
   position: relative;
   display: grid;
@@ -636,47 +629,31 @@ button { color: inherit; }
   min-height: 0;
   container-type: size;
 }
-.root-seal > .root-showcase { grid-area: 1 / 1; }
-@media (prefers-reduced-motion: no-preference) {
-  .root-seal--awakening::before, .root-seal--awakening::after {
-    position: absolute;
-    z-index: 0;
-    inset: 0;
-    margin: auto;
-    width: min(76cqw,76cqh);
-    aspect-ratio: 1;
-    border: 1px solid var(--ui-focus);
-    border-inline-start-color: transparent;
-    border-block-end-color: transparent;
-    border-radius: 50%;
-    opacity: 0;
-    pointer-events: none;
-    content: "";
-    animation: root-seal-trace 540ms cubic-bezier(.16,.7,.3,1) both;
-  }
-  .root-seal--awakening::after {
-    width: min(63cqw,63cqh);
-    border-color: color-mix(in srgb,var(--root-color) 55%,var(--ui-focus));
-    border-inline-end-color: transparent;
-    border-block-start-color: transparent;
-    background: radial-gradient(circle,color-mix(in srgb,var(--root-color) 25%,transparent),transparent 69%);
-    animation-delay: 35ms;
-  }
-  .root-seal--awakening > .root-showcase {
-    position: relative;
-    z-index: 1;
-    animation: root-brush-reveal 390ms cubic-bezier(.27,.65,.3,1) both;
-  }
+.root-seal > .root-showcase, .roll-layer { grid-area: 1 / 1; }
+.roll-layer {
+  width: min(91cqh,89cqw,61dvh);
+  aspect-ratio: 1;
+  display: block;
+  pointer-events: none;
 }
-@keyframes root-seal-trace {
-  0% { opacity: 0; transform: rotate(-30deg) scale(.84); }
-  40% { opacity: .8; }
-  100% { opacity: 0; transform: rotate(13deg) scale(1.08); }
+.roll-light {
+  background: radial-gradient(circle,#fffad7 0%,#fff0acbf 12%,var(--root-color) 34%,transparent 69%);
+  mix-blend-mode: screen;
 }
-@keyframes root-brush-reveal {
-  0% { clip-path: polygon(-8% 0,0 0,-3% 32%,2% 46%,-1% 63%,0 100%,-8% 100%); }
-  100% { clip-path: polygon(-8% 0,108% 0,107% 32%,110% 46%,109% 63%,108% 100%,-8% 100%); }
+.root-panel[aria-busy="true"] .root-details { visibility: hidden; }
+.roll-status {
+  position: absolute;
+  top: 55%;
+  left: 50%;
+  width: 100%;
+  transform: translate(-50%,-50%);
+  color: var(--chalk);
 }
+.roll-fallback .roll-layer:not(.roll-seal) { display: none; }
+.roll-fallback .roll-seal { animation: altar-turn var(--roll-time) ease-out forwards; }
+.roll-fallback .root-showcase { animation: altar-awaken var(--roll-time) ease-out both; }
+@keyframes altar-turn { from { transform: rotate(120deg) scale(.45); } to { transform: rotate(0deg); opacity: 0; } }
+@keyframes altar-awaken { 0%,45% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: scale(1); } }
 
 /* The Valley is fixed on desktop and has a touch camera on iOS. */
 #game[data-screen="main"] { max-width: none; padding: 0; background: #14291f; }
