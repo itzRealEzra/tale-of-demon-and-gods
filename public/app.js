@@ -368,6 +368,9 @@ function renderRoot() {
 }
 
 const VALLEY = "./assets/valley/";
+const wideMap = "(min-aspect-ratio: 16/9)";
+const overview = VALLEY + "city-overview.webp";
+const tallOverview = VALLEY + "city-overview-tall.webp";
 const HALL = "./assets/cultivation/";
 const hallBackground = HALL + (iosGame ? "hall-tall.svg" : "hall.svg");
 
@@ -412,7 +415,7 @@ function renderCultivateBuilding() {
     <button class="world-building" type="button" data-action="world-cultivate" title="Cultivate" aria-label="Cultivate">
       <span class="world-plaque" aria-hidden="true">
         <img src="${HALL}cultivate-plaque.svg" alt="" width="24" height="100" draggable="false">
-        <span class="world-plaque__name--vertical">${Array.from("Cultivate", letter => "<span>" + letter + "</span>").join("")}</span>
+        <span class="world-plaque__name--vertical">Cultivate</span>
       </span>
     </button>`;
 }
@@ -431,7 +434,10 @@ function renderMain() {
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
         aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore." : "Mountain valley"}">
         <div class="world-landscape">
-          <img class="world-landscape__art" data-layer="terrain" src="${VALLEY}city-terrain.webp" alt="" width="1920" height="1080" draggable="false">
+          <picture data-layer="terrain">
+            <source media="${wideMap}" srcset="${overview}" width="1920" height="1080">
+            <img class="world-landscape__art" src="${tallOverview}" alt="" width="1920" height="2160" draggable="false">
+          </picture>
           <nav data-layer="structures" aria-label="Valley locations">
             ${renderCultivateBuilding()}
           </nav>
@@ -783,7 +789,7 @@ document.addEventListener("click", (event) => {
     case "keep":
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
-      warmArt([VALLEY + "city-terrain.webp", VALLEY + "cultivate-hall.svg", VALLEY + "valley-rail.svg",
+      warmArt([matchMedia(wideMap).matches ? overview : tallOverview, VALLEY + "cultivate-hall.svg", VALLEY + "valley-rail.svg",
                VALLEY + "spirit-stone.svg", HALL + "cultivate-plaque.svg"]);
       render();
       announce(state.root.name + " kept for this session.");
