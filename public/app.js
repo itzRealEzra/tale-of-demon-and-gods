@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-1";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=mountain-chronicle-2";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=roots-rebuild-4";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -45,7 +45,6 @@ const state = {
   characterStep: "identity",
   name: "",
   gender: "female",
-  facing: 0,
   path: "orthodox",
   root: null,
   rolls: 0,
@@ -97,7 +96,6 @@ function syncGameOrientation() {
   if (blocked === app.inert) return;
   if (blocked) {
     endValleyDrag();
-    turnDrag = null;
     previousOrientationFocus = dialogOpener ?? (app.contains(document.activeElement) ? document.activeElement : null);
     app.inert = true;
     app.querySelector("dialog[open]")?.close();
@@ -142,32 +140,13 @@ function escapeHtml(value) {
   });
 }
 
+const CHARACTERS = "./assets/cultivators/";
+const MEDITATION_CHARACTERS = "./assets/rework/characters/";
 function portraitKey() {
   return state.path + "-" + state.gender;
 }
-
-// Front is the player's default. Positive steps turn towards screen-right.
-const FACING = [
-  "Front", "Front right", "Right", "Back right",
-  "Back", "Back left", "Left", "Front left",
-];
-const CHARACTERS = "./assets/rework/characters/";
-function portraitPath(angle = state.facing, path = state.path, gender = state.gender) {
-  return CHARACTERS + path + "-" + gender + "-" + angle + ".webp?v=chronicle-2";
-}
-
-function viewLabel() {
-  return FACING[state.facing] + " \u00b7 " + (state.facing + 1) + " / " + FACING.length;
-}
-
-function changeView(delta) {
-  if (state.screen !== "character" || app.inert) return;
-  // A fast drag can cross several complete rotations in a single event.
-  const index = (state.facing + delta) % FACING.length;
-  state.facing = (index + FACING.length) % FACING.length;
-  updateCharacterPreview();
-  // Prime the two neighboring frames only after the first turn.
-  warmArt([-1, 1].map(step => portraitPath((state.facing + step + FACING.length) % FACING.length)));
+function portraitPath(path = state.path, gender = state.gender) {
+  return CHARACTERS + path + "-" + gender + ".webp?v=portrait-rebuild-2";
 }
 
 function portraitAlt() {
@@ -214,7 +193,7 @@ function warmArt(paths) {
 }
 
 window.addEventListener("load", () => {
-  warmArt([sceneArt("character"), portraitPath(0, "orthodox", "female"), portraitPath(0, "orthodox", "male")]);
+  warmArt([sceneArt("character"), portraitPath("orthodox", "female"), portraitPath("orthodox", "male")]);
 }, { once: true });
 
 function renderWelcome() {
@@ -267,16 +246,7 @@ function renderCharacter() {
       </header>
       <aside class="cultivator-display" aria-label="Cultivator preview">
         <div class="portrait-stage">
-          <img id="character-portrait" src="${portraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes, ${FACING[state.facing]} view" width="512" height="768" fetchpriority="high" draggable="false">
-        </div>
-        <div class="turn-controls" role="group" aria-label="Rotate character">
-          <button type="button" class="turn-control" data-action="turn-left" aria-label="Turn character left" aria-controls="character-portrait" aria-keyshortcuts="ArrowLeft" title="Turn left">
-            <img src="${INK}turn-left.webp?v=chronicle-2" alt="">
-          </button>
-          <output class="turn-caption" aria-live="polite" aria-atomic="true">${viewLabel()}</output>
-          <button type="button" class="turn-control" data-action="turn-right" aria-label="Turn character right" aria-controls="character-portrait" aria-keyshortcuts="ArrowRight" title="Turn right">
-            <img src="${INK}turn-right.webp?v=chronicle-2" alt="">
-          </button>
+          <img id="character-portrait" src="${portraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" width="1024" height="1536" fetchpriority="high" draggable="false">
         </div>
       </aside>
       ${identity ? renderIdentityPanel() : renderPathPanel()}
@@ -311,7 +281,7 @@ function renderIdentityPanel() {
           ${["female", "male"].map((gender) => `
             <label class="medallion choice-card">
               <input class="visually-hidden" type="radio" name="gender" value="${gender}" ${gender === state.gender ? "checked" : ""}>
-              <span class="medallion-art"><img src="${portraitPath(0, state.path, gender)}" alt=""></span>
+              <span class="medallion-art"><img src="${portraitPath(state.path, gender)}" alt=""></span>
               <span>${gender === "female" ? "Female" : "Male"}</span>
             </label>`).join("")}
         </div>
@@ -354,7 +324,7 @@ function renderPathPanel() {
 }
 
 function rootArt(root) {
-  return EMBLEMS + "root-" + root.id + ".webp?v=chronicle-2";
+  return "./assets/roots/" + root.id + "-showcase.webp?v=roots-rebuild-2";
 }
 
 function rootRank(root) {
@@ -374,7 +344,7 @@ function renderRootResult() {
   return `
     <article class="root-reveal">
       <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
-        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.webp?v=chronicle-2" alt=""><canvas class="root-ritual" width="384" height="384"></canvas>` : ""}
+        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.webp?v=chronicle-2" alt=""><canvas class="root-ritual" width="768" height="768"></canvas>` : ""}
         <img class="root-showcase" src="${rootArt(root)}" alt="">
       </div>
       <div class="result-plaque">
@@ -455,7 +425,7 @@ let hallEligible = false;
 let hallPaintKey = "";
 
 function meditationPose() {
-  return CHARACTERS + portraitKey() + "-sit.webp?v=chronicle-2";
+  return MEDITATION_CHARACTERS + portraitKey() + "-sit.webp?v=chronicle-2";
 }
 
 // Measured on each original 576 x 648 seated painting, not the viewport.
@@ -910,12 +880,6 @@ document.addEventListener("keydown", (event) => {
   if (app.inert || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
     || event.isComposing || app.querySelector("dialog[open]")) return;
   const key = event.key.toLowerCase();
-  if (state.screen === "character" && event.target.closest?.(".turn-controls")
-    && (key === "arrowleft" || key === "arrowright")) {
-    event.preventDefault();
-    changeView(key === "arrowleft" ? -1 : 1);
-    return;
-  }
   if (state.screen === "cultivation" && key === "escape") {
     event.preventDefault();
     if (!event.repeat) useScreenAction("back-valley");
@@ -1068,8 +1032,7 @@ function updateCharacterPreview() {
   if (!portrait) return;
   const path = PATHS[state.path];
   portrait.src = portraitPath();
-  portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes, " + FACING[state.facing] + " view";
-  app.querySelector(".turn-caption").textContent = viewLabel();
+  portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes";
   if (state.characterStep === "path") document.querySelector(".path-caption").textContent = path.tone;
   app.dataset.path = state.path;
 }
@@ -1128,7 +1091,7 @@ document.addEventListener("submit", (event) => {
   state.characterStep = "path";
   render();
   gameAudio?.cue("button");
-  warmArt(Object.keys(PATHS).map((path) => portraitPath(state.facing, path)));
+  warmArt(Object.keys(PATHS).map((path) => portraitPath(path)));
   prepareRollArt();
   announce("Name and gender set. Select a cultivation path.");
   focusCreationControl(document.querySelector('input[name="path"]:checked'));
@@ -1150,10 +1113,6 @@ document.addEventListener("click", (event) => {
       endValleyDrag();
       setValleyCamera(valleyVantage(app.querySelector(".main-game-world")),true);
       announce("Valley centered.");
-      break;
-    case "turn-left":
-    case "turn-right":
-      changeView(button.dataset.action === "turn-left" ? -1 : 1);
       break;
     case "back-welcome":
       state.screen = "welcome";
@@ -1224,7 +1183,6 @@ document.addEventListener("click", (event) => {
   if (action!=="reroll" && action!=="enter-hall" && action!=="breakthrough") gameAudio?.cue("button");
 });
 
-let turnDrag = null;
 let valleyDrag = null;
 
 function captureLivePointer(el,id) {
@@ -1320,13 +1278,6 @@ app.addEventListener("touchstart", event => {
 app.addEventListener("pointerdown", (event) => {
   if (!event.isPrimary || event.button !== 0) return;
   tapCompatibilityGuard = null;
-  // Only the portrait and the map own a drag. Panel changes require an explicit action.
-  const figure = event.target.closest(".portrait-stage");
-  if (figure && state.screen === "character" && !app.inert) {
-    turnDrag = { figure, pointerId: event.pointerId, x: event.clientX, y: event.clientY, rotating: false };
-    captureLivePointer(figure,event.pointerId);
-    return;
-  }
   if (!iosGame || app.inert || app.querySelector("dialog[open]")) return;
   if (state.screen === "main") {
     const world = event.target.closest(".main-game-world");
@@ -1341,19 +1292,6 @@ app.addEventListener("pointerdown", (event) => {
 });
 
 document.addEventListener("pointermove", (event) => {
-  if (turnDrag?.pointerId === event.pointerId) {
-    const dx = event.clientX - turnDrag.x;
-    if (app.inert || !turnDrag.figure.isConnected) { turnDrag = null; return; }
-    if (!turnDrag.rotating && Math.abs(dx) < Math.abs(event.clientY - turnDrag.y)) return;
-    const step = Math.min(64, Math.max(36, turnDrag.figure.clientWidth * .14));
-    if (Math.abs(dx) >= step) {
-      turnDrag.rotating = true;
-      const steps = Math.trunc(dx / step);
-      changeView(steps);
-      turnDrag.x += steps * step;
-    }
-    return;
-  }
   const drag = valleyDrag;
   if (!drag || drag.pointerId !== event.pointerId) return;
   if (app.inert || state.screen !== "main" || app.querySelector("dialog[open]")) {
@@ -1374,7 +1312,6 @@ document.addEventListener("pointermove", (event) => {
 });
 
 document.addEventListener("pointerup", (event) => {
-  if (turnDrag?.pointerId === event.pointerId) { turnDrag = null; return; }
   if (valleyDrag?.pointerId === event.pointerId) {
     endValleyDrag();
 
@@ -1383,14 +1320,12 @@ document.addEventListener("pointerup", (event) => {
 });
 
 document.addEventListener("pointercancel", (event) => {
-  if (turnDrag?.pointerId === event.pointerId) turnDrag = null;
   if (valleyDrag?.pointerId === event.pointerId) endValleyDrag();
 });
 
 // Touch starts with implicit capture on the touched element. Taking capture
 // from it is expected; only a later loss of the camera's own capture ends it.
 app.addEventListener("lostpointercapture", (event) => {
-  if (turnDrag?.figure === event.target && turnDrag.pointerId === event.pointerId) turnDrag = null;
   if (valleyDrag?.world === event.target && valleyDrag.pointerId === event.pointerId) endValleyDrag();
 });
 

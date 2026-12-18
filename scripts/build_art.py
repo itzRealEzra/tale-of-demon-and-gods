@@ -68,8 +68,8 @@ def export_portraits() -> list[tuple[str, Image.Image]]:
         if source.getchannel("A").getextrema()[0] != 0:
             raise ValueError(f"{source_path.name} must retain transparent background")
 
-        portrait = source.resize((512, 768), Image.Resampling.LANCZOS)
-        portrait.save(PORTRAIT_DIR / f"{stem}.webp", "WEBP", lossless=True, method=6, exact=True)
+        portrait = source
+        portrait.save(PORTRAIT_DIR / f"{stem}.webp", "WEBP", quality=95, method=4, exact=True)
         images.append((stem, portrait))
     return images
 
@@ -220,6 +220,12 @@ def build_favicon() -> None:
 
 
 def main() -> None:
+    if sys.argv[1:] == ["--portraits-only"]:
+        images = export_portraits()
+        build_contact_sheet(images)
+        print(f"Exported {len(images)} full-resolution transparent cultivator portraits.")
+        print("Built artwork/previews/cultivator-family.png.")
+        return
     if sys.argv[1:] == ["--path-cards-only"]:
         export_path_cards()
         print(f"Exported {len(PATH_CARDS)} path card backgrounds.")
@@ -237,7 +243,7 @@ def main() -> None:
         print(f"Exported {len(MAIN_GAME_ASSETS) + len(HUD_ASSETS)} main-game and HUD assets.")
         return
     if sys.argv[1:]:
-        raise SystemExit("usage: build_art.py [--path-cards-only | --path-banners-only | --ui-assets-only | --main-game-only]")
+        raise SystemExit("usage: build_art.py [--portraits-only | --path-cards-only | --path-banners-only | --ui-assets-only | --main-game-only]")
 
     images = export_portraits()
     export_path_cards()

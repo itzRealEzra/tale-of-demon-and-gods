@@ -1,9 +1,8 @@
-"""Build transparent root emblems and layered reveal sprite sheets."""
+"""Build the six spiritual-root seals and the layered roll sprite atlas."""
 
-from math import sin
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -11,38 +10,50 @@ SOURCE = PROJECT / "artwork" / "source" / "root-vfx"
 ROOT_OUTPUT = PROJECT / "public" / "assets" / "roots"
 VFX_OUTPUT = PROJECT / "public" / "assets" / "root-vfx"
 ROOTS = ("cloud", "flame", "frost", "mountain", "heaven", "star")
-FRAME_SIZE = 256
-ROOT_SIZES = {"showcase": 512, "icon": 160, "chip": 48}
+FRAME_SIZE = 512
+ROOT_SIZES = {"showcase": 512, "icon": 192, "chip": 64}
+SPRITES = {
+    "qi-orb-sheet": ("qi-pearl-frames-4x4.png", False),
+    "ink-wash-sheet": ("ink-wash-frames-4x4.png", True),
+    "radiance-sheet": ("radiance-frames-4x4.png", False),
+}
 
 
-def soften_frame_edges(frame: Image.Image, index: int) -> Image.Image:
+def centered_frame(frame: Image.Image) -> Image.Image:
+    frame = frame.convert("RGBA")
     alpha = frame.getchannel("A")
-    mask = Image.new("L", frame.size, 0)
-    pixels = mask.load()
+    alpha = alpha.point(lambda value: 0 if value < 7 else value)
+    frame.putalpha(alpha)
+    visible = alpha.point(lambda value: 255 if value > 20 else 0).getbbox()
+    if visible is None:
+        raise ValueError("A generated animation cel contains no visible pixels")
 
-    for y in range(FRAME_SIZE):
-        for x in range(FRAME_SIZE):
-            edge = min(x, y, FRAME_SIZE - 1 - x, FRAME_SIZE - 1 - y)
-            if edge == 0:
-                continue
-
-            wobble = (
-                4.0 * sin(x * 0.052 + index * 0.71)
-                + 3.0 * sin(y * 0.061 - index * 0.37)
-                + 2.0 * sin((x + y) * 0.031 + index * 1.13)
-            )
-            progress = max(0.0, min(1.0, (edge - 2.0 + wobble) / 34.0))
-            softened = progress * progress * (3.0 - 2.0 * progress)
-            pixels[x, y] = round(255 * softened)
-
-    frame.putalpha(ImageChops.multiply(alpha, mask))
-    return frame
+    center_x = (visible[0] + visible[2]) / 2
+    center_y = (visible[1] + visible[3]) / 2
+    dx = round(frame.width / 2 - center_x)
+    dy = round(frame.height / 2 - center_y)
+    dx = max(-frame.width // 12, min(frame.width // 12, dx))
+    dy = max(-frame.height // 12, min(frame.height // 12, dy))
+    registered = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+    registered.alpha_composite(frame, (dx, dy))
+    return registered
 
 
-def frame_sheet(path: Path) -> Image.Image:
+def remove_neon_fringe(frame: Image.Image) -> Image.Image:
+    """Neutralize green keying spill in the monochrome ink wash cels."""
+    rgba = frame.convert("RGBA")
+    alpha = rgba.getchannel("A")
+    gray = ImageOps.grayscale(rgba)
+    neutral = ImageOps.colorize(gray, black="#29312f", white="#f1f3ea").convert("RGBA")
+    neutral.putalpha(alpha)
+    return neutral
+
+
+def frame_sheet(path: Path, monochrome: bool) -> Image.Image:
     source = Image.open(path).convert("RGBA")
     if abs(source.width - source.height) > max(source.size) * 0.035:
         raise ValueError(f"Sprite sheet must be square: {path.name} is {source.size}")
+
     sheet = Image.new("RGBA", (FRAME_SIZE * 4, FRAME_SIZE * 4), (0, 0, 0, 0))
     for row in range(4):
         for column in range(4):
@@ -50,74 +61,69 @@ def frame_sheet(path: Path) -> Image.Image:
             top = round(source.height * row / 4)
             right = round(source.width * (column + 1) / 4)
             bottom = round(source.height * (row + 1) / 4)
-            frame = source.crop((left, top, right, bottom))
+            frame = centered_frame(source.crop((left, top, right, bottom)))
+            if monochrome:
+                frame = remove_neon_fringe(frame)
             frame = ImageOps.fit(frame, (FRAME_SIZE, FRAME_SIZE), method=Image.Resampling.LANCZOS)
-            frame = soften_frame_edges(frame, row * 4 + column)
             sheet.alpha_composite(frame, (column * FRAME_SIZE, row * FRAME_SIZE))
     return sheet
 
 
-def root_crop(path: Path, bounds: tuple[int, int, int, int]) -> Image.Image:
-    source = Image.open(path).convert("RGBA").crop(bounds)
-    alpha = source.getchannel("A")
-    bbox = alpha.point(lambda value: 255 if value > 20 else 0).getbbox()
-    if bbox is None:
-        raise ValueError(f"No painted pixels found in {path.name}")
-    source = source.crop(bbox)
-
-    alpha = source.getchannel("A")
-    source.putalpha(alpha.point(lambda value: 0 if value < 8 else value))
-
-    emblem = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    fitted = ImageOps.contain(source, (850, 850), method=Image.Resampling.LANCZOS)
-    emblem.alpha_composite(fitted, ((1024 - fitted.width) // 2, (1024 - fitted.height) // 2))
-    return emblem
+def root_crop(source: Image.Image, bounds: tuple[int, int, int, int]) -> Image.Image:
+    emblem = source.crop(bounds).convert("RGBA")
+    alpha = emblem.getchannel("A")
+    visible = alpha.point(lambda value: 255 if value > 18 else 0).getbbox()
+    if visible is None:
+        raise ValueError("A generated root seal contains no visible pixels")
+    emblem = emblem.crop(visible)
+    canvas = Image.new("RGBA", (ROOT_SIZES["showcase"],) * 2, (0, 0, 0, 0))
+    fitted = ImageOps.contain(emblem, (448, 448), method=Image.Resampling.LANCZOS)
+    canvas.alpha_composite(fitted, ((canvas.width - fitted.width) // 2, (canvas.height - fitted.height) // 2))
+    return canvas
 
 
 def write_root(stem: str, source: Image.Image) -> None:
     ROOT_OUTPUT.mkdir(parents=True, exist_ok=True)
-    source.save(SOURCE / f"{stem}-emblem.png", compress_level=3)
+    source.save(SOURCE / f"{stem}-emblem-rebuild.png", compress_level=3)
     for variant, size in ROOT_SIZES.items():
         asset = source.resize((size, size), Image.Resampling.LANCZOS)
-        asset.save(ROOT_OUTPUT / f"{stem}-{variant}.webp", quality=90, method=2)
+        asset.save(ROOT_OUTPUT / f"{stem}-{variant}.webp", lossless=True, method=6, exact=True)
 
 
 def build_emblems() -> None:
-    four = Image.open(SOURCE / "root-emblems-cloud-flame-frost-mountain.png").convert("RGBA")
-    for index, stem in enumerate(ROOTS[:4]):
-        row, column = divmod(index, 2)
-        left = round(four.width * column / 2)
-        top = round(four.height * row / 2)
-        right = round(four.width * (column + 1) / 2)
-        bottom = round(four.height * (row + 1) / 2)
-        write_root(stem, root_crop(SOURCE / "root-emblems-cloud-flame-frost-mountain.png", (left, top, right, bottom)))
-
-    pair_path = SOURCE / "root-emblems-heaven-star.png"
-    pair = Image.open(pair_path).convert("RGBA")
-    for column, stem in enumerate(ROOTS[4:]):
-        bounds = (round(pair.width * column / 2), 0, round(pair.width * (column + 1) / 2), pair.height)
-        write_root(stem, root_crop(pair_path, bounds))
+    atlas_path = SOURCE / "root-seals-six-atlas.png"
+    atlas = Image.open(atlas_path).convert("RGBA")
+    if atlas.width % 3 or atlas.height % 2:
+        raise ValueError(f"Root seal atlas must be a 3 x 2 grid: {atlas.size}")
+    for index, stem in enumerate(ROOTS):
+        row, column = divmod(index, 3)
+        bounds = (
+            round(atlas.width * column / 3),
+            round(atlas.height * row / 2),
+            round(atlas.width * (column + 1) / 3),
+            round(atlas.height * (row + 1) / 2),
+        )
+        write_root(stem, root_crop(atlas, bounds))
 
 
 def build_sheets() -> None:
     VFX_OUTPUT.mkdir(parents=True, exist_ok=True)
-    sources = {
-        "qi-orb-sheet": "qi-orb-sheet-generated.png",
-        "ink-wash-sheet": "ink-wash-sheet-generated.png",
-        "radiance-sheet": "radiance-sheet-generated.png",
-    }
-    for output, filename in sources.items():
-        sheet = frame_sheet(SOURCE / filename)
-        sheet.save(VFX_OUTPUT / f"{output}.webp", quality=90, method=2)
+    for output, (filename, monochrome) in SPRITES.items():
+        sheet = frame_sheet(SOURCE / filename, monochrome)
+        sheet.save(VFX_OUTPUT / f"{output}.webp", quality=95, method=4, exact=True)
 
 
 def build_preview() -> None:
     preview = Image.new("RGBA", (6 * 224, 224), (244, 247, 245, 255))
+    draw = ImageDraw.Draw(preview)
     for index, stem in enumerate(ROOTS):
         icon = Image.open(ROOT_OUTPUT / f"{stem}-icon.webp").convert("RGBA")
-        icon.thumbnail((188, 188), Image.Resampling.LANCZOS)
-        preview.alpha_composite(icon, (index * 224 + 18, 18))
-    preview.convert("RGB").save(PROJECT / "artwork" / "previews" / "spiritual-root-family-generated.jpg", quality=92)
+        icon.thumbnail((184, 184), Image.Resampling.LANCZOS)
+        x = index * 224 + (224 - icon.width) // 2
+        y = (224 - icon.height) // 2
+        preview.alpha_composite(icon, (x, y))
+        draw.rectangle((index * 224, 0, index * 224 + 1, 223), fill=(205, 213, 209, 255))
+    preview.convert("RGB").save(PROJECT / "artwork" / "previews" / "spiritual-root-family-generated.jpg", quality=94)
 
 
 def build() -> None:

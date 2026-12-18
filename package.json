@@ -7,6 +7,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "build:art": "python scripts/build_art.py",
+    "build:portraits": "python scripts/build_art.py --portraits-only",
     "build:path-cards": "python scripts/build_art.py --path-cards-only",
     "build:path-banners": "python scripts/build_art.py --path-banners-only",
     "build:ui-assets": "python scripts/build_art.py --ui-assets-only",

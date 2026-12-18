@@ -166,7 +166,7 @@ button { color: inherit; }
   border: 0 solid transparent;
   border-image: url("./assets/rework/ui/command.webp?v=chronicle-2") 24 182 fill / clamp(6px,1.1vmin,9px) clamp(32px,4.6vmin,48px) / 0 stretch;
 }
-.ink-tool, .turn-control, .hall-back {
+.ink-tool, .hall-back {
   display: inline-grid;
   place-items: center;
   width: 44px;
@@ -182,9 +182,9 @@ button { color: inherit; }
 .ink-tool img { width: 40px; height: 40px; object-fit: contain; }
 .screen-view button:disabled { opacity: .58; cursor: wait; }
 @media (hover:hover) {
-  :is(.ink-command,.ink-tool,.turn-control,.hall-back):not(:disabled):hover { filter: brightness(1.1) drop-shadow(0 0 10px #f0e3bf7a); scale: 1.03; }
+  :is(.ink-command,.ink-tool,.hall-back):not(:disabled):hover { filter: brightness(1.1) drop-shadow(0 0 10px #f0e3bf7a); scale: 1.03; }
 }
-:is(.ink-command,.ink-tool,.turn-control,.hall-back):not(:disabled):active { scale: .97; }
+:is(.ink-command,.ink-tool,.hall-back):not(:disabled):active { scale: .97; }
 .return-control, .root-toolbar [data-action="back-character"] {
   position: absolute;
   z-index: 2;
@@ -257,8 +257,7 @@ button { color: inherit; }
 #game[data-screen="character"][data-path="demonic"] { --accent: #80524f; }
 #game[data-screen="character"][data-path="unorthodox"] { --accent: #475d6e; }
 
-/* On a wide stage, the two banks flank the portrait. On iOS, both
-   controls dock below it to keep the character and the active choices visible. */
+/* The choice panels flank a single clear, centered character portrait. */
 .character-view {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(0,min(35vw,64dvh)) minmax(0,1fr);
@@ -293,13 +292,14 @@ button { color: inherit; }
 .step-track span { position: relative; display: inline-flex; gap: .7em; align-items: center; }
 .step-track span::before { content: ""; width: .56em; height: .56em; border: 1px solid currentColor; transform: rotate(45deg); }
 .step-track span.active::before { background-color: var(--ochre); border-color: var(--ochre); }
-/* Turning is local to the figure. The margins never navigate. */
+/* This high-resolution portrait remains registered to the stage plinth. */
 .cultivator-display {
   position: relative;
   grid-area: 2 / 2;
   display: grid;
-  grid-template-rows: minmax(0,1fr) auto;
+  grid-template-rows: minmax(0,1fr);
   justify-items: center;
+  align-items: stretch;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -314,9 +314,7 @@ button { color: inherit; }
   -webkit-user-select: none;
   touch-action: pan-y;
   container-type: size;
-  cursor: grab;
 }
-.portrait-stage:active { cursor: grabbing; }
 #character-portrait {
   display: block;
   position: absolute;
@@ -324,10 +322,7 @@ button { color: inherit; }
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
-  /* All eight directions share a 636px silhouette. Scale about the actual
-     sole, not the image centre, so the broader mantles never lift the body. */
-  transform-origin: 50% calc(100% - min(2.213542cqh,3.320313cqw));
-  transform: scale(1.14); pointer-events:none;
+  pointer-events:none;
   filter: drop-shadow(0 2px 3px #30292740);
 }
 .portrait-stage::before {
@@ -341,23 +336,6 @@ button { color: inherit; }
   translate: -50% 60%;
   background: url("./assets/rework/ui/plinth.webp?v=chronicle-2") center / contain no-repeat;
   pointer-events: none;
-}
-.turn-controls {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: min(100%,246px);
-  margin-top: 4px;
-  background: radial-gradient(ellipse 57% 58%,#f6f1e2f5 44%,transparent 100%);
-}
-.turn-control { flex: 0 0 44px; }
-.turn-control img { width: 40px; height: 40px; object-fit: contain; }
-.turn-caption {
-  font: 600 clamp(12px,1.45vmin,15px)/1.35 var(--body-font);
-  text-align: center;
-  text-shadow: 0 0 6px var(--rice);
-  font-variant-numeric: tabular-nums;
 }
 .creation-panel { display: contents; }
 .choice-fieldset {
@@ -882,7 +860,7 @@ button { color: inherit; }
    inside the two registered canvases changes; the camera and body never do. */
 .hall-figure {
   position: absolute; left: 50%; top: 50%; width: 80%; aspect-ratio: 576 / 648;
-  translate: -50% -94.444444%; pointer-events: none;
+  translate: -50% -90%; pointer-events: none;
 }
 .hall-character { display: block; width: 100%; height: 100%; object-fit: contain; }
 .hall-origin {
@@ -1050,8 +1028,6 @@ button { color: inherit; }
 #cultivator-name,.character-view #name-count { color:#fff2d9; }
 #cultivator-name::placeholder { color:#dbccb5; opacity:1; }
 .character-view .field-error { color:#ffd19b; }
-.character-view .turn-controls { border-image:url("./assets/rework/ui/sheet.webp?v=chronicle-2") 26 38 fill / 5px 8px / 0 stretch; background:none; color:var(--cream); }
-.character-view .turn-caption { text-shadow:none; }
 .root-view .root-header { color:#fff1d8; text-shadow:0 2px 4px #10171d,0 0 12px #1e2632; }
 .root-view .root-header p { color:#f2e3cc; text-shadow:inherit; background:none; }
 .root-view .result-plaque { padding:clamp(2px,.6dvh,8px) clamp(10px,2.2vmin,26px); }

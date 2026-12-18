@@ -1,7 +1,7 @@
 // Presentation only. Results, costs, focus and announcements belong to app.js.
 const ROOTS = Object.freeze({
-  cloud:["Common",2200,.65], flame:["Uncommon",2200,.65], frost:["Rare",2200,.65],
-  mountain:["Epic",2400,.67], heaven:["Heavenly",2750,.69], star:["Mythic",3050,.71]
+  cloud:["Common",3450,.83], flame:["Uncommon",3650,.83], frost:["Rare",3750,.84],
+  mountain:["Epic",3900,.84], heaven:["Heavenly",4200,.85], star:["Mythic",4450,.86]
 });
 const realmNames = {mortal:"Mortal",refinement:"Qi Refinement",foundation:"Foundation Establishment"};
 
@@ -31,7 +31,7 @@ export function breakthroughPhase(t) {
 // when approaching its scene; dynamic import is memoized and never fetches art
 // from another origin. A broken drawing cannot hold the underlying game hostage.
 const artists=Object.freeze({
-  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=mountain-chronicle-2")],
+  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=roots-rebuild-4")],
   breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=mountain-chronicle-2")],
   dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-2")]
 });
@@ -47,7 +47,11 @@ export function warmInk(type) {
     entry={failed:false,ready:null};
     entry.ready=painter(type)?Promise.resolve():recipe[1]().then(()=>{
       entry.failed=!painter(type);
-    },()=>{entry.failed=true;});
+      if (entry.failed) console.error("Ink ritual module did not register its painter.", type);
+    },(error)=>{
+      entry.failed=true;
+      console.error("Ink ritual module failed to load.", type, error);
+    });
     loading.set(type,entry);
   }
   return entry;
@@ -103,7 +107,10 @@ export function nextInkFrame(p,now) {
   } else p.elapsed+=dt;
   const phase=Math.min(1,p.elapsed/p.timing.durationMs);
   try {paint(p.ctx,p.artist,phase,p.subject);}
-  catch {enter(p,"fallback");return 1;}
+  catch (error) {
+    console.error("Ink ritual renderer failed; skipping its paint layer.", error);
+    enter(p,"fallback");return 1;
+  }
   return phase;
 }
 
