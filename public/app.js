@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-1";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=realm-cinema-1";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=cloud-atlas-1";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -128,7 +128,7 @@ window.addEventListener("resize", syncGameOrientation, { passive: true });
 function prepareRollArt() {
   if (preparedRollArt) return;
   preparedRollArt = true;
-  warmArt([sceneArt("roots"), INK + "root-relic.svg"]);
+  warmArt([sceneArt("roots"), INK + "root-relic.webp"]);
   if (!reducedMotion.matches && !state.skipReveal) warmInk("root");
   for (const root of ROOT_POOL) {
     const showcase = new Image();
@@ -152,7 +152,7 @@ const FACING = [
   "Front", "Front right", "Right", "Back right",
   "Back", "Back left", "Left", "Front left",
 ];
-const CHARACTERS = "./assets/character-sprites/";
+const CHARACTERS = "./assets/rework/characters/";
 function portraitPath(angle = state.facing, path = state.path, gender = state.gender) {
   return CHARACTERS + path + "-" + gender + "-" + angle + ".webp";
 }
@@ -200,9 +200,9 @@ function render() {
   else delete app.dataset.slideDirection;
 }
 
-const INK = "./assets/soft-ui/";
-const SCENES = "./assets/soft-scenes/";
-const EMBLEMS = "./assets/meridian-emblems/";
+const INK = "./assets/rework/ui/";
+const SCENES = "./assets/rework/opening/";
+const EMBLEMS = "./assets/rework/sigils/";
 function sceneArt(scene) {
   return SCENES + scene + (iosGame ? "-tall" : "") + ".webp";
 }
@@ -227,21 +227,19 @@ function renderWelcome() {
         <h1 id="welcome-title" tabindex="-1">
           <span>Tale of</span> Demon <em>and</em> Gods
         </h1>
-        <svg class="mountain-chop" aria-hidden="true" viewBox="0 0 32 42">
-          <path fill="#9a695b" d="M1 1 30 0l2 21-1 20-30 1L0 14Z"/>
-          <path fill="none" stroke="#faefdc" stroke-width="1.5" d="M4 4h23l1 32-24 1ZM6 26l5-13 5 11 4-14 6 16M9 30h14M16 8v5"/>
-        </svg>
+        <img class="mountain-chop" src="${INK}title-seal.webp" alt="" aria-hidden="true">
       </header>
       <nav class="title-menu" aria-label="Game menu">
         <button class="ink-command welcome-continue" type="button" data-action="continue-game">Continue</button>
       </nav>
       <details class="welcome-notes">
         <summary class="ink-tool" title="Patch Notes" aria-label="Patch Notes">
-          <img src="${INK}notes.svg" alt=""><span class="visually-hidden">Patch Notes</span>
+          <img src="${INK}notes.webp" alt=""><span class="visually-hidden">Patch Notes</span>
         </summary>
         <div class="notes-leaf" tabindex="0" role="region" aria-labelledby="notes-title">
           <h2 id="notes-title">Patch Notes</h2>
           <ul>
+            <li>The opening journey, six Path characters, spiritual roots, Valley and Inner Hall have new original painted artwork.</li>
             <li>The Valley and Inner Hall are painted in separate image layers. On iOS, swipe to explore the map and tap Center to return.</li>
             <li>Sound on/off remembers your choice. Music, room ambience and action cues begin after you interact.</li>
             <li>Reroll freely until you keep a root. Each of the six roots now has its own reveal.</li>
@@ -260,7 +258,7 @@ function renderCharacter() {
   return `
     <section class="screen-view character-view" aria-labelledby="character-title">
       <button class="ink-tool return-control" type="button" data-action="${back}" aria-label="${backLabel}" title="${backLabel}">
-        <img src="${INK}back.svg" alt="">
+        <img src="${INK}back.webp" alt="">
       </button>
       <header class="chapter-heading">
         <h1 id="character-title" tabindex="-1">${identity ? "Character Creation" : "Choose Your Path"}</h1>
@@ -276,11 +274,11 @@ function renderCharacter() {
         </div>
         <div class="turn-controls" role="group" aria-label="Rotate character">
           <button type="button" class="turn-control" data-action="turn-left" aria-label="Turn character left" aria-controls="character-portrait" aria-keyshortcuts="ArrowLeft" title="Turn left">
-            <img src="${INK}turn-left.svg" alt="">
+            <img src="${INK}turn-left.webp" alt="">
           </button>
           <output class="turn-caption" aria-live="polite" aria-atomic="true">${viewLabel()}</output>
           <button type="button" class="turn-control" data-action="turn-right" aria-label="Turn character right" aria-controls="character-portrait" aria-keyshortcuts="ArrowRight" title="Turn right">
-            <img src="${INK}turn-right.svg" alt="">
+            <img src="${INK}turn-right.webp" alt="">
           </button>
         </div>
       </aside>
@@ -370,7 +368,7 @@ function renderRootResult() {
   const root = state.pending?.root ?? state.root;
   const busy = Boolean(state.pending);
   if (!root) return `
-    <div class="root-seal"><img class="relic" src="${INK}root-relic.svg" alt="" fetchpriority="high"></div>
+    <div class="root-seal"><img class="relic" src="${INK}root-relic.webp" alt="" fetchpriority="high"></div>
     <div class="result-plaque">
       <p class="root-placeholder" tabindex="-1">Awaken your spiritual root</p>
       <p class="root-affinity">Reroll freely until you keep one.</p>
@@ -379,7 +377,7 @@ function renderRootResult() {
   return `
     <article class="root-reveal">
       <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
-        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.svg" alt=""><canvas class="root-ritual" width="384" height="384"></canvas>` : ""}
+        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.webp" alt=""><canvas class="root-ritual" width="384" height="384"></canvas>` : ""}
         <img class="root-showcase" src="${rootArt(root)}" alt="">
       </div>
       <div class="result-plaque">
@@ -397,9 +395,9 @@ function renderRootResult() {
 function renderRoot() {
   const busy = Boolean(state.pending);
   const tools = {
-    "back-character": '<img src="' + INK + 'back.svg" alt="">',
-    "root-history": '<img src="' + INK + 'history.svg" alt="">',
-    "root-settings": '<img src="' + INK + 'settings.svg" alt="">',
+    "back-character": '<img src="' + INK + 'back.webp" alt="">',
+    "root-history": '<img src="' + INK + 'history.webp" alt="">',
+    "root-settings": '<img src="' + INK + 'settings.webp" alt="">',
   };
   const tool = (action, label) => `<button class="ink-tool" type="button" data-action="${action}" aria-label="${label}" title="${label}" ${busy ? "disabled" : ""}>${tools[action]}</button>`;
   const actions = state.kept
@@ -425,15 +423,15 @@ function renderRoot() {
     </section>`;
 }
 
-const VALLEY = "./assets/valley-redraw/";
-const HALL_ART = "./assets/hall-redraw/";
-const overview = VALLEY + "valley-basin.webp";
-const valleyRidges = {middle: VALLEY+"valley-shoulder.webp", near: VALLEY+"valley-threshold.webp"};
-const valleyRail = VALLEY+"valley-rail.webp";
-const hallSeal = HALL_ART+"hall-seal.webp";
+const WORLD = "./assets/rework/world/";
+const overview = WORLD + "valley-basin.webp";
+const valleyArchitecture = WORLD + "valley-structures.webp";
+const valleyRidges = {middle: WORLD+"valley-shoulder.webp", near: WORLD+"valley-threshold.webp"};
+const valleyRail = WORLD+"valley-rail.webp";
+const hallSeal = WORLD+"hall-seal.webp";
 // The Valley holds no interactive buildings: its only doorway is the HUD seal.
 
-const spiritStoneArt = "./assets/ui/spirit-stone-moonrise.png";
+const spiritStoneArt = INK + "spirit-stone.webp";
 // Slot metadata retains the original 1672 x 941 planning grid [center x, ground y,
 // width]. Reserved slots are metadata only, without art, hit targets or requests.
 const valleyPlanes = [
@@ -447,9 +445,9 @@ const valleyPlanes = [
     [766,587,117], [179,603,126], [997,665,165], [1290,662,99], [585,755,113], [1464,784,101],
   ] },
 ];
-const hallBackdrop = HALL_ART+"far-peaks.webp";
-const hallBackground = HALL_ART + (iosGame ? "chamber-tall.webp" : "chamber-wide.webp");
-const hallMat = HALL_ART+"rush-mat.webp";
+const hallBackdrop = WORLD+"far-peaks.webp";
+const hallBackground = WORLD + (iosGame ? "chamber-tall.webp" : "chamber-wide.webp");
+const hallMat = WORLD+"rush-mat.webp";
 let cultivation = null;
 let hallTimer = null;
 let hallFx = null;
@@ -465,9 +463,9 @@ function meditationPose() {
 
 // Measured on each original 576 x 648 seated painting, not the viewport.
 const lowerBelly = Object.freeze({
-  "orthodox-female":[292,353], "orthodox-male":[286,432],
-  "demonic-female":[286,374], "demonic-male":[288,401],
-  "unorthodox-female":[280,388], "unorthodox-male":[276,431]
+  "orthodox-female":[290,450], "orthodox-male":[289,458],
+  "demonic-female":[286,443], "demonic-male":[283,455],
+  "unorthodox-female":[282,458], "unorthodox-male":[284,460]
 });
 function renderCultivation() {
   hallPaintKey = "";
@@ -475,12 +473,12 @@ function renderCultivation() {
   const band = realmBand(cultivation.snapshot().realmIndex);
   // The buffer fits between the actual abdomen and the stage boundary. No
   // viewport-dependent repositioning of a crop or animation of the sitter.
-  const floorSpan = 2 * (100/696 + .8*(585-y)/576);
+  const floorSpan = 2 * (150/768 + .8*(585-y)/576);
   const registration = `--dantian-x:${100*x/576}%;--dantian-y:${100*y/648}%;--wave-room:${floorSpan}`;
   return `
     <section class="cultivation-view" data-realm="${band}" aria-labelledby="hall-title">
       <img class="hall-background hall-mountains" src="${hallBackdrop}" alt="" draggable="false">
-      <img class="hall-background hall-chamber" src="${hallBackground}" data-paint-fallback="${sceneArt("hall")}" alt="" draggable="false">
+      <img class="hall-background hall-chamber" src="${hallBackground}" alt="" draggable="false">
       <div class="breakthrough-atmosphere" aria-hidden="true"></div>
       <div class="breakthrough-caption" aria-hidden="true" hidden>
         <span class="breakthrough-kicker"></span>
@@ -489,7 +487,7 @@ function renderCultivation() {
       <header class="hall-heading">
         <button class="hall-back" type="button" data-action="back-valley"
           title="Back to the Valley (Esc)" aria-label="Back to the Valley" aria-keyshortcuts="Escape">
-          <img src="${HALL_ART}hall-back.webp" width="44" height="44" alt="">
+          <img src="${WORLD}hall-back.webp" width="44" height="44" alt="">
         </button>
         <div class="hall-titles">
           <h1 id="hall-title">Inner Hall</h1>
@@ -498,7 +496,7 @@ function renderCultivation() {
       </header>
       <div class="hall-stage">
         <div class="hall-seat">
-          <img class="hall-mat" src="${hallMat}" width="696" height="200" alt="" draggable="false">
+          <img class="hall-mat" src="${hallMat}" width="768" height="300" alt="" draggable="false">
           <div class="hall-figure" style="${registration}">
             <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
               alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
@@ -626,9 +624,9 @@ function showValley(returning = false) {
   if (!returning) {
     warmInk("dantian");
     if (!reducedMotion.matches) warmInk("breakthrough");
-    warmArt([meditationPose(), hallBackdrop, hallBackground, hallMat, HALL_ART+"hall-back.webp",
+    warmArt([meditationPose(), hallBackdrop, hallBackground, hallMat, WORLD+"hall-back.webp",
       ...(!reducedMotion.matches ? ["./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1"] : []),
-      ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>HALL_ART+id+".webp")]);
+      ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>WORLD+id+".webp")]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
@@ -829,6 +827,7 @@ function renderMain() {
             <img class="world-landscape__art" src="${overview}" alt="" data-paint-fallback="./assets/valley/main-bg.png" width="1920" height="1080" draggable="false" fetchpriority="high">
           </div>
           <div data-layer="structures" aria-hidden="true">
+            <img class="world-structures" src="${valleyArchitecture}" alt="" width="1920" height="1080" draggable="false">
             ${valleyPlanes.map(renderValleyPlane).join("")}
           </div>
           <div data-layer="future" aria-hidden="true" inert></div>
@@ -933,7 +932,7 @@ function openRootDialog(kind, trigger) {
       <h3>Shared pool odds</h3>
       <ul class="root-history root-odds" tabindex="0" aria-label="Root odds">${ROOT_POOL.map((root) => `<li><img src="${rootArt(root)}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
   };
-  dialog.innerHTML = `<form method="dialog"><button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.svg" alt=""></button></form>${contents[kind]()}`;
+  dialog.innerHTML = `<form method="dialog"><button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.webp" alt=""></button></form>${contents[kind]()}`;
   showGameDialog(dialog, trigger);
 }
 
@@ -1188,7 +1187,7 @@ document.addEventListener("click", (event) => {
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
       cultivation = globalThis.CultivationEngine.create();
-      warmArt([overview,...Object.values(valleyRidges),valleyRail,spiritStoneArt,hallSeal]);
+      warmArt([overview,valleyArchitecture,...Object.values(valleyRidges),valleyRail,spiritStoneArt,hallSeal]);
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
@@ -1414,7 +1413,7 @@ app.addEventListener("error", event => {
   if (img.dataset.paintFallback) {
     const src=img.dataset.paintFallback; delete img.dataset.paintFallback;
     img.src=src;
-  } else if (img.matches(".world-ridge,.hall-mountains,.hall-mat,.hall-entry img")) {
+  } else if (img.matches(".world-structures,.world-ridge,.hall-chamber,.hall-mountains,.hall-mat,.hall-entry img")) {
     img.style.visibility="hidden";
   }
 }, true);

@@ -16,9 +16,13 @@ Pushing to `main` runs the GitHub Actions workflow in `.github/workflows/pages.y
 
 To deploy the same static app to Cloudflare Workers, authenticate with `npx wrangler login` and run `npm run deploy`.
 
-## Art builds
+## Current art
 
-Run `python -m pip install -r requirements-art.txt` before `npm run build:art` to rebuild the character, path, and shared UI assets. Run `npm run build:root-art` to export the detailed spiritual-root emblems and the transparent qi-orb, ink-wash, and radiance sprite sheets.
+The playable journey continues from root selection to the Valley and Inner Hall. [The painted atlas](docs/painted-atlas.md) describes the current raster families, registration rules and art checks.
+
+## Earlier art builds
+
+The following tools rebuild archived source families, not the current gameplay paintings. Run `python -m pip install -r requirements-art.txt` before `npm run build:art` to rebuild the character, path, and shared UI assets. Run `npm run build:root-art` to export the detailed spiritual-root emblems and the transparent qi-orb, ink-wash, and radiance sprite sheets.
 
 ## Spiritual-root pool
 

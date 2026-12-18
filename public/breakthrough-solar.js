@@ -1,3 +1,4 @@
+import {mark,warmMarks} from "./assets/rework/effects/pigment.js";
 import "./breakthrough-palettes.js?v=realm-cinema-1";
 // The seated figure, mat and camera never move. Each brush is baked once; the
 // continuous motion comes from their independently phased streams and fragments.
@@ -307,7 +308,17 @@ import "./breakthrough-palettes.js?v=realm-cinema-1";
     try{
       g.translate(options.x??w/2,options.y??h/2);g.scale(R,R);
       g.globalCompositeOperation="source-over";g.lineCap="round";g.lineJoin="round";
+      const dye="rgb("+p.body+")", bright="rgb("+p.light+")", newDye="rgb("+q.body+")";
       rivers(g,t,p,major);threshold(g,t,p,major,fail);
+      // Perimeter qi folds inward under pressure. Stamps never move the actor.
+      const coil=env(.06,.24,.45,.64,t);
+      if(coil>.002){
+        const x=.23*(1-compress*.77), width=major?.41:.31, height=major?.98:.72;
+        mark(g,"silk",-x,-.025,width,height,-.76+.76*compress,coil*.95,dye);
+        mark(g,"silk",x,.045,width*.76,height*.81,2.37+.54*compress,coil*.70,bright);
+      }
+      const poised=env(.28,.45,.56,release,t);
+      if(poised>.002)mark(g,"fragments",0,0,(major?1.04:.71)*(1-.28*compress),(major?.92:.63)*(1-.28*compress),-.85+.76*compress,poised*.84,dye);
       if(breath>.002) {
         const coiling=env(.08,.27,.48,.61,t);
         if(coiling>.004){
@@ -318,6 +329,7 @@ import "./breakthrough-palettes.js?v=realm-cinema-1";
         const beat=1+.054*sin(18*t)*(1-.85*compress);
         const orb=(.145+.22*ease(.04,.39,t)-.152*compress)*(major?1:.85);
         stamp(g,tiles(p,"pearl"),orb*beat,0,breath);
+        mark(g,"pearl",0,0,orb*1.82,orb*1.82,-.12+.18*compress,breath*.90,bright);
       }
       if(t>=release&&birth<1){
         if(fail){
@@ -343,6 +355,13 @@ import "./breakthrough-palettes.js?v=realm-cinema-1";
             const after=clamp((birth-.22)/.78);
             if(after>0) stamp(g,front,.66*(.12+.88*(1-(1-after)**1.53)),1.04+.15*after,.31*env(0,.18,.55,1,after),.78);
           }
+          // The crest shivers into separated facets, preserving a hollow
+          // wave through which the seated character stays plainly visible.
+          const flakes=env(.02,.26,.57,.91,birth), waveD=2*r;
+          if(flakes>.002){
+            mark(g,"fragments",0,0,waveD,waveD*(major?.82:.71),-.10+.30*u,flakes*(major?.91:.66),newDye);
+            if(major)mark(g,"flare",r*.72,-r*.38,.20*(1-u*.5),.17*(1-u*.5),-.29,flakes*.72,"rgb("+q.sun+")");
+          }
           // A short local color handover, followed by a genuinely hollow front.
           // Do not turn the screen white or hide the figure inside a filled bloom.
           stamp(g,tiles(q,"pearl"),(major?.245:.17)*(1-.57*birth),-.12,env(0,.085,.18,.39,birth)*.93);
@@ -354,6 +373,7 @@ import "./breakthrough-palettes.js?v=realm-cinema-1";
   // Warm only real Hall brushes, never load any artwork on Welcome.
   function warm(options={}) {
     const {source:p,target:q}=colors(options);
+    warmMarks("pearl","silk","fragments","flare");
     for(const k of ["pearl","sash","shell","river"])tiles(p,k);
     if(options.kind!=="failure"){tiles(q,"pearl");tiles(q,"front");if(options.kind!=="minor")tiles(q,"plume");}
   }

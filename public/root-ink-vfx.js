@@ -1,5 +1,6 @@
-/* Living spirit roots. Small, original ink illustrations are articulated in real
- * time rather than reading an atlas. No network, timers or gameplay state. */
+import {mark, warmMarks, ready} from "./assets/rework/effects/pigment.js";
+/* Layered mineral washes, lacquered seals and independently timed foil glints.
+ * The caller owns animation timing and gameplay state. */
 (() => {
   "use strict";
   const TAU = Math.PI * 2, cache = new Map();
@@ -312,7 +313,22 @@
       stamp(c,s.mist,22-12*gather,-19+8*gather,.77+.2*gather,.85,-.42,charge*.72);
       brush(c,step(.015,.44,t),charge*(1-.65*unwind),40,-2.94,.95+gather*1.15,3.1,P[1]);
       brush(c,step(.06,.50,t),charge*(1-.68*unwind),49,.12,1.61,1.75,P[2]);
-      crest(c,k,s,P,t);
+      warmMarks(ids[k],"silk","flare");if(k>=3)warmMarks("fragments");
+      // Two fine currents tighten independently; the old spirit silhouette is
+      // the underpainting, not a second competing focal point behind the seal.
+      const seal=ready(ids[k])?step(.47,.68,t):0,pool=charge*(1-step(.53,.83,t));
+      mark(c,"silk",-21+13*gather,-5,56+17*gather,87,-.75+1.24*gather,.80*pool,P[1]);
+      mark(c,"silk",21-11*gather,9,45,64,2.34+.70*gather,.61*pool,P[2]);
+      c.save();c.globalAlpha*=1-.80*seal;crest(c,k,s,P,t);c.restore();
+      const jewel=52+(k>=3?48:38)*step(.48,.74,t);
+      mark(c,ids[k],0,0,jewel,jewel,0,seal);
+      const glint=step(.61,.67,t)*(1-step(.70,.86,t));
+      mark(c,"flare",jewel*.17,-jewel*.22,27,23,-.18,.93*glint,P[3]);
+      if(k>=3){
+        const orbit=step(.32,.55,t)*(1-step(.67,.88,t));
+        mark(c,"fragments",0,2,147,126,-.78+.77*gather,.78*orbit,P[3]);
+        if(k>=4)mark(c,"flare",-jewel*.30,jewel*.13,20,18,.61,.67*glint,P[2]);
+      }
       // Irregular foil shavings follow an outward curling path, not a screen flash.
       const count=k<3?12:k===5?24:18;
       for(let i=0;i<count;i++){

@@ -31,9 +31,9 @@ export function breakthroughPhase(t) {
 // when approaching its scene; dynamic import is memoized and never fetches art
 // from another origin. A broken drawing cannot hold the underlying game hostage.
 const artists=Object.freeze({
-  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=living-ink-1")],
-  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=realm-cinema-1")],
-  dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=living-ink-1")]
+  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=cloud-atlas-1")],
+  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=cloud-atlas-1")],
+  dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=cloud-atlas-1")]
 });
 const loading=new Map();
 function painter(type) {

@@ -1,0 +1,88 @@
+"""Verify the shipped raster atlas and local style/preload URLs; requires Pillow."""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from hashlib import sha256
+from itertools import product
+from pathlib import Path
+
+from PIL import Image
+
+PUBLIC = Path(__file__).resolve().parents[1] / "public"
+ART = PUBLIC / "assets" / "rework"
+ROOTS = "cloud flame frost mountain heaven star".split()
+PATHS = "orthodox demonic unorthodox".split()
+WORLD = "valley-basin valley-structures valley-shoulder valley-threshold valley-rail far-peaks chamber-wide chamber-tall rush-mat hall-back hall-seal qi-frame qi-fill cultivate-button breakthrough-button".split()
+UI = "sheet command back close history settings notes turn-left turn-right divider plinth root-relic title-seal spirit-stone".split()
+
+
+def case_path(path: Path) -> Path:
+    """Reject case-only spelling errors even on a case-insensitive filesystem."""
+    relative = path.relative_to(PUBLIC)
+    here = PUBLIC
+    for part in relative.parts:
+        if part not in {child.name for child in here.iterdir()}:
+            raise AssertionError(f"Missing or incorrectly cased: {relative}")
+        here /= part
+    return here
+
+
+def verify(name: str, size=None, alpha=False):
+    path = case_path(ART / (name + ".webp"))
+    with Image.open(path) as im:
+        im.load()
+        assert im.format == "WEBP", name
+        if size:
+            assert im.size == size, (name, im.size, size)
+        if alpha:
+            assert "A" in im.getbands(), (name, "alpha channel missing")
+            a = im.getchannel("A")
+            lo, hi = a.getextrema()
+            assert lo < 8 and hi > 215, (name, "not a transparent painted layer", (lo, hi))
+        return im.size, sha256(path.read_bytes()).hexdigest()
+
+
+def main():
+    members = []
+    for screen, suffix in product(("welcome", "character", "roots"), ("", "-tall")):
+        name = "opening/" + screen + suffix
+        (w, h), digest = verify(name)
+        assert (w < h if suffix else w > h) and min(w, h) >= 640, (name, w, h)
+        members.append((name, digest))
+    for path, gender, pose in product(PATHS, ("female", "male"), (*range(8), "sit")):
+        name = f"characters/{path}-{gender}-{pose}"
+        _, digest = verify(name, (576, 648) if pose == "sit" else (512, 768), alpha=True)
+        members.append((name, digest))
+    for name in (*("root-" + r for r in ROOTS), *("path-" + p for p in PATHS)):
+        ident = "sigils/" + name
+        (w, h), digest = verify(ident, alpha=True)
+        assert w == h, (ident, w, h)
+        members.append((ident, digest))
+    for name in UI:
+        ident = "ui/" + name
+        (w, h), digest = verify(ident, alpha=name != "command")
+        if name == "spirit-stone":
+            assert w == h
+        members.append((ident, digest))
+    for name in WORLD:
+        ident = "world/" + name
+        size = (1920, 1080) if name in {"valley-basin", "valley-structures", "valley-shoulder", "valley-threshold", "chamber-wide", "far-peaks"} else None
+        _, digest = verify(ident, size=size, alpha=name in {"valley-structures", "valley-shoulder", "valley-threshold", "chamber-wide", "chamber-tall", "rush-mat"})
+        members.append((ident, digest))
+    for name in ("silk-current", "prism-glint", "suspended-facets", "pearl-petals"):
+        ident = "effects/" + name
+        _, digest = verify(ident, alpha=True)
+        members.append((ident, digest))
+    assert case_path(ART / "effects" / "pigment.js").is_file()
+    hashes = Counter(d for _, d in members)
+    assert not [(n, d) for n, d in members if hashes[d] > 1], "Unexpected identical runtime artwork"
+    for doc in ("index.html", "styles.css", "manifest.webmanifest"):
+        text = (PUBLIC / doc).read_text(encoding="utf-8")
+        for name in re.findall(r'["\'](?:\./)?(assets/[^"\'?#)]+)', text):
+            assert case_path(PUBLIC / name).is_file(), (doc, name)
+    print(f"Verified {len(members)} unique, decodable runtime paintings; static asset URLs passed.")
+
+
+if __name__ == "__main__":
+    main()

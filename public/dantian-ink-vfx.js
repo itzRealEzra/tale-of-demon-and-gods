@@ -1,3 +1,4 @@
+import {mark} from "./assets/rework/effects/pigment.js";
 /* Lower-elixir-field renderer. The current is sampled on a shaded sphere;
  * only the pigment travels. The seat, center, and pearl silhouette never move.
  * ctx: cleared identity-transform Canvas2D; phase: one breath [0,1);
@@ -152,8 +153,17 @@
       ctx.globalAlpha=.80+.20*breath;ctx.drawImage(layer.halo,-64,-64);
       ctx.globalAlpha=1;
       for (let i=0;i<sweeps.length;i++) silk(ctx,sweeps[i],a,layer.varnish);
+      // Two washes breathe out of phase; both are 2π-periodic, including
+      // position, opacity and rotation at the loop boundary. No frame reset.
+      const dye="rgb("+color.vein.join(",")+")";
+      for(let j=0;j<2;j++){
+        const v=a+j*Math.PI, b=.5+.5*Math.sin(v), sign=j?-1:1;
+        mark(ctx,"silk",sign*(9+3*b),-5-2*b,20+4*b,33+5*b,
+          sign*(.52+.14*Math.cos(v))+(j?0:Math.PI),.19+.19*b,dye);
+      }
       pearl(layer,a,n);
       ctx.drawImage(layer.core,-22,-22,44,44);
+      mark(ctx,"pearl",0,0,42,42,-.08+.055*Math.sin(a),.56+.12*breath,"rgb("+color.light.join(",")+")");
       // A few suspended inklings catch light separately, then sink back.
       for(let i=0;i<3;i++){
         const v=a+i*2.12, q=.5+.5*Math.sin(v);

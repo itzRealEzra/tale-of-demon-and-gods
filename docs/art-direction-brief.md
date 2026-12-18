@@ -1,4 +1,6 @@
-# Art direction
+# Archived art direction (December 16)
+
+This records the earlier character refresh. For current production art, see [the painted atlas](painted-atlas.md).
 
 Use the supplied `tmpcmcq81qu.png` as a rendering reference only: smooth, polished anime illustration, soft fabric and skin shading, clean highlights, and layered atmospheric depth. Do not copy its character, card, emblem, or red-gold palette into the game. Keep the world cool white and ash-grey, and keep faction colors specific to their own art.
 

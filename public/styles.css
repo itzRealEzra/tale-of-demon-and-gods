@@ -15,15 +15,15 @@
 
 :root {
   color-scheme: dark;
-  /* Welcome: bone paper, plum blossoms and the traveler's red scarf. */
-  --rice: #f2ecd8;
-  --ink: #423937;
-  --lacquer: #794d46;
-  --glaze: #936259;
-  --chalk: #fff7e8;
-  --gilt: #f1d7ba;
-  --ochre: #c5a492;
-  --accent: #834e44;
+  /* Mineral pigments shared by the new paintings and their interface. */
+  --rice: #f6f0df;
+  --ink: #273f47;
+  --lacquer: #244451;
+  --glaze: #486d72;
+  --chalk: #fff8e6;
+  --gilt: #e9d2a4;
+  --ochre: #ac8152;
+  --accent: #8d493c;
   --body-font: "Noto Serif KR", "Palatino Linotype", Palatino, Georgia, "Apple SD Gothic Neo", "Malgun Gothic", serif;
   --brush-font: "Ma Shan Zheng", "STKaiti", "KaiTi", var(--body-font);
   font-family: var(--body-font);
@@ -78,7 +78,6 @@ body::before {
 :where(h1,h2,h3,h4,h5,h6) { font-family: var(--brush-font); font-weight: 400; }
 button, input { font: inherit; }
 button { color: inherit; }
-.paper-grain { position: fixed; z-index: 5; inset: 0; pointer-events: none; opacity: .075; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E"); mix-blend-mode: multiply; }
 .game-shell { position: relative; z-index: 1; width: 100%; height: var(--app-viewport-height,100dvh); min-height: 320px; padding: max(16px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left)); overflow: hidden; }
 .game-shell[hidden] { display: none; }
 :root[data-game-layout="ios"] .screen-view { touch-action: pan-y; }
@@ -157,19 +156,15 @@ button { color: inherit; }
   text-shadow: 0 1px 3px #211e21ba;
   filter: drop-shadow(0 3px 6px #27232538);
 }
-/* Carry the original plate's brushwork into each glaze. Mask only the
-   paint, never the label, focus ring or touch target. */
+/* The raster plate carries its own edge, pigment and texture. */
 .ink-command::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  --plate: url("./assets/soft-ui/ink-command.svg") center / 100% 100% no-repeat;
-  background: linear-gradient(#17121c17,#17121c30), var(--plate) var(--lacquer);
-  background-blend-mode: normal, luminosity;
-  -webkit-mask: var(--plate);
-  mask: var(--plate);
+  border: 0 solid transparent;
+  border-image: url("./assets/rework/ui/command.webp") 24 182 fill / clamp(6px,1.1vmin,9px) clamp(32px,4.6vmin,48px) / 0 stretch;
 }
 .ink-tool, .turn-control, .hall-back {
   display: inline-grid;
@@ -179,13 +174,12 @@ button { color: inherit; }
   padding: 0;
   appearance: none;
   color: var(--chalk);
-  border: 1px solid #efdec1c9;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 38% 28%,var(--glaze),var(--lacquer) 62%,var(--ink));
-  box-shadow: inset 0 0 6px #eadfc855, 0 2px 7px #29212936;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   transition: filter 160ms ease, scale 160ms ease;
 }
-.ink-tool img { width: 28px; height: 28px; }
+.ink-tool img { width: 40px; height: 40px; object-fit: contain; }
 .screen-view button:disabled { opacity: .58; cursor: wait; }
 @media (hover:hover) {
   :is(.ink-command,.ink-tool,.turn-control,.hall-back):not(:disabled):hover { filter: brightness(1.1) drop-shadow(0 0 10px #f0e3bf7a); scale: 1.03; }
@@ -198,8 +192,8 @@ button { color: inherit; }
   left: var(--left);
 }
 
-/* The two paintings use separate compositions so the traveler survives portrait crops. */
-.welcome-view { background-color: var(--rice); background-image: url("./assets/soft-scenes/welcome.webp"); }
+/* The two courtyard paintings have independent compositions for each orientation. */
+.welcome-view { background-color: var(--rice); background-image: url("./assets/rework/opening/welcome.webp"); }
 .title-brush {
   position: absolute;
   top: max(calc(var(--top) + 42px),23%);
@@ -226,18 +220,19 @@ button { color: inherit; }
 .welcome-notes { position: absolute; z-index: 2; top: var(--top); right: var(--right); }
 .welcome-notes summary { list-style: none; }
 .welcome-notes summary::-webkit-details-marker { display: none; }
-.welcome-notes[open] summary img { content: url("./assets/soft-ui/close.svg"); }
+.welcome-notes[open] summary img { content: url("./assets/rework/ui/close.webp"); }
 .notes-leaf, .root-view .root-dialog {
-  padding: 20px;
-  background:
-    radial-gradient(ellipse at 10% 0,#f7e7cf18,transparent 65%),
-    radial-gradient(ellipse at 90% 110%,#16151c33,transparent 70%),var(--lacquer);
-  border: 1px solid #dac59fbd;
-  box-shadow: inset 0 0 24px #ebdfca18, inset 0 0 0 5px #f4e6cc14, 0 13px 44px #15131c5e;
-  border-radius: 4px;
+  /* Authored parchment, including its painted indigo edge, is nine-sliced
+     to keep corners true on short lists and tall settings panels. */
+  padding: 8px;
+  border: 14px solid transparent;
+  border-image: url("./assets/rework/ui/sheet.webp") 26 38 fill / 14px / 0 stretch;
+  background-color: #f4ead0;
+  background-clip: padding-box;
+  box-shadow: 0 8px 28px #24383842;
   overflow: auto;
   overscroll-behavior: contain;
-  color: var(--chalk);
+  color: #293d43;
   font: 400 14px/1.55 var(--body-font);
 }
 .notes-leaf {
@@ -250,9 +245,9 @@ button { color: inherit; }
 .notes-leaf h2 { font-size: 29px; line-height: 1.1; }
 .notes-leaf ul { margin: 12px 0 0; padding-left: 18px; }
 .notes-leaf li + li { margin-top: 7px; }
-.notes-leaf li::marker { color: var(--gilt); }
+.notes-leaf li::marker { color: #795639; }
 @media (orientation: portrait) {
-  .welcome-view { background-image: url("./assets/soft-scenes/welcome-tall.webp"); }
+  .welcome-view { background-image: url("./assets/rework/opening/welcome-tall.webp"); }
   .title-menu { bottom: max(var(--bottom),6%); }
   .title-brush { left: 50%; font-size: min(16.8vw,11.5dvh,108px); }
   .welcome-continue { width: min(66vw,320px); font-size: clamp(23px,6.8vw,36px); }
@@ -274,9 +269,7 @@ button { color: inherit; }
   color: var(--ink);
   background-color: var(--rice);
   background-image:
-    radial-gradient(ellipse 35% 44% at 15% 49%,#f6efded6,transparent),
-    radial-gradient(ellipse 35% 44% at 85% 49%,#f6efded6,transparent),
-    url("./assets/soft-scenes/character.webp");
+    url("./assets/rework/opening/character.webp");
 }
 .chapter-heading { text-align: center; }
 .chapter-heading h1 {
@@ -340,9 +333,9 @@ button { color: inherit; }
   left: 50%;
   bottom: min(2.0833cqh,3.125cqw);
   width: min(130cqw,110cqh,91vw);
-  aspect-ratio: 860 / 160;
+  aspect-ratio: 1126 / 184;
   translate: -50% 60%;
-  background: url("./assets/soft-scenes/plinth.svg") center / contain no-repeat;
+  background: url("./assets/rework/ui/plinth.webp") center / contain no-repeat;
   pointer-events: none;
 }
 .turn-controls {
@@ -355,7 +348,7 @@ button { color: inherit; }
   background: radial-gradient(ellipse 57% 58%,#f6f1e2f5 44%,transparent 100%);
 }
 .turn-control { flex: 0 0 44px; }
-.turn-control img { width: 32px; height: 32px; }
+.turn-control img { width: 40px; height: 40px; object-fit: contain; }
 .turn-caption {
   font: 600 clamp(12px,1.45vmin,15px)/1.35 var(--body-font);
   text-align: center;
@@ -404,7 +397,7 @@ button { color: inherit; }
 .choice-card img { width: 205%; height: auto; top: -1%; }
 .choice-card { --accent: #61422f; }
 .choice-card .medallion-art { background: radial-gradient(ellipse at 50% 34%,#eee6d2,#a9bbc2); }
-.medallion input:not(:checked) ~ .medallion-art { filter: saturate(.67) opacity(.85); }
+.medallion input:not(:checked) ~ .medallion-art { filter: brightness(.96); }
 .medallion:has(:checked) { color: var(--accent); }
 .medallion input:checked ~ .medallion-art {
   border-color: #f8eac9;
@@ -435,7 +428,7 @@ button { color: inherit; }
   content: "";
   height: clamp(12px,1.4vw,20px);
   margin: 1.7dvh 0;
-  background: url("./assets/soft-ui/ink-divider.svg") center / contain no-repeat;
+  background: url("./assets/rework/ui/divider.webp") center / contain no-repeat;
 }
 .field-label, #character-name {
   display: block;
@@ -478,8 +471,7 @@ button { color: inherit; }
     gap: clamp(8px,1.8dvh,20px);
     padding-bottom: var(--bottom);
     background-image:
-      linear-gradient(0deg,#f4edde 1%,#f4eddee6 26%,transparent 46%),
-      url("./assets/soft-scenes/character-tall.webp");
+      url("./assets/rework/opening/character-tall.webp");
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -529,7 +521,7 @@ button { color: inherit; }
     gap: 8px;
     padding-block: max(8px,env(safe-area-inset-top)) 8px;
     background-size: cover;
-    background-image: linear-gradient(#f4eddea6,#f4eddef5),url("./assets/soft-scenes/character-tall.webp");
+    background-image: linear-gradient(#f4eddea6,#f4eddef5),url("./assets/rework/opening/character-tall.webp");
   }
   .character-view:has(#cultivator-name) :is(.cultivator-display,.step-track,.field-label) { display: none; }
   .character-view:has(#cultivator-name) .chapter-heading { min-height: 44px; display: grid; align-items: center; }
@@ -551,14 +543,25 @@ button { color: inherit; }
   grid-template-rows: auto minmax(0,1fr);
   justify-items: center;
   padding-bottom: max(var(--bottom),4dvh);
-  --paint: url("./assets/soft-scenes/roots.webp");
-  background-color: var(--lacquer);
-  background-image:
-    linear-gradient(0deg,#1f2a35ee 0%,#273842da 22%,transparent 50% 69%,#202f3bca 100%),
-    var(--paint);
-  text-shadow: 0 1px 4px #151f2b,0 0 15px #172632;
+  --paint: url("./assets/rework/opening/roots.webp");
+  background-color: var(--rice);
+  color: var(--ink);
+  background-image: var(--paint);
+  text-shadow: 0 1px 2px #fff8e4, 0 0 9px #fff8e4a6;
 }
-.root-header p { margin-top: 4px; color: var(--gilt); font-size: clamp(12px,1.75vmin,16px); }
+.root-header p { margin-top: 4px; color: #465953; font-size: clamp(12px,1.75vmin,16px); }
+/* Keep small lettering readable where it crosses roof beams or marble.
+   Only the line of type gets a feathered light underpainting, not the scene. */
+.step-track, .medallion > span:last-child, .field-label, #character-name,
+.path-caption, .creation-note, .root-header p {
+  background: linear-gradient(90deg,transparent,#f9f1dfed 12% 88%,transparent);
+  text-shadow: 0 1px 1px #fff9e9,1px 0 2px #fff9e9,-1px 0 2px #fff9e9;
+}
+.step-track, .field-label, #character-name, .root-header p {
+  width: fit-content; max-width: 100%; margin-inline: auto; padding-inline: .7em;
+}
+.medallion > span:last-child, .path-caption, .creation-note { padding-inline: .34em; }
+.root-header p { color: #34463e; }
 .root-toolbar { display: flex; gap: 8px; }
 .root-toolbar [data-action="root-history"], .root-toolbar [data-action="root-settings"] {
   position: absolute;
@@ -594,7 +597,7 @@ button { color: inherit; }
   display: block;
   height: clamp(12px,2.3dvh,22px);
   margin: 0 auto clamp(4px,1dvh,12px);
-  background: url("./assets/soft-ui/ink-divider.svg") center / contain no-repeat;
+  background: url("./assets/rework/ui/divider.webp") center / contain no-repeat;
 }
 .root-grade {
   display: flex;
@@ -602,17 +605,17 @@ button { color: inherit; }
   align-items: center;
   justify-content: center;
   margin-bottom: .22em;
-  color: var(--gilt);
+  color: #664d33;
   font-size: clamp(12px,1.7vmin,16px);
   font-weight: 600;
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-.root-grade span { font-family: Georgia,serif; font-size: 1.2em; letter-spacing: .06em; color: #f4d8a9; }
+.root-grade span { font-family: Georgia,serif; font-size: 1.2em; letter-spacing: .06em; color: #754331; }
 .root-placeholder, .root-name { font: 400 clamp(26px,4.9vmin,54px)/1.05 var(--brush-font); text-wrap: balance; }
-.root-affinity { margin-top: 7px; color: #f3dfbc; font-size: clamp(13px,1.95vmin,17px); }
+.root-affinity { margin-top: 7px; color: #3d5757; font-size: clamp(13px,1.95vmin,17px); }
 .root-description, .kept-stamp { display: block; margin: 5px auto 0; max-width: 38em; text-wrap: balance; font-size: clamp(12px,1.75vmin,16px); }
-.kept-stamp { color: #dfebf3; letter-spacing: .06em; }
+.kept-stamp { color: #375550; letter-spacing: .06em; }
 .root-actions {
   display: flex;
   min-width: 0;
@@ -626,18 +629,18 @@ button { color: inherit; }
   max-width: clamp(188px,28vmin,270px);
   font-size: clamp(18px,3vmin,29px);
 }
-.root-actions [data-action="reroll"]:not(:only-child) { filter: saturate(.4) brightness(.97); }
+.root-actions [data-action="reroll"]:not(:only-child) { filter: brightness(.94); }
 .root-view .root-dialog { text-shadow: none; max-height: calc(100% - var(--top) - var(--bottom)); }
 .root-view .root-dialog::backdrop { background: #141f2b99; }
-.root-view .root-dialog h3 { color: var(--gilt); font-size: 20px; }
-.root-view .root-dialog li { border-color: #d8c28b4f; }
-.root-view .root-dialog small, .root-view .root-odds li > :last-child { color: var(--gilt); }
+.root-view .root-dialog h3 { color: #6f4934; font-size: 20px; }
+.root-view .root-dialog li { border-color: #80694f55; }
+.root-view .root-dialog small, .root-view .root-odds li > :last-child { color: #67513d; }
 .root-view .root-history { max-height: min(42dvh,340px); }
 .root-view .root-history li { min-height: 38px; }
-.root-setting input { width: 19px; height: 19px; accent-color: #cbb48e; }
+.root-setting input { width: 19px; height: 19px; accent-color: #456861; }
 @media (orientation: portrait) {
   .root-view {
-    --paint: url("./assets/soft-scenes/roots-tall.webp");
+    --paint: url("./assets/rework/opening/roots-tall.webp");
     padding-bottom: max(var(--bottom),5dvh);
   }
   .root-panel { gap: clamp(14px,3.2dvh,28px); }
@@ -699,7 +702,7 @@ button { color: inherit; }
   left: 50%;
   width: 100%;
   transform: translate(-50%,-50%);
-  color: var(--chalk);
+  color: var(--ink);
 }
 
 /* Valley: a fixed desktop composition and one shared, pannable iOS plane. */
@@ -732,7 +735,7 @@ button { color: inherit; }
   z-index: -1;
   width: 100%;
   height: var(--rail);
-  background: url("./assets/valley-redraw/valley-rail.webp") center bottom / auto 100% repeat-x;
+  background: url("./assets/rework/world/valley-rail.webp") center bottom / auto 100% repeat-x;
   pointer-events: none;
 }
 .main-game-hud {
@@ -757,7 +760,9 @@ button { color: inherit; }
   position: absolute; z-index: 4; border: 0; border-radius: 2px; min-height: 44px; min-width: 48px; padding: 3px 9px;
   appearance: none; touch-action: manipulation; cursor: pointer; pointer-events: auto;
   font: 500 clamp(12px,1.6vmin,15px)/1.2 var(--body-font);
-  color: #fff4de; background: #292925ce; text-shadow: 0 1px 2px #1f2222;
+  color: #fff4de; background: transparent; text-shadow: 0 1px 2px #1f2222;
+  border: 0 solid transparent;
+  border-image: url("./assets/rework/ui/command.webp") 24 182 fill / 5px 10px / 0 stretch;
 }
 .sound-control:focus-visible,.map-recenter:focus-visible { outline: 2px solid #f4dbaa; outline-offset: -2px; }
 .sound-control:disabled { cursor: default; }
@@ -765,7 +770,7 @@ button { color: inherit; }
 #game:is([data-screen="welcome"],[data-screen="root"]) > .sound-control { right: auto; left: max(8px,env(safe-area-inset-left)); }
 #game[data-screen="root"] > .sound-control { left: calc(max(clamp(10px,2.5vmin,30px),env(safe-area-inset-left)) + 49px); }
 .world-cultivation-bar :is(.sound-control,.map-recenter) {
-  bottom: max(0px,env(safe-area-inset-bottom)); background: transparent;
+  bottom: max(0px,env(safe-area-inset-bottom)); background: transparent; border-image: none;
 }
 .world-cultivation-bar .sound-control { left: max(7px,env(safe-area-inset-left)); }
 .world-cultivation-bar .map-recenter { right: max(7px,env(safe-area-inset-right)); }
@@ -785,9 +790,6 @@ button { color: inherit; }
   .hall-entry:hover img, .hall-command:not(:disabled):hover { filter: brightness(1.12) drop-shadow(0 2px 4px #2b211b75); }
 }
 
-/* The new paintings already carry their own paper texture. Don't place the
-   legacy SVG grain filter over these two scene paintings. */
-body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grain { display: none; }
 /* A single camera moves all three map layers together. */
 .main-game-world {
   position: relative;
@@ -816,7 +818,7 @@ body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grai
   aspect-ratio: 16 / 9;
   translate: calc((100cqw - var(--landscape-width)) * var(--valley-camera)) -50%;
 }
-/* Both portrait and desktop use the same undistorted 1920×1080 coordinate
+/* Both portrait and desktop use the same undistorted 1920Ã—1080 coordinate
    grid. The painted middle/near artwork has real alpha, not clipping masks. */
 :root[data-game-layout="desktop"] .main-game-world { grid-area: 1 / 1 / -1; background: #383d39; }
 :root[data-game-layout="desktop"] .world-landscape {
@@ -836,7 +838,7 @@ body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grai
   width: 100%;
   height: auto;
 }
-.world-plane,.world-ridge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.world-plane,.world-structures,.world-ridge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* The stage ends at the mat. Controls reserve separate real estate below
    it on a 320px phone, a shallow laptop and a full-sized painted desktop. */
 .cultivation-view {
@@ -849,7 +851,7 @@ body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grai
 .hall-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; pointer-events: none; z-index: -2; }
 .cultivation-view::after {
   content: ""; position: absolute; z-index: -1; inset: 0;
-  background: linear-gradient(to bottom,#3b30294d,transparent 22%,transparent 59%,#382b236e 84%,#35271fcc);
+  background: linear-gradient(to bottom,#3b302927,transparent 22%,transparent 64%,#382b2326 84%,#35271f5c);
   pointer-events: none;
 }
 .hall-heading {
@@ -869,7 +871,7 @@ body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grai
 }
 .hall-seat {
   position: absolute; z-index: 1; left: 50%; bottom: var(--seat-floor); width: var(--seat-width);
-  aspect-ratio: 696 / 200; translate: -50% 0; transform-origin: 50% 100%;
+  aspect-ratio: 768 / 300; translate: -50% 0; transform-origin: 50% 100%;
 }
 .hall-mat { display: block; width: 100%; height: auto; }
 /* The complete seated painting is fixed to the mat. Only transparent ink
@@ -915,9 +917,9 @@ body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grai
 #hall-realm { margin: 0; font: 400 clamp(23px,4.3cqmin,34px)/1.1 var(--brush-font); }
 #hall-realm:focus:not(:focus-visible) { outline: none; }
 .qi-gauge { position: relative; display: grid; width: min(95%,322px); height: 24px; place-items: center; isolation: isolate; }
-.qi-gauge::after { position: absolute; z-index: -1; content: ""; inset: 0; border: solid transparent; border-image: url("./assets/hall-redraw/qi-frame.webp") 17 32 fill / 8px 16px / 0 stretch; pointer-events: none; }
+.qi-gauge::after { position: absolute; z-index: -1; content: ""; inset: 0; border: solid transparent; border-image: url("./assets/rework/world/qi-frame.webp") 17 32 fill / 8px 16px / 0 stretch; pointer-events: none; }
 .qi-track { z-index: 0; position: absolute; top: 7px; left: 15px; right: 15px; height: 9px; overflow: hidden; border-radius: 4px; background: #322d2b; }
-.qi-fill { width: 100%; height: 100%; background: url("./assets/hall-redraw/qi-fill.webp") left center / cover no-repeat; clip-path: inset(0 calc(100% - var(--progress,0%)) 0 0); transition: clip-path 230ms ease; }
+.qi-fill { width: 100%; height: 100%; background: url("./assets/rework/world/qi-fill.webp") left center / cover no-repeat; clip-path: inset(0 calc(100% - var(--progress,0%)) 0 0); transition: clip-path 230ms ease; }
 #hall-qi-total { z-index: 1; font: 650 clamp(12px,2cqmin,14px)/1 var(--body-font); color: #fffaec; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #211c19,0 0 4px #211c19,1px 0 #332720,-1px 0 #332720; }
 #hall-rate { margin: 0; color: #fff2d6; font-size: clamp(13px,2.5cqmin,16px); line-height: 1.2; }
 .hall-actions { display: grid; place-items: center; min-height: 44px; }
@@ -926,8 +928,9 @@ body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grai
   border: 0; background: transparent; color: #fff2db;
   font: 400 clamp(19px,3.4cqmin,24px)/1 var(--brush-font); text-shadow: 0 1px 3px #231c17,0 0 5px #352820; cursor: pointer;
 }
-.hall-command::before { content: ""; z-index: -1; position: absolute; inset: 0; border: solid transparent; border-image: url("./assets/hall-redraw/cultivate-button.webp") 24 38 fill / 10px 19px / 0 stretch; }
-.hall-command--break::before { border-image-source: url("./assets/hall-redraw/breakthrough-button.webp"); }
+.hall-command::before { content: ""; z-index: -1; position: absolute; inset: 0; border: solid transparent; border-image: url("./assets/rework/world/cultivate-button.webp") 24 38 fill / 10px 19px / 0 stretch; }
+.hall-command:not(.hall-command--break) { color: #293c41; text-shadow: 0 1px 2px #fff3d7; }
+.hall-command--break::before { border-image-source: url("./assets/rework/world/breakthrough-button.webp"); }
 .hall-command:disabled { cursor: default; filter: saturate(.71); }
 .hall-actions [hidden], .hall-vfx[hidden] { display: none; }
 #hall-passive { color: #ecddc7; font: 400 clamp(19px,3.1cqmin,24px)/1.15 var(--brush-font); }
@@ -943,7 +946,7 @@ body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grai
   .game-shell { min-height: 0; }
 }
 .orientation-required[hidden] { display: none; }
-.orientation-required:not([hidden]) { display: grid; position: relative; z-index: 1; align-content: center; justify-items: center; gap: 10px; width: 100%; height: 100%; padding: max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left)); background: linear-gradient(#553b36c7,#322924e8),url("./assets/soft-scenes/welcome.webp") center / cover no-repeat; text-align: center; }
+.orientation-required:not([hidden]) { display: grid; position: relative; z-index: 1; align-content: center; justify-items: center; gap: 10px; width: 100%; height: 100%; padding: max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left)); background: linear-gradient(#553b36c7,#322924e8),url("./assets/rework/opening/welcome.webp") center / cover no-repeat; text-align: center; }
 .orientation-required__sigil { display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid rgba(230,218,185,.8); border-radius: 50%; color: #e4ddc8; font: 28px/1 var(--body-font); }
 .orientation-required h2 { margin: 3px 0 0; color: var(--chalk); font: 400 clamp(28px,7vw,42px)/1 var(--brush-font); text-shadow: 0 2px 10px #3d302d; }
 .orientation-required p { max-width: 280px; margin: 0; color: var(--rice); font-size: 13px; line-height: 1.45; text-shadow: 0 2px 4px #3d302d; }
@@ -962,7 +965,7 @@ body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grai
 .cultivation-view[data-cinema]::after {
   background-image:
     url("./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1"),
-    linear-gradient(to bottom,#3b30294d,transparent 22%,transparent 59%,#382b236e 84%,#35271fcc);
+    linear-gradient(to bottom,#3b302927,transparent 22%,transparent 64%,#382b2326 84%,#35271f5c);
   background-repeat: no-repeat;
   background-size: 316.6666667% 618.75%, 100% 100%;
   background-position: var(--grade-x,1.2820513%) var(--grade-y,.3012048%), 0 0;
