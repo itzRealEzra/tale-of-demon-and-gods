@@ -20,7 +20,7 @@ export function breakthroughTiming({major=false,success=true,realmIndex=-1,toRea
   return {type:"breakthrough",kind,realm,major,success,fromRealm:realmIndex,
     toRealm:major && success ? toRealmIndex : realmIndex,
     durationMs:!success ? 4800 : major ? 7800 : 4200,
-    revealAt:major && success ? .78 : .75};
+    revealAt:major && success ? .78 : .75,frameRate:ROOT_FRAME_RATE};
 }
 
 // The painted ritual, Hall lighting and intertitles share the visible clock.
@@ -33,7 +33,7 @@ export function breakthroughPhase(t) {
 // from another origin. A broken drawing cannot hold the underlying game hostage.
 const artists=Object.freeze({
   root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=roots-rebuild-5")],
-  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=mountain-chronicle-2")],
+  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=divine-qi-24fps-1")],
   dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-3")]
 });
 const loading=new Map();
@@ -78,7 +78,8 @@ export function newInkPlayback(timing,ctx) {
   const {type}=timing;
   const subject=type==="root" ? timing.id : {
     kind:timing.kind,realm:timing.realm,major:timing.major,success:timing.success,
-    fromRealm:timing.fromRealm,toRealm:timing.toRealm,x:(ctx?.canvas.width||0)/2,y:(ctx?.canvas.height||0)/2
+    fromRealm:timing.fromRealm,toRealm:timing.toRealm,durationMs:timing.durationMs,
+    x:(ctx?.canvas.width||0)/2,y:(ctx?.canvas.height||0)/2
   };
   const p={timing,ctx,subject,entry:ctx?warmInk(type):null,elapsed:0,waited:0,last:null,
     frameAccumulator:0,paintedFrame:false};
@@ -109,8 +110,8 @@ export function nextInkFrame(p,now) {
     enter(p,"painting");
   } else {
     p.elapsed+=dt;
-    if (p.timing.type==="root" && p.paintedFrame) {
-      const frameInterval=1000/(p.timing.frameRate || ROOT_FRAME_RATE);
+    if (p.paintedFrame && p.timing.frameRate) {
+      const frameInterval=1000/p.timing.frameRate;
       if (resumed) p.frameAccumulator=0;
       else {
         p.frameAccumulator+=dt;

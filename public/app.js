@@ -11,9 +11,12 @@ function syncSoundControl() {
   const b=app.querySelector("[data-action='toggle-sound']");
   if (!b) return;
   const on=!audioUnavailable && !(gameAudio?.muted ?? false) && gameAudio?.status==="playing";
-  b.textContent=audioUnavailable ? "No audio" : on ? "Sound on" : gameAudio?.muted ? "Sound off" : gameAudio?.status==="retry" ? "Retry sound" : "Enable sound";
+  const label=audioUnavailable ? "Audio unavailable" : on ? "Mute game sound" : gameAudio?.muted ? "Unmute game sound" : gameAudio?.status==="retry" ? "Retry game sound" : "Enable game sound";
+  b.textContent="";
+  b.dataset.audioState=audioUnavailable ? "unavailable" : on ? "on" : gameAudio?.muted ? "off" : gameAudio?.status==="retry" ? "retry" : "ready";
+  b.setAttribute("aria-label",label);
   b.setAttribute("aria-pressed",String(on));
-  b.title=audioUnavailable ? "Audio unavailable. You can keep playing." : on ? "Mute game sound" : "Enable game sound";
+  b.title=label;
   b.disabled=audioUnavailable || !gameAudio;
 }
 function syncVisualViewportHeight() {
@@ -146,7 +149,7 @@ function portraitKey() {
   return state.path + "-" + state.gender;
 }
 function portraitPath(path = state.path, gender = state.gender) {
-  return CHARACTERS + path + "-" + gender + ".webp?v=portrait-rebuild-2";
+  return CHARACTERS + path + "-" + gender + ".webp?v=front-facing-r4";
 }
 
 function portraitAlt() {
@@ -167,6 +170,7 @@ function render() {
       getComputedStyle(app).getPropertyValue("--lacquer").trim();
   }
   app.dataset.path = state.path;
+  app.dataset.gender = state.gender;
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
   else if (state.screen === "character") app.innerHTML = renderCharacter();
   else if (state.screen === "main") app.innerHTML = renderMain();
@@ -183,18 +187,37 @@ function sceneArt(scene) {
   return SCENES + scene + (iosGame ? "-tall" : "") + ".webp?v=chronicle-2";
 }
 
-// Warm only the next scene so slow image decodes don't leave an empty stage.
+const warmedArtwork = new Map();
+// Start every playable scene's image requests at boot; keep decoded images alive
+// so opening a panel later does not trigger its first visible fetch.
 function warmArt(paths) {
-  for (const src of paths) {
+  const jobs = [];
+  for (const src of new Set(paths)) {
+    const existing = warmedArtwork.get(src);
+    if (existing) { jobs.push(existing.ready); continue; }
     const art = new Image();
+    art.decoding = "async";
     art.fetchPriority = "low";
+    let settle;
+    const ready = new Promise(resolve => { settle = resolve; });
+    const finish = async success => {
+      const record = warmedArtwork.get(src);
+      if (!record || record.settled) return;
+      record.settled = true;
+      if (success && typeof art.decode === "function") {
+        try { await art.decode(); } catch { /* A loaded image may already be decoded. */ }
+      }
+      settle(success);
+    };
+    warmedArtwork.set(src, { art, ready, settled: false });
+    art.onload = () => { void finish(true); };
+    art.onerror = () => { void finish(false); };
     art.src = src;
+    if (art.complete) void finish(Boolean(art.naturalWidth));
+    jobs.push(ready);
   }
+  return Promise.all(jobs);
 }
-
-window.addEventListener("load", () => {
-  warmArt([sceneArt("character"), portraitPath("orthodox", "female"), portraitPath("orthodox", "male")]);
-}, { once: true });
 
 function renderWelcome() {
   return `
@@ -324,7 +347,10 @@ function renderPathPanel() {
 }
 
 function rootArt(root) {
-  return "./assets/roots/" + root.id + "-showcase.webp?v=roots-rebuild-2";
+  return "./assets/roots/" + root.id + "-showcase.webp?v=roots-front-art-1";
+}
+function rootThumb(root) {
+  return "./assets/roots/" + root.id + "-icon.webp?v=roots-front-art-1";
 }
 
 function rootRank(root) {
@@ -398,7 +424,7 @@ const valleyRail = WORLD+"valley-rail.webp?v=chronicle-2";
 const hallSeal = WORLD+"hall-seal.webp?v=chronicle-2";
 // The Valley holds no interactive buildings: its only doorway is the HUD seal.
 
-const spiritStoneArt = INK + "spirit-stone.webp?v=chronicle-2";
+const spiritStoneArt = "./assets/ui/spirit-stones-celadon.png?v=valley-ui-3";
 const marketPlaqueArt = WORLD + "market-plaque.webp?v=market-1";
 const MARKET_PELLET_PRICE = 1;
 const MARKET_PELLET_QI = 25;
@@ -428,14 +454,14 @@ let hallEligible = false;
 let hallPaintKey = "";
 
 function meditationPose() {
-  return MEDITATION_CHARACTERS + portraitKey() + "-sit.webp?v=chronicle-2";
+  return MEDITATION_CHARACTERS + portraitKey() + "-sit.webp?v=front-facing-r4";
 }
 
 // Measured on each original 576 x 648 seated painting, not the viewport.
 const lowerBelly = Object.freeze({
-  "orthodox-female":[296,450], "orthodox-male":[293,447],
-  "demonic-female":[284,454], "demonic-male":[284,475],
-  "unorthodox-female":[281,448], "unorthodox-male":[280,453]
+  "orthodox-female":[288,374], "orthodox-male":[288,363],
+  "demonic-female":[288,378], "demonic-male":[288,373],
+  "unorthodox-female":[288,371], "unorthodox-male":[288,365]
 });
 function renderCultivation() {
   hallPaintKey = "";
@@ -789,9 +815,10 @@ function renderMain() {
   return `
     <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
       <header class="main-game-hud">
-        <div class="main-game-hud__stones" role="group" aria-label="Spirit Stones">
+        <div class="main-game-hud__stones" role="group" aria-label="Spirit Stones: ${state.spiritStones}">
           <img class="main-game-hud__stone-icon" src="${spiritStoneArt}" alt="">
-          <span class="main-game-hud__balance"><span aria-hidden="true">: </span><strong data-hud-stones>${state.spiritStones}</strong></span>
+          <span class="main-game-hud__label">Spirit Stones</span>
+          <strong class="main-game-hud__balance" data-hud-stones>${state.spiritStones}</strong>
         </div>
       </header>
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
@@ -827,6 +854,42 @@ function renderMain() {
     </section>`;
 }
 
+function preloadRuntimeArtwork() {
+  const pathIds=Object.keys(PATHS), genders=["female","male"];
+  const uiAssets=["back","close","command","divider","history","notes","plinth","root-relic","settings","sheet","spirit-stone","title-seal"];
+  const worldAssets=["breakthrough-button","cultivate-button","far-peaks","hall-back","hall-seal","market-plaque","qi-fill","qi-frame","rush-mat"];
+  const sequences=["failure-foundation","failure-mortal","failure-refinement","major-foundation","major-mortal","major-refinement","minor-foundation","minor-mortal","minor-refinement","root-cloud","root-flame","root-frost","root-heaven","root-mountain","root-star"];
+  const paths=[
+    ...["welcome","character","roots"].flatMap(scene=>[
+      SCENES+scene+".webp?v=chronicle-2",SCENES+scene+"-tall.webp?v=chronicle-2"
+    ]),
+    ...pathIds.flatMap(path=>genders.flatMap(gender=>[
+      portraitPath(path,gender),MEDITATION_CHARACTERS+path+"-"+gender+"-sit.webp?v=front-facing-r4"
+    ])),
+    ...pathIds.map(path=>EMBLEMS+"path-"+path+".webp?v=chronicle-2"),
+    ...ROOT_POOL.flatMap(root=>[
+      rootArt(root),rootThumb(root),"./assets/roots/"+root.id+"-chip.webp?v=roots-front-art-1"
+    ]),
+    ...uiAssets.map(name=>INK+name+".webp?v=chronicle-2"),
+    ...worldAssets.map(name=>WORLD+name+".webp?v="+(name==="market-plaque"?"market-1":"chronicle-2")),
+    overview,valleyArchitecture,...Object.values(valleyRidges),valleyRail,hallSeal,marketPlaqueArt,
+    hallBackdrop,hallBackground,hallMat,
+    "./assets/ui/main-top-hud.webp?v=valley-ui-2",
+    "./assets/ui/main-bottom-hud.webp?v=valley-ui-2",
+    spiritStoneArt,
+    "./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1",
+    "./assets/valley/main-bg.png",
+    ...["qi-orb-sheet","ink-wash-sheet","radiance-sheet"].map(name=>"./assets/root-vfx/"+name+".webp?v=roots-rebuild-2"),
+    "./assets/rework/effects/divine-qi-loop.webp?v=divine-loop-1",
+    ...["pearl-petals","prism-glint","silk-current","suspended-facets"].map(name=>"./assets/rework/effects/"+name+".webp"),
+    ...sequences.map(name=>"./assets/rework/effects/cel-sequences/"+name+".webp")
+  ];
+  void warmArt(paths);
+  void warmInk("root").ready.then(()=>globalThis.RootInkVfx?.warm());
+  void warmInk("breakthrough").ready.then(()=>globalThis.BreakthroughSolar?.warm());
+  void warmInk("dantian").ready;
+}
+
 function showGameDialog(dialog, trigger) {
   dialogOpener = trigger;
   dialog.addEventListener("close", () => {
@@ -839,6 +902,8 @@ function showGameDialog(dialog, trigger) {
 function syncSpiritStoneBalance() {
   const balance = app.querySelector("[data-hud-stones]");
   if (balance) balance.textContent = String(state.spiritStones);
+  const hud = app.querySelector(".main-game-hud__stones");
+  if (hud) hud.setAttribute("aria-label", "Spirit Stones: " + state.spiritStones);
   const marketBalance = app.querySelector("[data-market-stones]");
   if (marketBalance) marketBalance.textContent = String(state.spiritStones);
   const requirement = app.querySelector("#market-requirement");
@@ -962,12 +1027,12 @@ function openRootDialog(kind, trigger) {
   const contents = {
     history: () => `<h2 id="root-dialog-title">Roll History</h2>
       ${state.history.length ? `<ol class="root-history" tabindex="0" aria-label="Previous rolls">${state.history.map(({ root, number }) => `
-        <li><img src="${rootArt(root)}" alt=""><span>${root.name}<small>${root.grade}</small></span><span>#${number}</span></li>`).join("")}</ol>`
+        <li><img src="${rootThumb(root)}" alt=""><span>${root.name}<small>${root.grade}</small></span><span>#${number}</span></li>`).join("")}</ol>`
         : "<p>Your rolls will appear here.</p>"}`,
     settings: () => `<h2 id="root-dialog-title">Roll Settings</h2>
       <label class="root-setting"><input type="checkbox" name="skip-root-reveal" ${state.skipReveal ? "checked" : ""}> Skip roll animation</label>
       <h3>Shared pool odds</h3>
-      <ul class="root-history root-odds" tabindex="0" aria-label="Root odds">${ROOT_POOL.map((root) => `<li><img src="${rootArt(root)}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
+      <ul class="root-history root-odds" tabindex="0" aria-label="Root odds">${ROOT_POOL.map((root) => `<li><img src="${rootThumb(root)}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
   };
   dialog.innerHTML = `<form method="dialog"><button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.webp?v=chronicle-2" alt=""></button></form>${contents[kind]()}`;
   showGameDialog(dialog, trigger);
@@ -1097,6 +1162,7 @@ function updateCharacterPreview() {
   const path = PATHS[state.path];
   portrait.src = portraitPath();
   portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes";
+  app.dataset.gender = state.gender;
   if (state.characterStep === "path") document.querySelector(".path-caption").textContent = path.tone;
   app.dataset.path = state.path;
 }
@@ -1422,6 +1488,7 @@ app.addEventListener("error", event => {
   }
 }, true);
 render();
+preloadRuntimeArtwork();
 syncGameOrientation();
 import("./game-audio.js?v=soundscape-2").then(module=>{
   gameAudio=module.gameAudio;

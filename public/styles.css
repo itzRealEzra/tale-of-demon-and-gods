@@ -495,7 +495,7 @@ button { color: inherit; }
   .chapter-heading h1 { font-size: clamp(23px,7.4vw,50px); }
   .step-track { margin-top: 5px; font-size: clamp(10px,2.7vw,14px); }
   .cultivator-display { grid-area: 2 / 1; padding: 0 0 1%; }
-  .portrait-stage { width: min(76%,43dvh); }
+  .portrait-stage { width: min(96%,55dvh); }
   .choice-fieldset { grid-area: 3 / 1; }
   .choice-row, .path-options { display: flex; gap: 0; }
   .medallion {
@@ -515,6 +515,9 @@ button { color: inherit; }
   .creation-note { margin-top: .2em; }
   .field-error:not(:empty) { margin-top: 3px; }
 }
+@media (orientation: portrait) {
+  #game[data-screen="character"][data-gender="female"] .portrait-stage { width: min(100%,58dvh); }
+}
 @media (orientation: landscape) and (max-height: 520px) {
   .step-track { margin-top: 3px; }
   .path-options { gap: 9px; }
@@ -523,6 +526,9 @@ button { color: inherit; }
   .inscription::before, .inscription::after { margin: 6px 0; }
   .name-line { margin-top: 7px; }
   .character-view { padding-bottom: var(--bottom); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #game[data-screen="character"][data-gender="female"] .portrait-stage { width: min(100%,62dvh); }
 }
 
 /* A keyboard shrinks visualViewport, but this is still the phone's
@@ -742,7 +748,7 @@ button { color: inherit; }
   align-items: center;
   grid-template-columns: max-content;
   padding-inline: max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right));
-  background: var(--lacquer);
+  background: transparent;
   isolation: isolate;
 }
 .main-game-hud::before, .world-cultivation-bar::before {
@@ -751,7 +757,7 @@ button { color: inherit; }
   z-index: -1;
   width: 100%;
   height: var(--rail);
-  background: url("./assets/rework/world/valley-rail.webp?v=chronicle-2") center bottom / auto 100% repeat-x;
+  background: url("./assets/ui/main-top-hud.webp?v=valley-ui-2") center / 100% 100% no-repeat;
   pointer-events: none;
 }
 .main-game-hud {
@@ -760,9 +766,10 @@ button { color: inherit; }
   grid-template-rows: var(--rail);
 }
 .main-game-hud::before { bottom: 0; left: 0; right: 0; }
-.main-game-hud__stones { display: flex; align-items: center; gap: 5px; }
-.main-game-hud__balance { font-size: clamp(15px,1.5vw,18px); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.main-game-hud__stone-icon { display: block; width: clamp(30px,4.5vmin,38px); aspect-ratio: 1; }
+.main-game-hud__stones { display: flex; align-items: center; gap: 8px; color: #f8f7eb; text-shadow: 0 1px 3px #142324; }
+.main-game-hud__label { font: 600 clamp(11px,1.05vw,14px)/1 var(--body-font); letter-spacing: .025em; }
+.main-game-hud__balance { font-size: clamp(17px,1.7vw,21px); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.main-game-hud__stone-icon { display: block; width: clamp(30px,4.5vmin,38px); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 1px 2px #101b1d); }
 /* Full-bleed tiled paint. The seal stays at the screen's midpoint even when
    the map is at an edge or either utility has a longer accessible name. */
 .world-cultivation-bar {
@@ -771,17 +778,34 @@ button { color: inherit; }
   padding: 0 0 env(safe-area-inset-bottom); grid-template-columns: 1fr;
   pointer-events: none;
 }
-.world-cultivation-bar::before { inset: 0; height: 100%; transform: scaleY(-1); }
+.world-cultivation-bar::before {
+  inset: 0; height: 100%; transform: none;
+  background-image: url("./assets/ui/main-bottom-hud.webp?v=valley-ui-2");
+  background-position: center; background-size: 100% 100%; background-repeat: no-repeat;
+}
 .sound-control,.map-recenter {
   position: absolute; z-index: 4; border: 0; border-radius: 2px; min-height: 44px; min-width: 48px; padding: 3px 9px;
   appearance: none; touch-action: manipulation; cursor: pointer; pointer-events: auto;
   font: 500 clamp(12px,1.6vmin,15px)/1.2 var(--body-font);
-  color: #fff4de; background: transparent; text-shadow: 0 1px 2px #1f2222;
+  color: #f7f7ed; background: transparent; text-shadow: 0 1px 2px #1f2222;
   border: 0 solid transparent;
   border-image: url("./assets/rework/ui/command.webp?v=chronicle-2") 24 182 fill / 5px 10px / 0 stretch;
 }
 .sound-control:focus-visible,.map-recenter:focus-visible { outline: 2px solid #f4dbaa; outline-offset: -2px; }
 .sound-control:disabled { cursor: default; }
+.sound-control { display: grid; place-items: center; width: 44px; min-width: 44px; padding: 0; border-image: none; }
+.sound-control::before {
+  content: ""; display: block; width: 19px; height: 19px; background: currentColor;
+  clip-path: polygon(0 34%,32% 34%,75% 0,75% 100%,32% 66%,0 66%);
+}
+.sound-control::after {
+  content: ""; position: absolute; width: 10px; height: 16px; margin-left: 14px;
+  border-right: 2px solid currentColor; border-radius: 0 80% 80% 0;
+}
+.sound-control[data-audio-state="off"]::after,.sound-control[data-audio-state="unavailable"]::after {
+  width: 15px; height: 2px; margin: 0 0 0 9px; border: 0; border-radius: 1px;
+  background: currentColor; transform: rotate(45deg); box-shadow: 0 0 0 1px #26393a;
+}
 #game > .sound-control { right: max(8px,env(safe-area-inset-right)); top: max(8px,env(safe-area-inset-top)); }
 #game:is([data-screen="welcome"],[data-screen="root"]) > .sound-control { right: auto; left: max(8px,env(safe-area-inset-left)); }
 #game[data-screen="root"] > .sound-control { left: calc(max(clamp(10px,2.5vmin,30px),env(safe-area-inset-left)) + 49px); }
@@ -808,8 +832,9 @@ button { color: inherit; }
   top: 31%;
   z-index: 1;
   display: block;
-  width: clamp(48px,4.6vw,88px);
-  height: clamp(96px,22dvh,220px);
+  width: clamp(48px,3.8vw,74px);
+  height: auto;
+  aspect-ratio: 316 / 800;
   padding: 0;
   translate: -50% 0;
   appearance: none;
@@ -860,7 +885,7 @@ button { color: inherit; }
    grid. The painted middle/near artwork has real alpha, not clipping masks. */
 :root[data-game-layout="desktop"] .main-game-world { grid-area: 1 / 1 / -1; background: #383d39; }
 :root[data-game-layout="desktop"] .world-landscape {
-  --landscape-width: min(100cqw,calc(100cqh * 16 / 9));
+  --landscape-width: max(100cqw,calc(100cqh * 16 / 9));
   left: 50%; translate: -50% -50%;
 }
 .world-landscape > [data-layer] {

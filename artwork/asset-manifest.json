@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-16",
+  "generated": "2026-12-19",
   "provenance": "Visual refresh: six transparent adult cultivators, three smooth-rendered vertical faction banners, and one cool-white mountain scene generated with the built-in image generation tool. The user-provided tmpcmcq81qu.png supplies the favicon and iOS icon. The reference image guides rendering finish only; its subject, emblem, and red-gold palette are not copied into game assets. See prompts.md.",
   "art_direction": "../docs/art-direction-brief.md",
   "assets": [
@@ -226,6 +226,62 @@
         "../public/assets/rework/world/valley-basin.webp",
         "../public/assets/rework/world/valley-structures.webp"
       ]
+    },
+    {
+      "id": "front-facing-cultivators-r2",
+      "source": [
+        "source/character-variants/character-front-standing-r2.png",
+        "source/character-variants/female-standing-front-r2.png"
+      ],
+      "web": "../public/assets/cultivators/{orthodox,demonic,unorthodox}-{male,female}.webp",
+      "source_dimensions": ["1536x1024", "2172x724"],
+      "web_dimensions": "1024x1536 per transparent sprite",
+      "format": "WebP quality 94 with alpha",
+      "variants": 6,
+      "pose": "front-facing full-body standing; female set has adult feminine proportions, open neckline and thigh-slit faction robes",
+      "usage": "character creation preview and selected identity",
+      "source_kind": "built-in image generation; isolated from the 3-column source atlases",
+      "style_reference": ["../tmpcmcq81qu.png", "../art-style"]
+    },
+    {
+      "id": "front-facing-meditation-cultivators-r2",
+      "source": [
+        "source/character-variants/character-front-seated-r2.png",
+        "source/character-variants/female-seated-front-r2.png"
+      ],
+      "web": "../public/assets/rework/characters/{orthodox,demonic,unorthodox}-{male,female}-sit.webp",
+      "source_dimensions": ["1536x1024", "2172x724"],
+      "web_dimensions": "576x648 per transparent sprite",
+      "format": "WebP quality 94 with alpha",
+      "variants": 6,
+      "pose": "front-facing cross-legged meditation, matched faction robes and portrait identity",
+      "usage": "Inner Hall; dantian origin is registered to the lower abdomen",
+      "source_kind": "built-in image generation; isolated from the 3-column source atlases",
+      "style_reference": ["../tmpcmcq81qu.png", "../art-style"]
+    },
+    {
+      "id": "spiritual-root-emblem-atlas-r1",
+      "source": "source/spiritual-roots/root-emblem-atlas-r1.png",
+      "web": "../public/assets/roots/{cloud,flame,frost,mountain,heaven,star}-{showcase,icon,chip}.webp",
+      "source_dimensions": "1536x1024",
+      "web_dimensions": "512, 192 and 64px variants per root",
+      "format": "WebP with alpha",
+      "variants": 18,
+      "usage": "spiritual-root reveal, history and odds list",
+      "source_kind": "built-in image generation; 3x2 spirit-emblem atlas",
+      "style_reference": ["../art-style", "../tmpcmcq81qu.png"]
+    },
+    {
+      "id": "divine-qi-loop-24-cel",
+      "source": "source/breakthrough-vfx/divine-qi-loop-6x4.png",
+      "web": "../public/assets/rework/effects/divine-qi-loop.webp",
+      "source_dimensions": "1536x1024",
+      "web_dimensions": "1536x1024; 24 transparent 256x256 cells arranged 6x4",
+      "format": "lossless WebP alpha atlas; near-zero background alpha removed",
+      "animation": "one-second 24fps loop, repeated under the breakthrough cel sequence",
+      "usage": "divine rolling qi pearl and ink aura beneath the Hall breakthrough cels",
+      "source_kind": "built-in image generation; original sprite sheet",
+      "style_reference": ["../art-style", "../tmpcmcq81qu.png"]
     }
   ]
 }

@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 PROJECT = Path(__file__).resolve().parents[1]
 SOURCE = PROJECT / "artwork" / "source" / "root-vfx"
+ROOT_SOURCE = PROJECT / "artwork" / "source" / "spiritual-roots"
 ROOT_OUTPUT = PROJECT / "public" / "assets" / "roots"
 VFX_OUTPUT = PROJECT / "public" / "assets" / "root-vfx"
 ROOTS = ("cloud", "flame", "frost", "mountain", "heaven", "star")
@@ -84,14 +85,15 @@ def root_crop(source: Image.Image, bounds: tuple[int, int, int, int]) -> Image.I
 
 def write_root(stem: str, source: Image.Image) -> None:
     ROOT_OUTPUT.mkdir(parents=True, exist_ok=True)
-    source.save(SOURCE / f"{stem}-emblem-rebuild.png", compress_level=3)
+    ROOT_SOURCE.mkdir(parents=True, exist_ok=True)
+    source.save(ROOT_SOURCE / f"{stem}-emblem-rebuild.png", compress_level=3)
     for variant, size in ROOT_SIZES.items():
         asset = source.resize((size, size), Image.Resampling.LANCZOS)
         asset.save(ROOT_OUTPUT / f"{stem}-{variant}.webp", lossless=True, method=6, exact=True)
 
 
 def build_emblems() -> None:
-    atlas_path = SOURCE / "root-seals-six-atlas.png"
+    atlas_path = ROOT_SOURCE / "root-emblem-atlas-r1.png"
     atlas = Image.open(atlas_path).convert("RGBA")
     if atlas.width % 3 or atlas.height % 2:
         raise ValueError(f"Root seal atlas must be a 3 x 2 grid: {atlas.size}")
