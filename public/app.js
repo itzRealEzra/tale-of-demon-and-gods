@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-1";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=roots-rebuild-4";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=roots-rebuild-5";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;

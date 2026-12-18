@@ -3,13 +3,14 @@ const ROOTS = Object.freeze({
   cloud:["Common",3450,.83], flame:["Uncommon",3650,.83], frost:["Rare",3750,.84],
   mountain:["Epic",3900,.84], heaven:["Heavenly",4200,.85], star:["Mythic",4450,.86]
 });
+const ROOT_FRAME_RATE = 24;
 const realmNames = {mortal:"Mortal",refinement:"Qi Refinement",foundation:"Foundation Establishment"};
 
 export function rootRitualTiming(root) {
   const key=String(root?.id || root?.grade || root || "").toLowerCase();
   const id=Object.keys(ROOTS).find(id=>id===key || ROOTS[id][0].toLowerCase()===key) || "cloud";
   const [,durationMs,revealAt]=ROOTS[id];
-  return {type:"root",id,durationMs,revealAt};
+  return {type:"root",id,durationMs,revealAt,frameRate:ROOT_FRAME_RATE};
 }
 export function realmBand(index) {return index<0?"mortal":index===0?"refinement":"foundation";}
 export function breakthroughTiming({major=false,success=true,realmIndex=-1,toRealmIndex=realmIndex}={}) {
@@ -31,7 +32,7 @@ export function breakthroughPhase(t) {
 // when approaching its scene; dynamic import is memoized and never fetches art
 // from another origin. A broken drawing cannot hold the underlying game hostage.
 const artists=Object.freeze({
-  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=roots-rebuild-4")],
+  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=roots-rebuild-5")],
   breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=mountain-chronicle-2")],
   dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-2")]
 });
@@ -79,7 +80,8 @@ export function newInkPlayback(timing,ctx) {
     kind:timing.kind,realm:timing.realm,major:timing.major,success:timing.success,
     fromRealm:timing.fromRealm,toRealm:timing.toRealm,x:(ctx?.canvas.width||0)/2,y:(ctx?.canvas.height||0)/2
   };
-  const p={timing,ctx,subject,entry:ctx?warmInk(type):null,elapsed:0,waited:0,last:null};
+  const p={timing,ctx,subject,entry:ctx?warmInk(type):null,elapsed:0,waited:0,last:null,
+    frameAccumulator:0,paintedFrame:false};
   enter(p,"waiting");
   return p;
 }
@@ -104,13 +106,22 @@ export function nextInkFrame(p,now) {
     } else p.warmWait+=dt;
     if (!p.warmDone && p.warmWait<500) return -1;
     enter(p,"painting");
-  } else p.elapsed+=dt;
+  } else {
+    p.elapsed+=dt;
+    if (p.timing.type==="root" && p.paintedFrame) {
+      const frameInterval=1000/(p.timing.frameRate || ROOT_FRAME_RATE);
+      p.frameAccumulator+=dt;
+      if (p.frameAccumulator < frameInterval) return -1;
+      p.frameAccumulator%=frameInterval;
+    }
+  }
   const phase=Math.min(1,p.elapsed/p.timing.durationMs);
   try {paint(p.ctx,p.artist,phase,p.subject);}
   catch (error) {
     console.error("Ink ritual renderer failed; skipping its paint layer.", error);
     enter(p,"fallback");return 1;
   }
+  p.paintedFrame=true;
   return phase;
 }
 
