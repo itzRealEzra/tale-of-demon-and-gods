@@ -1,22 +1,34 @@
-"""Run from anywhere: python scripts/test-solar-art.py (requires Pillow + Node).
+"""Run from anywhere: python scripts/test-solar-art.py (requires Pillow).
 Checks the actual WebP bytes and authored grid, not CSS or an animated mock.
 """
 from __future__ import annotations
 
 import hashlib
-import json
 import statistics
-import subprocess
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageStat
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "public" / "assets" / "solar-ink"
-SCORES = json.loads(subprocess.check_output([
-    "node", "--input-type=module", "-e",
-    "import {RITUAL_FILMS as f} from './public/root-ritual.js'; console.log(JSON.stringify(f));"
-], cwd=ROOT, text=True))
+# Archive metadata for the retained cel sheets; the live client now draws
+# continuously, without loading these sheets or needing their grid geometry.
+SCORES = [
+    dict(film=name, cols=cols, rows=rows, frames=frames, cell=cell, durationMs=duration)
+    for name, cols, rows, frames, cell, duration in [
+        ("root-ordinary", 12, 11, 132, 176, 2200),
+        ("root-epic", 12, 12, 144, 176, 2400),
+        ("root-heavenly", 15, 11, 165, 176, 2750),
+        ("root-mythic", 14, 14, 183, 176, 3050),
+        ("bt-minor", 10, 10, 96, 192, 1600),
+        ("bt-major", 12, 12, 144, 192, 2400),
+        ("bt-major-foundation", 12, 12, 144, 192, 2400),
+        ("bt-failure", 10, 10, 84, 192, 1400),
+        ("bt-failure-green", 10, 10, 84, 192, 1400),
+        ("dantian-mortal", 12, 10, 120, 96, 2000),
+        ("dantian-refinement", 12, 10, 120, 96, 2000),
+    ]
+]
 
 
 def pixel_delta(a, b):
@@ -64,5 +76,5 @@ def check_score(s):
 
 
 if __name__ == "__main__":
-    for spec in SCORES.values():
+    for spec in SCORES:
         check_score(spec)

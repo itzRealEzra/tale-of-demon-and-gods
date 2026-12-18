@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-1";
-import { rootRitualTiming, breakthroughTiming, warmRitual, newInkPlayback, nextInkFrame, realmBand, dantianTiming, ritualArtUrl, mountDantian } from "./root-ritual.js?v=solar-cels-1";
+import { rootRitualTiming, breakthroughTiming, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=living-ink-1";
 
 function syncVisualViewportHeight() {
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -111,7 +111,7 @@ function prepareRollArt() {
   if (preparedRollArt) return;
   preparedRollArt = true;
   warmArt([sceneArt("roots"), INK + "root-relic.svg"]);
-  if (!reducedMotion.matches && !state.skipReveal) warmRitual(rootRitualTiming("cloud"));
+  if (!reducedMotion.matches && !state.skipReveal) warmInk("root");
   for (const root of ROOT_POOL) {
     const showcase = new Image();
     showcase.src = rootArt(root);
@@ -223,7 +223,8 @@ function renderWelcome() {
           <h2 id="notes-title">Patch Notes</h2>
           <ul>
             <li>Choose your gender and cultivation path.</li>
-            <li>Roll one spiritual root at a time. Rerolls are free until you keep one.</li>
+            <li>Reroll freely until you keep a root. Each of the six roots now has its own reveal.</li>
+            <li>In the Inner Hall, watch qi gather at your Dantian and radiate outward on a breakthrough.</li>
           </ul>
         </div>
       </details>
@@ -470,8 +471,7 @@ function renderCultivation() {
             <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
               alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
             <div class="hall-origin" aria-hidden="true">
-              <span class="hall-dantian" data-mode="still" data-realm="${band}">
-                <img class="dantian-still" src="${ritualArtUrl(dantianTiming(band).film+"-still")}" alt="" width="96" height="96" draggable="false">
+              <span class="hall-dantian" data-mode="fallback" data-realm="${band}">
                 <canvas class="dantian-loop" width="96" height="96" hidden></canvas>
               </span>
               <canvas class="hall-vfx" width="384" height="384" hidden></canvas>
@@ -569,6 +569,8 @@ function showValley(returning = false) {
   const target = returning ? app.querySelector("[data-action='enter-hall']") : world;
   restoreScreenFocus(target);
   if (!returning) {
+    warmInk("dantian");
+    if (!reducedMotion.matches) warmInk("breakthrough");
     warmArt([meditationPose(), hallBackground, hallMat, INK + "hall-back.svg?v=palette-1",
       ...["qi-frame", "qi-fill", "cultivate-button", "breakthrough-button"].map(id => HALL_UI + id + ".svg")]);
   }
@@ -586,20 +588,9 @@ function enterHall() {
   hallEligible = cultivation.snapshot().canBreakthrough;
   const returningOutcome = hallDeferredOutcome;
   hallDeferredOutcome = "";
-  warmHallRituals();
   syncHallVisibility();
   restoreScreenFocus(app.querySelector(".hall-back"));
   announce("Inner Hall. " + (returningOutcome || state.name + " is meditating."));
-}
-
-// Only anticipate the next reachable kind. A new character spends time on
-// the mat before the first breakthrough; no Hall atlas delays Welcome.
-function warmHallRituals() {
-  if (reducedMotion.matches || !cultivation || state.screen !== "cultivation") return;
-  const snap = cultivation.snapshot();
-  if (snap.required === null) return;
-  warmRitual(breakthroughTiming({major:snap.kind === "major",success:true,realmIndex:snap.realmIndex}));
-  if (snap.started) warmRitual(breakthroughTiming({success:false,realmIndex:snap.realmIndex}));
 }
 
 function speakHallOutcome() {
@@ -626,7 +617,6 @@ function finishHallFx(fx, leaving = false) {
   fx.owner.finish(fx.event.id);
   if (!leaving && fx.owner === cultivation && state.screen === "cultivation") {
     syncHallPanel(true);
-    warmHallRituals();
   }
 }
 
@@ -674,7 +664,6 @@ function stopHall() {
 function beginCultivating() {
   if (state.screen !== "cultivation" || !cultivation?.start()) return;
   hallResult = "";
-  warmHallRituals();
   syncHallVisibility();
   restoreScreenFocus(app.querySelector("#hall-realm"));
   announce("Cultivation begun. Qi will continue to gather throughout this session.");
@@ -871,8 +860,8 @@ function paintRoll(attempt, now) {
     attempt.frame = requestAnimationFrame(attempt.tick);
     return;
   }
-  // During a normal painting, the emblem opens on its authored cue. A slow
-  // or failed sheet reveals the already-rolled result above without a second wait.
+  // The revealed emblem stays registered with the painting as it opens.
+  // An unavailable renderer settles the already-rolled result above.
   const reveal = attempt.timing.revealAt;
   const phase = Math.min(1, Math.max(0, (t - reveal) / .17));
   attempt.waitArt.style.opacity = Math.max(0, 1 - t / .18);

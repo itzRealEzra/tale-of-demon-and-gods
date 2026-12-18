@@ -895,16 +895,19 @@ button { color: inherit; }
   height: auto;
 }
 .hall-dantian { display: block; z-index: 1; width: clamp(28px,calc(var(--seat-width) * .18),76px); }
-.hall-dantian img, .hall-dantian canvas { position: absolute; inset: 0; display: block; height: 100%; width: 100%; }
+/* A canvas-less browser keeps the same quiet, registered ember. Even
+   reduced motion gets a still painting when the local artist is available. */
+.hall-dantian[data-mode="fallback"]::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle,#f2e9d4 0 2%,#aeb5b8b0 7%,#adb8bb39 19%,transparent 48%);
+}
+.hall-dantian[data-mode="fallback"]:not([data-realm="mortal"])::before {
+  background: radial-gradient(circle,#e0ebbd 0 2%,#83bb86c0 7%,#61997542 19%,transparent 48%);
+}
+.hall-dantian canvas { position: absolute; inset: 0; display: block; height: 100%; width: 100%; }
 .hall-dantian .dantian-loop[hidden] { display: none; }
-.hall-dantian[data-mode="painting"] .dantian-still { visibility: hidden; }
-.hall-dantian[data-realm="foundation"], .hall-vfx[data-origin-realm="foundation"] { filter: hue-rotate(-63deg) saturate(.78); }
 .cultivation-view[data-realm="mortal"] #hall-realm { color: #c3c6ca; }
 .cultivation-view[data-realm="refinement"] #hall-realm { color: #9edd9a; }
-/* One painted ordinary lotus, with its original cinnabar for Flame and
-   cooler pigment harmonies for its cloud and frost affinities. Alpha is unchanged. */
-.root-ritual[data-root="cloud"] { filter: hue-rotate(170deg) saturate(.78); }
-.root-ritual[data-root="frost"] { filter: hue-rotate(212deg) saturate(.7); }
 .root-ritual { background: none; box-shadow: none; border: none; outline: 0; }
 .hall-practice {
   grid-area: 3 / 1; position: relative; isolation: isolate; width: min(100%,460px); margin: 0 auto; padding: clamp(4px,1.1cqh,10px) 5px 2px;
