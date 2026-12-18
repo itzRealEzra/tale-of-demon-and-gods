@@ -4,7 +4,7 @@ const ROOTS = Object.freeze({
   mountain:["Epic",3900,.84], heaven:["Heavenly",4200,.85], star:["Mythic",4450,.86]
 });
 const ROOT_FRAME_RATE = 24;
-const realmNames = {mortal:"Mortal",refinement:"Qi Refinement",foundation:"Foundation Establishment"};
+const realmNames = {mortal:"Mortal",refinement:"Qi Refinement",foundation:"Foundation Establishment",core:"Core Formation",nascent:"Nascent Soul"};
 
 export function rootRitualTiming(root) {
   const key=String(root?.id || root?.grade || root || "").toLowerCase();
@@ -12,7 +12,7 @@ export function rootRitualTiming(root) {
   const [,durationMs,revealAt]=ROOTS[id];
   return {type:"root",id,durationMs,revealAt,frameRate:ROOT_FRAME_RATE};
 }
-export function realmBand(index) {return index<0?"mortal":index===0?"refinement":"foundation";}
+export function realmBand(index) {return index<0?"mortal":index===0?"refinement":index===1?"foundation":index===2?"core":"nascent";}
 export function breakthroughTiming({major=false,success=true,realmIndex=-1,toRealmIndex=realmIndex}={}) {
   const kind=success?(major?"major":"minor"):"failure";
   const realm=realmNames[realmBand(realmIndex)];
@@ -34,7 +34,7 @@ export function breakthroughPhase(t) {
 const artists=Object.freeze({
   root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=roots-rebuild-5")],
   breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=mountain-chronicle-2")],
-  dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-2")]
+  dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-3")]
 });
 const loading=new Map();
 function painter(type) {
@@ -86,6 +86,7 @@ export function newInkPlayback(timing,ctx) {
   return p;
 }
 export function nextInkFrame(p,now) {
+  const resumed=p.last===null;
   const dt=Math.max(0,now-(p.last??now));p.last=now;
   if (p.state==="fallback") return 1;
   if (p.state==="waiting") {
@@ -110,9 +111,12 @@ export function nextInkFrame(p,now) {
     p.elapsed+=dt;
     if (p.timing.type==="root" && p.paintedFrame) {
       const frameInterval=1000/(p.timing.frameRate || ROOT_FRAME_RATE);
-      p.frameAccumulator+=dt;
-      if (p.frameAccumulator < frameInterval) return -1;
-      p.frameAccumulator%=frameInterval;
+      if (resumed) p.frameAccumulator=0;
+      else {
+        p.frameAccumulator+=dt;
+        if (p.frameAccumulator+0.001 < frameInterval) return -1;
+        p.frameAccumulator=p.frameAccumulator < frameInterval ? 0 : p.frameAccumulator%frameInterval;
+      }
     }
   }
   const phase=Math.min(1,p.elapsed/p.timing.durationMs);

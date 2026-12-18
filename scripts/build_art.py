@@ -20,6 +20,10 @@ PATH_BANNER_DIR = ROOT / "public" / "assets" / "paths"
 UI_SOURCE_DIR = REFRESH_DIR / "ui"
 UI_ASSET_DIR = ROOT / "public" / "assets" / "ui"
 MAIN_GAME_SOURCE_DIR = ROOT / "art-style"
+MARKET_PLAQUE_SOURCE_DIR = SOURCE_DIR / "main-game"
+MARKET_PLAQUE_DIR = ROOT / "public" / "assets" / "rework" / "world"
+MARKET_PLAQUE_SOURCE_SIZE = (887, 1774)
+MARKET_PLAQUE_OUTPUT_SIZE = (316, 800)
 HUD_SOURCE_DIR = UI_SOURCE_DIR / "hud"
 PREVIEW_DIR = ROOT / "artwork" / "previews"
 PATH_CARDS = ("orthodox-card", "demonic-card", "unorthodox-card")
@@ -144,6 +148,32 @@ def export_main_game_assets() -> None:
         else:
             optimized.save(output_path, "WEBP", quality=90, method=6)
     export_generated_hud_assets()
+    export_market_plaque()
+
+
+def export_market_plaque() -> None:
+    source_path = MARKET_PLAQUE_SOURCE_DIR / "market-plaque.png"
+    if not source_path.is_file():
+        raise FileNotFoundError(f"Missing Market plaque source image: {source_path}")
+    with Image.open(source_path) as opened:
+        if opened.size != MARKET_PLAQUE_SOURCE_SIZE:
+            raise ValueError(f"{source_path.name} must be {MARKET_PLAQUE_SOURCE_SIZE[0]}x{MARKET_PLAQUE_SOURCE_SIZE[1]}; got {opened.size}")
+        asset = opened.convert("RGBA")
+    alpha = asset.getchannel("A")
+    if alpha.getextrema()[0] != 0 or alpha.getextrema()[1] < 200:
+        raise ValueError(f"{source_path.name} must contain a visible plaque on a transparent exterior")
+    visible = alpha.point(lambda value: 255 if value > 4 else 0)
+    bounds = visible.getbbox()
+    if bounds is None:
+        raise ValueError(f"{source_path.name} contains no visible plaque")
+    plaque = asset.crop(bounds)
+    width, height = MARKET_PLAQUE_OUTPUT_SIZE
+    inset = 5
+    plaque = ImageOps.contain(plaque, (width - inset * 2, height - inset * 2), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", MARKET_PLAQUE_OUTPUT_SIZE, (0, 0, 0, 0))
+    canvas.alpha_composite(plaque, ((width - plaque.width) // 2, (height - plaque.height) // 2))
+    MARKET_PLAQUE_DIR.mkdir(parents=True, exist_ok=True)
+    canvas.save(MARKET_PLAQUE_DIR / "market-plaque.webp", "WEBP", lossless=True, method=6, exact=True)
 
 
 def crop_visible_alpha(image: Image.Image, padding: int) -> Image.Image:
@@ -240,10 +270,14 @@ def main() -> None:
         return
     if sys.argv[1:] == ["--main-game-only"]:
         export_main_game_assets()
-        print(f"Exported {len(MAIN_GAME_ASSETS) + len(HUD_ASSETS)} main-game and HUD assets.")
+        print(f"Exported {len(MAIN_GAME_ASSETS) + len(HUD_ASSETS) + 1} main-game and HUD assets, including the Market plaque.")
+        return
+    if sys.argv[1:] == ["--market-plaque-only"]:
+        export_market_plaque()
+        print("Exported the transparent Market plaque sprite.")
         return
     if sys.argv[1:]:
-        raise SystemExit("usage: build_art.py [--portraits-only | --path-cards-only | --path-banners-only | --ui-assets-only | --main-game-only]")
+        raise SystemExit("usage: build_art.py [--portraits-only | --path-cards-only | --path-banners-only | --ui-assets-only | --main-game-only | --market-plaque-only]")
 
     images = export_portraits()
     export_path_cards()

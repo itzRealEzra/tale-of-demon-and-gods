@@ -24,6 +24,8 @@ The playable journey continues from root selection to the Valley and Inner Hall.
 
 The following tools rebuild archived source families, not the current gameplay paintings. Run `python -m pip install -r requirements-art.txt` before `npm run build:art` to rebuild the character, path, and shared UI assets. Run `npm run build:root-art` to export the detailed spiritual-root emblems and the transparent qi-orb, ink-wash, and radiance sprite sheets.
 
+Run `npm run build:market-plaque` to rebuild the Valley Market plaque from `artwork/source/main-game/market-plaque.png`.
+
 ## Spiritual-root pool
 
 All three paths use one shared weighted pool: Azure Cloud 40%, Vermilion Flame 30%, Frost Moon 18%, Golden Mountain 9%, Fivefold Heaven 2.5%, and Primordial Star 0.5%. Rerolls remain free and unlimited until a root is kept.

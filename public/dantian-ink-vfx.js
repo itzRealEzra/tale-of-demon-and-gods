@@ -10,7 +10,9 @@ import {mark} from "./assets/rework/effects/pigment.js";
   const ink = [
     { shadow:[43,45,47], vein:[126,132,131], light:[205,207,200], fire:[238,235,219], mist:[164,173,168] },
     { shadow:[28,59,45], vein:[71,137,91], light:[155,206,139], fire:[227,239,179], mist:[109,182,133] },
-    { shadow:[27,55,63], vein:[76,133,145], light:[156,200,196], fire:[223,233,202], mist:[120,172,183] }
+    { shadow:[27,55,63], vein:[76,133,145], light:[156,200,196], fire:[223,233,202], mist:[120,172,183] },
+    { shadow:[43,34,62], vein:[111,81,151], light:[188,164,221], fire:[246,223,185], mist:[148,107,183] },
+    { shadow:[58,43,52], vein:[151,91,105], light:[225,181,153], fire:[255,238,201], mist:[192,126,115] }
   ];
   // These asymmetrical sweeps wrap down and around the pearl, not in a HUD ring.
   const sweeps = [
@@ -140,7 +142,7 @@ import {mark} from "./assets/rework/effects/pigment.js";
     if (!ctx || !ctx.canvas || !ctx.canvas.width || !ctx.canvas.height) return;
     const n=Number.isFinite(phase)?phase-Math.floor(phase):0, a=n*TAU;
     const name=String(realm).toLowerCase();
-    const band=name.includes("foundation")?2:name.includes("refin")?1:0;
+    const band=name.includes("nascent")?4:name.includes("core")?3:name.includes("foundation")?2:name.includes("refin")?1:0;
     const w=ctx.canvas.width,h=ctx.canvas.height,k=Math.min(w,h)/128, color=ink[band];
     prepare();
     ctx.save();

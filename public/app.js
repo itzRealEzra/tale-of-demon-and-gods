@@ -1,5 +1,5 @@
-import "./cultivation-engine.js?v=meridian-1";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=roots-rebuild-5";
+import "./cultivation-engine.js?v=meridian-2";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=roots-rebuild-6";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -219,7 +219,7 @@ function renderWelcome() {
             <li>The Valley and Inner Hall are painted in separate image layers. On iOS, swipe to explore the map and tap Center to return.</li>
             <li>Sound on/off remembers your choice. Music, room ambience and action cues begin after you interact.</li>
             <li>Reroll freely until you keep a root. Each of the six roots now has its own reveal.</li>
-            <li>Breakthroughs now unfold as a ceremony: silver in Mortal, leaf-green in Qi Refinement, and lapis in Foundation Establishment.</li>
+            <li>Breakthrough ceremonies shift from silver to jade, lapis, violet, and rose-gold as your realm advances.</li>
           </ul>
         </div>
       </details>
@@ -399,6 +399,9 @@ const hallSeal = WORLD+"hall-seal.webp?v=chronicle-2";
 // The Valley holds no interactive buildings: its only doorway is the HUD seal.
 
 const spiritStoneArt = INK + "spirit-stone.webp?v=chronicle-2";
+const marketPlaqueArt = WORLD + "market-plaque.webp?v=market-1";
+const MARKET_PELLET_PRICE = 1;
+const MARKET_PELLET_QI = 25;
 // Slot metadata retains the original 1672 x 941 planning grid [center x, ground y,
 // width]. Reserved slots are metadata only, without art, hit targets or requests.
 const valleyPlanes = [
@@ -550,7 +553,7 @@ function syncHallPanel(quiet = false) {
   advance.disabled = Boolean(pending);
   passive.hidden = !started || !advance.hidden;
   update("#hall-passive", pending ? "Settling qi..." : "Cultivating");
-  update("#hall-terms", required === null ? "Practice continues. More realms await." :
+  update("#hall-terms", required === null ? "The highest recorded realm has been reached." :
     countQi(required) + " Qi · " + Math.round(chance * 100) + "% success · Fail: −" + countQi(failureLoss) + " Qi");
   update("#hall-result", displayedResult);
   if (!quiet && !hallFx && !hallDeferredOutcome && canBreakthrough && !hallEligible && !document.hidden && !app.inert) announce("Breakthrough ready. " + countQi(required) + " Qi required.");
@@ -740,9 +743,13 @@ function attemptBreakthrough() {
   const before = cultivation.snapshot();
   const event = cultivation.attempt();
   if (!event) return;
+  if (event.success) {
+    state.spiritStones += 1;
+    syncSpiritStoneBalance();
+  }
   const options = { major:event.kind === "major", success:event.success, realmIndex:before.realmIndex,
     toRealmIndex:cultivation.snapshot().realmIndex };
-  const outcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent." :
+  const outcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent. One Spirit Stone earned." :
     "Breakthrough failed. " + countQi(event.loss) + " Qi lost (20% of the cost).";
   const canvas = app.querySelector(".hall-vfx");
   let ctx = null;
@@ -798,6 +805,12 @@ function renderMain() {
             ${valleyPlanes.map(renderValleyPlane).join("")}
           </div>
           <div data-layer="future" aria-hidden="true" inert></div>
+          <div data-layer="points-of-interest">
+            <button class="market-plaque" type="button" data-action="open-market" aria-label="Open Market" aria-haspopup="dialog" aria-controls="market-dialog">
+              <img src="${marketPlaqueArt}" width="316" height="800" alt="" draggable="false">
+              <span>Market</span>
+            </button>
+          </div>
         </div>
       </div>
       ${iosGame && !state.valleyHintSeen ? '<p class="valley-hint" aria-hidden="true">Drag the map to explore</p>' : ""}
@@ -810,6 +823,7 @@ function renderMain() {
           <small class="hall-entry-ready" id="hall-entry-status" hidden>Breakthrough ready</small>
         </button>
       </footer>
+      <dialog class="market-dialog" id="market-dialog" aria-labelledby="market-title"></dialog>
     </section>`;
 }
 
@@ -820,6 +834,56 @@ function showGameDialog(dialog, trigger) {
     if (trigger?.isConnected && !app.inert) trigger.focus({ preventScroll: true });
   }, { once: true });
   dialog.showModal();
+}
+
+function syncSpiritStoneBalance() {
+  const balance = app.querySelector("[data-hud-stones]");
+  if (balance) balance.textContent = String(state.spiritStones);
+  const marketBalance = app.querySelector("[data-market-stones]");
+  if (marketBalance) marketBalance.textContent = String(state.spiritStones);
+  const requirement = app.querySelector("#market-requirement");
+  if (requirement) requirement.textContent = state.spiritStones >= MARKET_PELLET_PRICE
+    ? "The Qi Gathering Pellet is ready to trade."
+    : "A successful breakthrough grants one Spirit Stone.";
+  const buy = app.querySelector("[data-action='buy-qi-pellet']");
+  if (buy) buy.disabled = state.spiritStones < MARKET_PELLET_PRICE || !cultivation?.snapshot().started;
+}
+
+function openMarketDialog(trigger) {
+  const dialog = app.querySelector("#market-dialog");
+  const started = Boolean(cultivation?.snapshot().started);
+  const canBuy = state.spiritStones >= MARKET_PELLET_PRICE && started;
+  const requirement = !started
+    ? "Cultivate, then break through to earn a Spirit Stone."
+    : state.spiritStones < MARKET_PELLET_PRICE
+      ? "A successful breakthrough grants one Spirit Stone."
+      : "The Qi Gathering Pellet is ready to trade.";
+  dialog.innerHTML = `
+    <button class="ink-tool root-dialog__close" type="button" data-action="close-market" aria-label="Close Market">
+      <img src="${INK}close.webp?v=chronicle-2" alt="">
+    </button>
+    <header class="market-dialog__heading">
+      <p class="market-dialog__eyebrow">VALLEY EXCHANGE</p>
+      <h2 id="market-title">Market</h2>
+    </header>
+    <div class="market-wallet" aria-label="Spirit Stone balance">
+      <img src="${spiritStoneArt}" alt="">
+      <span>Spirit Stones</span><strong data-market-stones>${state.spiritStones}</strong>
+    </div>
+    <article class="market-offer" aria-labelledby="market-pellet-title">
+      <span class="market-offer__pearl" aria-hidden="true"></span>
+      <div class="market-offer__copy">
+        <h3 id="market-pellet-title">Qi Gathering Pellet</h3>
+        <p>Pressed cloud nectar restores ${MARKET_PELLET_QI} Qi to your dantian.</p>
+      </div>
+      <div class="market-offer__price"><img src="${spiritStoneArt}" alt=""><span>${MARKET_PELLET_PRICE} Spirit Stone</span></div>
+      <button class="ink-command market-buy" type="button" data-action="buy-qi-pellet" ${canBuy ? "" : "disabled"}>Buy Pellet</button>
+    </article>
+    <p class="market-requirement" id="market-requirement">${requirement}</p>
+    <p class="market-dialog__status" id="market-status" role="status" aria-live="polite"></p>`;
+  showGameDialog(dialog, trigger);
+  const focusTarget = canBuy ? dialog.querySelector("[data-action='buy-qi-pellet']") : dialog.querySelector("[data-action='close-market']");
+  focusTarget.focus({ preventScroll: true });
 }
 
 // Keep Tab inside the modal, even when Close is its only control.
@@ -1113,6 +1177,21 @@ document.addEventListener("click", (event) => {
       endValleyDrag();
       setValleyCamera(valleyVantage(app.querySelector(".main-game-world")),true);
       announce("Valley centered.");
+      break;
+    case "open-market":
+      if (state.screen !== "main") return;
+      openMarketDialog(button);
+      break;
+    case "close-market":
+      app.querySelector("#market-dialog")?.close();
+      break;
+    case "buy-qi-pellet":
+      if (state.screen !== "main" || state.spiritStones < MARKET_PELLET_PRICE ||
+          !cultivation?.grantQi(MARKET_PELLET_QI)) return;
+      state.spiritStones -= MARKET_PELLET_PRICE;
+      syncSpiritStoneBalance();
+      app.querySelector("#market-status").textContent = `${MARKET_PELLET_QI} Qi restored. ${state.spiritStones} Spirit Stones remain.`;
+      announce(`Qi Gathering Pellet used. ${MARKET_PELLET_QI} Qi restored.`);
       break;
     case "back-welcome":
       state.screen = "welcome";

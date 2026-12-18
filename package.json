@@ -12,6 +12,7 @@
     "build:path-banners": "python scripts/build_art.py --path-banners-only",
     "build:ui-assets": "python scripts/build_art.py --ui-assets-only",
     "build:main-game-assets": "python scripts/build_art.py --main-game-only",
+    "build:market-plaque": "python scripts/build_art.py --market-plaque-only",
     "build:root-art": "python scripts/build_root_art.py",
     "check": "node --check public/app.js"
   },

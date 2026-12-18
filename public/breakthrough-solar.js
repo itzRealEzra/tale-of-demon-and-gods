@@ -1,4 +1,4 @@
-import "./breakthrough-palettes.js?v=realm-cinema-1";
+import "./breakthrough-palettes.js?v=realm-cinema-2";
 import {getPlate,warmPlate,plate,light,ease} from "./assets/rework/effects/ritual-cels.js";
 // No person, platform or camera is baked into these frames. Every paint plate
 // shares the Dantian's fixed pixel origin with the seated illustration underneath.

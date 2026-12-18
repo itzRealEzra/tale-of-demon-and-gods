@@ -34,6 +34,25 @@ test("starts as a single Mortal stage; waiting and early clicks earn/spend nothi
   h.advance(1000); assert.equal(h.s().canBreakthrough, true); assert.equal(h.calls(), 0);
 });
 
+test("market Qi grants require an active session and cannot alter a pending breakthrough", () => {
+  const h = harness();
+  assert.equal(h.e.grantQi(25), false);
+  assert.equal(h.e.start(), true);
+  assert.equal(h.e.grantQi(0), false);
+  assert.equal(h.e.grantQi(-1), false);
+  assert.equal(h.e.grantQi(1.5), false);
+  h.advance(1000);
+  assert.equal(h.e.grantQi(25), true);
+  assert.equal(h.s().qi, 26);
+  const event = h.e.attempt();
+  assert.equal(event.success, true);
+  assert.equal(h.e.grantQi(25), false);
+  assert.equal(h.e.finish(event.id), true);
+  assert.equal(h.e.grantQi(25), true);
+  assert.equal(h.s().qi, 26);
+  assert.equal(h.e.grantQi(Number.MAX_SAFE_INTEGER), false);
+});
+
 test("success keeps surplus, charges once, gives a larger major boost, and locks repeated presses", () => {
   const h = harness(0.74999); h.e.start(); h.advance(100000);
   const a = h.e.attempt(); assert.equal(a.success, true); assert.equal(a.from, "Mortal Realm");
@@ -98,7 +117,7 @@ test("an upgrade between ticks never retroactively applies its multiplier", () =
   h.advance(1000); assert.equal(h.s().qi, 5); assert.equal(h.e.finish(a.id), true);
 });
 
-test("I through X are ten distinct stages; IX to X is minor, X to next I is major", () => {
+test("four realms progress through distinct I to X stages and stop honestly at Nascent Soul X", () => {
   const h = harness(); h.e.start(); h.afford(); resolve(h);
   const numerals = ["I","II","III","IV","V","VI","VII","VIII","IX","X"];
   for (let stage = 1; stage < 10; stage++) {
@@ -112,7 +131,17 @@ test("I through X are ten distinct stages; IX to X is minor, X to next I is majo
   h.afford(); const major = resolve(h); assert.equal(major.kind, "major"); assert.equal(major.to, "Foundation Establishment Realm I");
   assert.equal(h.s().stage, 1); assert.equal(h.s().rate, 36); assert.equal(h.s().required, 900); assert.equal(h.s().chance, 0.85);
   for (let stage = 1; stage < 10; stage++) { h.afford(); assert.equal(resolve(h).toRate, 36 + 3 * stage); }
-  const last = h.s(); assert.equal(last.realmLabel, "Foundation Establishment Realm X"); assert.equal(last.required, null);
+  const foundation = h.s(); assert.equal(foundation.realmLabel, "Foundation Establishment Realm X");
+  assert.equal(foundation.rate, 63); assert.equal(foundation.required, 20000); assert.equal(foundation.chance, 0.65);
+  h.afford(); assert.equal(resolve(h).to, "Core Formation Realm I");
+  assert.equal(h.s().rate, 189); assert.equal(h.s().required, 24000); assert.equal(h.s().chance, 0.80);
+  for (let stage = 1; stage < 10; stage++) { h.afford(); assert.equal(resolve(h).toRate, 189 + 9 * stage); }
+  const core = h.s(); assert.equal(core.realmLabel, "Core Formation Realm X");
+  assert.equal(core.rate, 270); assert.equal(core.required, 600000); assert.equal(core.chance, 0.60);
+  h.afford(); assert.equal(resolve(h).to, "Nascent Soul Realm I");
+  assert.equal(h.s().rate, 810); assert.equal(h.s().required, 720000); assert.equal(h.s().chance, 0.72);
+  for (let stage = 1; stage < 10; stage++) { h.afford(); assert.equal(resolve(h).toRate, 810 + 27 * stage); }
+  const last = h.s(); assert.equal(last.realmLabel, "Nascent Soul Realm X"); assert.equal(last.rate, 1053); assert.equal(last.required, null);
   assert.equal(last.failureLoss, 0); assert.equal(last.nextRealmLabel, null); assert.equal(last.canBreakthrough, false);
   h.advance(10000); assert.equal(h.s().qi, last.qi + last.rate * 10); assert.equal(h.e.attempt(), null);
 });

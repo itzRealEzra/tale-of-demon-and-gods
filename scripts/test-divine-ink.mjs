@@ -14,8 +14,8 @@ test("six actual root IDs and rarity names select their own unfiltered performan
   });
 });
 test("breakthrough presentation uses success and the source realm; costs are never calculated here",()=>{
-  assert.deepEqual([-1,0,1].map(realmBand),["mortal","refinement","foundation"]);
-  for(const [i,realm] of [[-1,"Mortal"],[0,"Qi Refinement"],[1,"Foundation Establishment"]]) {
+  assert.deepEqual([-1,0,1,2,3].map(realmBand),["mortal","refinement","foundation","core","nascent"]);
+  for(const [i,realm] of [[-1,"Mortal"],[0,"Qi Refinement"],[1,"Foundation Establishment"],[2,"Core Formation"],[3,"Nascent Soul"]]) {
     for(const [major,success,kind] of [[true,true,"major"],[false,true,"minor"],[true,false,"failure"],[false,false,"failure"]]) {
       const s=breakthroughTiming({major,success,realmIndex:i});
       assert.equal(s.realm,realm);assert.equal(s.kind,kind);assert.ok(s.durationMs>0&&s.revealAt<1);
@@ -37,7 +37,7 @@ test("cinema has four paced beats, late reveals and no palette promotion on mino
     assert.ok(s.durationMs*(1-s.revealAt)>=1000);
   }
 });
-test("actual engine transitions drive all three palettes, without leaking advancement on failure",async()=>{
+test("actual engine transitions drive every realm palette without leaking advancement on failure",async()=>{
   await Promise.all([import("../public/cultivation-engine.js"),import("../public/breakthrough-palettes.js")]);
   let now=0,rng=0;
   const character=globalThis.CultivationEngine.create({now:()=>now,random:()=>rng});
@@ -58,14 +58,26 @@ test("actual engine transitions drive all three palettes, without leaking advanc
   rng=0;attempt(); // Mortal to Qi Refinement I.
   for(let i=0;i<9;i++) attempt(); // I to X.
   rng=.99;attempt(); // Failure to enter Foundation does not expose blue.
-  rng=0;attempt(); // X to Foundation I, then minor in Foundation.
-  attempt();
+  rng=0;attempt(); // X to Foundation I.
+  for(let i=0;i<9;i++) attempt(); // Foundation I to X.
+  rng=.99;attempt(); // Failure to enter Core retains blue.
+  rng=0;attempt(); // Foundation X to Core Formation I.
+  for(let i=0;i<9;i++) attempt(); // Core Formation I to X.
+  rng=.99;attempt(); // Failure to enter Nascent Soul retains violet.
+  rng=0;attempt(); // Core Formation X to Nascent Soul I.
+  attempt(); // Nascent Soul I to II.
   assert.deepEqual(results[0],["mortal","mortal"]);
   assert.deepEqual(results[1],["mortal","refinement"]);
   assert.ok(results.slice(2,12).every(([a,b])=>a==="refinement"&&b===a));
   assert.deepEqual(results[12],["refinement","foundation"]);
-  assert.deepEqual(results[13],["foundation","foundation"]);
-  assert.equal(character.snapshot().realmLabel,"Foundation Establishment Realm II");
+  assert.ok(results.slice(13,22).every(([a,b])=>a==="foundation"&&b===a));
+  assert.deepEqual(results[22],["foundation","foundation"]);
+  assert.deepEqual(results[23],["foundation","core"]);
+  assert.ok(results.slice(24,33).every(([a,b])=>a==="core"&&b===a));
+  assert.deepEqual(results[33],["core","core"]);
+  assert.deepEqual(results[34],["core","nascent"]);
+  assert.deepEqual(results[35],["nascent","nascent"]);
+  assert.equal(character.snapshot().realmLabel,"Nascent Soul Realm II");
 });
 function surface() {
   return {canvas:{width:384,height:320,hidden:false,dataset:{}},
@@ -74,7 +86,7 @@ function surface() {
     clearRect(...bounds){assert.deepEqual(bounds,[0,0,this.canvas.width,this.canvas.height]);this.calls.push("clear");}
   };
 }
-test("timestamps are unquantized, hidden time is paused, and consecutive identical rolls restart",()=>{
+test("root rolls keep their phase through pauses and restart identical rolls",()=>{
   const samples=[];
   globalThis.RootInkVfx={draw:(ctx,p,id)=>samples.push([p,id])};
   try {
@@ -90,6 +102,17 @@ test("timestamps are unquantized, hidden time is paused, and consecutive identic
     assert.deepEqual(samples.map(s=>s[1]),Array(5).fill("heaven"));
     assert.deepEqual(ctx.calls,Array.from({length:5},()=>["save","clear","restore"]).flat());
     assert.equal(ctx.canvas.dataset.inkState,"painting");
+  } finally {delete globalThis.RootInkVfx;}
+});
+test("root VFX paints 24 frames per second on a 120 Hz timeline",()=>{
+  const phases=[];
+  globalThis.RootInkVfx={draw:(_,phase)=>phases.push(phase)};
+  try {
+    const score=rootRitualTiming("cloud"),roll=newInkPlayback(score,surface());
+    assert.equal(score.frameRate,24);
+    for(let frame=0;frame<=120;frame++) nextInkFrame(roll,frame*1000/120);
+    assert.equal(phases.length,25);
+    assert.ok(phases.every((phase,index)=>index===0||phase>phases[index-1]));
   } finally {delete globalThis.RootInkVfx;}
 });
 test("major, minor and failure dispatch to the exact same registered canvas origin",()=>{
@@ -121,7 +144,7 @@ test("a stalled decorator cannot block or restart an already-settled roll",()=>{
   globalThis.RootInkVfx={draw(){throw Error("must not reach a late painter")}};
   try {assert.equal(nextInkFrame(p,101000),1);assert.deepEqual(c.calls,[]);} finally {delete globalThis.RootInkVfx;}
 });
-test("Dantian has one clock, loops continuously, pauses without catch-up, and paints a single reduced-motion still per realm",()=>{
+test("Dantian has one clock, loops continuously, pauses without catch-up, and paints a reduced-motion still per realm",()=>{
   const q=new Map(),samples=[];let id=0;
   globalThis.requestAnimationFrame=fn=>(q.set(++id,fn),id);
   globalThis.cancelAnimationFrame=i=>q.delete(i);
@@ -139,6 +162,8 @@ test("Dantian has one clock, loops continuously, pauses without catch-up, and pa
     ctl.sync("refinement",true,false);tick(4e5);assert.deepEqual(samples.at(-1),[0,"Qi Refinement"]);
     ctl.sync("refinement",true,true);assert.equal(q.size,0);assert.deepEqual(samples.at(-1),[.34,"Qi Refinement"]);
     ctl.sync("foundation",true,true);assert.deepEqual(samples.at(-1),[.34,"Foundation Establishment"]);
+    ctl.sync("core",true,true);assert.deepEqual(samples.at(-1),[.34,"Core Formation"]);
+    ctl.sync("nascent",true,true);assert.deepEqual(samples.at(-1),[.34,"Nascent Soul"]);
     ctl.destroy();ctl.sync("mortal",true,false);assert.equal(q.size,0);
   } finally {delete globalThis.DantianInkVfx;delete globalThis.requestAnimationFrame;delete globalThis.cancelAnimationFrame;}
 });

@@ -101,6 +101,40 @@ button { color: inherit; }
 .root-dialog h3 { margin: 10px 0 2px; font-size: 14px; }
 .root-dialog p { margin: 8px 0 12px; }
 .root-dialog__close { position: absolute; top: 9px; right: 9px; padding: 0; font-size: 22px; }
+.market-dialog {
+  width: min(calc(100% - 24px), 450px);
+  max-height: calc(var(--app-viewport-height,100dvh) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 14px 16px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  color: #293d43;
+  border: 14px solid transparent;
+  border-image: url("./assets/rework/ui/sheet.webp?v=chronicle-2") 26 38 fill / 14px / 0 stretch;
+  background: #f4ead0;
+  box-shadow: 0 12px 42px #101a20a8;
+}
+.market-dialog::backdrop { background: #141f2fcc; backdrop-filter: blur(2px); }
+.market-dialog__heading { padding-right: 42px; text-align: center; }
+.market-dialog__heading h2 { margin: 0; font: 400 clamp(30px,5vmin,42px)/1.05 var(--brush-font); }
+.market-dialog__heading .market-dialog__eyebrow { margin: 0 0 4px; color: #607779; font: 600 10px/1.2 var(--body-font); letter-spacing: .18em; }
+.market-dialog .root-dialog__close { z-index: 1; width: 40px; height: 40px; }
+.market-dialog .root-dialog__close img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.market-wallet { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-bottom: 10px; padding: 4px 10px; border: 1px solid #62797870; background: #ffffff78; }
+.market-wallet img { width: 28px; height: 28px; object-fit: contain; }
+.market-wallet strong { min-width: 2ch; font-variant-numeric: tabular-nums; }
+.market-offer { display: grid; grid-template-columns: 36px minmax(0,1fr) max-content; grid-template-rows: auto auto; align-items: center; column-gap: 8px; padding: 10px; border: 1px solid #62797870; background: #ffffff8c; }
+.market-offer__pearl { grid-column: 1; grid-row: 1; justify-self: center; width: 32px; aspect-ratio: 1; border: 1px solid #899d92; border-radius: 50%; background: radial-gradient(circle at 32% 28%,#fff 0 8%,#c9ddd0 20%,#839d92 57%,#405f59 100%); box-shadow: inset 0 0 8px #ffffffb0,0 2px 5px #243b3638; }
+.market-offer__copy h3 { margin: 0 0 3px; color: #2f494a; font: 400 24px/1.05 var(--brush-font); }
+.market-offer__copy p { margin: 0; color: #475656; font-size: 13px; line-height: 1.45; }
+.market-offer__copy { grid-column: 2 / 4; grid-row: 1; }
+.market-offer__price { grid-column: 1 / 3; grid-row: 2; display: flex; align-items: center; gap: 5px; margin-top: 7px; color: #344a4b; font-size: 12px; }
+.market-offer__price img { width: 20px; height: 20px; object-fit: contain; }
+.market-buy { grid-column: 3; grid-row: 2; justify-self: stretch; width: 100%; min-width: 104px; min-height: 42px; margin-top: 7px; }
+.market-buy:disabled { cursor: default; opacity: .52; filter: saturate(.45); }
+.market-requirement { margin: 7px 0 0; color: #56615e; font-size: 12px; text-align: center; }
+.market-dialog__status { min-height: 1.4em; margin: 4px 0 0; color: #315d51; font-size: 13px; text-align: center; }
 .root-setting { display: flex; align-items: center; min-height: 44px; gap: 7px; }
 .root-history { max-height: min(37vh, 280px); margin: 0; padding: 0 4px 0 0; overflow: auto; touch-action: pan-y; list-style: none; scrollbar-width: thin; }
 .root-history li { display: grid; grid-template-columns: 25px 1fr auto; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid #ddd2b440; font-size: 13px; }
@@ -768,8 +802,30 @@ button { color: inherit; }
 .valley-hint { position: absolute; z-index: 1; top: calc(var(--rail) + env(safe-area-inset-top) + 9px); left: 50%; translate: -50% 0; margin: 0; padding: 4px 9px; pointer-events: none; white-space: nowrap; font-size: 12px; color: #fff1dc; background: #252c2bbb; }
 .hall-entry img { display: block; width: clamp(49px,8vmin,68px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 2px 5px #2b211b80); }
 .hall-entry:focus-visible, .hall-command:focus-visible { outline: 2px solid #ffdfae; outline-offset: 1px; }
+.market-plaque {
+  position: absolute;
+  left: 74%;
+  top: 31%;
+  z-index: 1;
+  display: block;
+  width: clamp(48px,4.6vw,88px);
+  height: clamp(96px,22dvh,220px);
+  padding: 0;
+  translate: -50% 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.market-plaque img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.market-plaque span { position: absolute; inset: 23% 0 13%; display: grid; place-items: center; writing-mode: vertical-rl; text-orientation: upright; color: #293f40; font: 400 clamp(10px,.85vw,16px)/1 var(--brush-font); letter-spacing: .04em; text-shadow: 0 1px 0 #fff9; pointer-events: none; }
+.market-plaque:focus-visible { outline: 2px solid #f2d59d; outline-offset: 2px; border-radius: 6px; }
 @media (hover:hover) {
   .hall-entry:hover img, .hall-command:not(:disabled):hover { filter: brightness(1.12) drop-shadow(0 2px 4px #2b211b75); }
+  .market-plaque:hover { filter: brightness(1.08) drop-shadow(0 3px 6px #1a252b80); }
 }
 
 /* A single camera moves all three map layers together. */
@@ -947,6 +1003,8 @@ button { color: inherit; }
 }
 .cultivation-view[data-realm="refinement"] { --grade-x: 50%; }
 .cultivation-view[data-realm="foundation"] { --grade-x: 98.7179487%; }
+.cultivation-view[data-realm="core"] { --grade-x: 50%; }
+.cultivation-view[data-realm="nascent"] { --grade-x: 98.7179487%; }
 .cultivation-view[data-phase="pressure"] { --grade-y: 20.1807229%; }
 .cultivation-view[data-phase="release"] { --grade-y: 40.0602410%; }
 .cultivation-view[data-phase="settle"] { --grade-y: 59.9397590%; }
@@ -993,6 +1051,14 @@ button { color: inherit; }
 .hall-dantian[data-mode="fallback"][data-realm="foundation"]::before {
   background: radial-gradient(circle,#d6edf2 0 2%,#91c0d4bd 7%,#487eae49 19%,transparent 48%);
 }
+.hall-dantian[data-mode="fallback"][data-realm="core"]::before {
+  background: radial-gradient(circle,#f3e2bf 0 2%,#b79be3c4 7%,#785f9b51 19%,transparent 48%);
+}
+.hall-dantian[data-mode="fallback"][data-realm="nascent"]::before {
+  background: radial-gradient(circle,#fff0ca 0 2%,#e5b69abf 7%,#a8667751 19%,transparent 48%);
+}
+.cultivation-view[data-realm="core"] #hall-realm { color: #c7b2e9; }
+.cultivation-view[data-realm="nascent"] #hall-realm { color: #f0c5a5; }
 @container (max-height: 420px) {
   .breakthrough-caption { row-gap: 0; }
   .breakthrough-kicker { font-size: 9px; }

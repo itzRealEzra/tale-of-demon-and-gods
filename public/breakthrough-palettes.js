@@ -25,13 +25,21 @@
     "25,39,68", "44,70,117", "85,129,186", "146,191,216", "211,230,224",
     "63,72,116", "124,196,217", "222,235,228", "177,108,93"
   ]);
-  const palettes = Object.freeze({mortal, refinement, foundation});
+  const core = band("core", "Core Formation Realm", [
+    "37,35,55", "73,67,109", "124,115,174", "183,173,220", "235,225,247",
+    "174,114,57", "218,161,83", "245,221,165", "188,107,127"
+  ]);
+  const nascent = band("nascent", "Nascent Soul Realm", [
+    "49,43,53", "91,67,78", "157,111,119", "221,182,154", "252,236,196",
+    "164,101,66", "222,167,92", "255,231,174", "195,91,94"
+  ]);
+  const palettes = Object.freeze({mortal, refinement, foundation, core, nascent});
 
   // Engine index -1 is Mortal. Keep unknown entries unassigned rather than
   // pretending a newly configured realm is one of the currently painted ones.
   function resolve(ref) {
     if (typeof ref === "number") {
-      return ref === -1 ? mortal : ref === 0 ? refinement : ref === 1 ? foundation : null;
+      return ref === -1 ? mortal : ref === 0 ? refinement : ref === 1 ? foundation : ref === 2 ? core : ref === 3 ? nascent : null;
     }
     if (typeof ref !== "string") return null;
     const key = ref.trim().toLowerCase().replace(/\s+/g, " ")
@@ -40,6 +48,8 @@
     if (key === "mortal") return mortal;
     if (key === "refinement" || key === "qi refinement") return refinement;
     if (key === "foundation" || key === "foundation establishment") return foundation;
+    if (key === "core" || key === "core formation") return core;
+    if (key === "nascent" || key === "nascent soul") return nascent;
     return null;
   }
   function get(ref) { return resolve(ref) || mortal; }

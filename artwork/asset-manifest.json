@@ -213,6 +213,19 @@
       "style_reference": [
         "../tmpcmcq81qu.png"
       ]
+    },
+    {
+      "id": "market-plaque",
+      "source": "source/main-game/market-plaque.png",
+      "web": "../public/assets/rework/world/market-plaque.webp",
+      "source_dimensions": "887x1774",
+      "web_dimensions": "316x800",
+      "format": "lossless WebP with alpha, cropped to the plaque silhouette",
+      "source_kind": "built-in image generation; original in-game location prop",
+      "style_reference": [
+        "../public/assets/rework/world/valley-basin.webp",
+        "../public/assets/rework/world/valley-structures.webp"
+      ]
     }
   ]
 }

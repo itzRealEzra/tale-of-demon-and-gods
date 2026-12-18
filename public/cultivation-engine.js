@@ -9,7 +9,11 @@
     { name: "Qi Refinement Realm", entryCost: 25, majorChance: 0.75, majorMultiplier: 3,
       minorBaseCost: 60, minorCostStep: 20, minorChance: 0.90, minorRateStep: 1 },
     { name: "Foundation Establishment Realm", entryCost: 720, majorChance: 0.70, majorMultiplier: 3,
-      minorBaseCost: 900, minorCostStep: 150, minorChance: 0.85, minorRateStep: 3 }
+      minorBaseCost: 900, minorCostStep: 150, minorChance: 0.85, minorRateStep: 3 },
+    { name: "Core Formation Realm", entryCost: 20000, majorChance: 0.65, majorMultiplier: 3,
+      minorBaseCost: 24000, minorCostStep: 3000, minorChance: 0.80, minorRateStep: 9 },
+    { name: "Nascent Soul Realm", entryCost: 600000, majorChance: 0.60, majorMultiplier: 3,
+      minorBaseCost: 720000, minorCostStep: 72000, minorChance: 0.72, minorRateStep: 27 }
   ];
   const isPositive = n => Number.isSafeInteger(n) && n > 0;
   const isChance = n => Number.isFinite(n) && n > 0 && n <= 1;
@@ -82,6 +86,13 @@
       started = true;
       return true;
     }
+    function grantQi(amount) {
+      if (!started || pending || rolling || !isPositive(amount)) return false;
+      settle();
+      if (!Number.isSafeInteger(qi + amount)) return false;
+      qi += amount;
+      return true;
+    }
     function attempt() {
       if (!started || pending || rolling) return null;
       settle();
@@ -108,7 +119,7 @@
       pending = null;
       return true;
     }
-    return Object.freeze({ snapshot, start, attempt, finish });
+    return Object.freeze({ snapshot, start, grantQi, attempt, finish });
   }
 
   globalThis.CultivationEngine = Object.freeze({ create, realms: REALMS });
