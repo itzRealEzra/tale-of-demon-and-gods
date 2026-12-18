@@ -732,7 +732,7 @@ button { color: inherit; }
   z-index: -1;
   width: 100%;
   height: var(--rail);
-  background: url("./assets/soft-ui/valley-rail.svg?v=palette-1") center bottom / auto 100% repeat-x;
+  background: url("./assets/valley-redraw/valley-rail.webp") center bottom / auto 100% repeat-x;
   pointer-events: none;
 }
 .main-game-hud {
@@ -740,19 +740,35 @@ button { color: inherit; }
   padding-top: env(safe-area-inset-top);
   grid-template-rows: var(--rail);
 }
-.main-game-hud::before { bottom: 0; }
+.main-game-hud::before { bottom: 0; left: 0; right: 0; }
 .main-game-hud__stones { display: flex; align-items: center; gap: 5px; }
 .main-game-hud__balance { font-size: clamp(15px,1.5vw,18px); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .main-game-hud__stone-icon { display: block; width: clamp(30px,4.5vmin,38px); aspect-ratio: 1; }
-/* Half-width rail: its paint tiles at native aspect, while the hall
-   entrance overlaps its upper edge and stays fixed as the Valley pans. */
+/* Full-bleed tiled paint. The seal stays at the screen's midpoint even when
+   the map is at an edge or either utility has a longer accessible name. */
 .world-cultivation-bar {
-  position: absolute; inset: auto auto 0 25%; width: 50%;
-  height: calc(clamp(32px,5.8dvh,46px) + env(safe-area-inset-bottom));
+  position: absolute; inset: auto 0 0; width: 100%;
+  height: calc(clamp(44px,5.8dvh,50px) + env(safe-area-inset-bottom));
   padding: 0 0 env(safe-area-inset-bottom); grid-template-columns: 1fr;
-  pointer-events: none; box-shadow: 0 -1px 5px #29221c45;
+  pointer-events: none;
 }
 .world-cultivation-bar::before { inset: 0; height: 100%; transform: scaleY(-1); }
+.sound-control,.map-recenter {
+  position: absolute; z-index: 4; border: 0; border-radius: 2px; min-height: 44px; min-width: 48px; padding: 3px 9px;
+  appearance: none; touch-action: manipulation; cursor: pointer; pointer-events: auto;
+  font: 500 clamp(12px,1.6vmin,15px)/1.2 var(--body-font);
+  color: #fff4de; background: #292925ce; text-shadow: 0 1px 2px #1f2222;
+}
+.sound-control:focus-visible,.map-recenter:focus-visible { outline: 2px solid #f4dbaa; outline-offset: -2px; }
+.sound-control:disabled { cursor: default; }
+#game > .sound-control { right: max(8px,env(safe-area-inset-right)); top: max(8px,env(safe-area-inset-top)); }
+#game:is([data-screen="welcome"],[data-screen="root"]) > .sound-control { right: auto; left: max(8px,env(safe-area-inset-left)); }
+#game[data-screen="root"] > .sound-control { left: calc(max(clamp(10px,2.5vmin,30px),env(safe-area-inset-left)) + 49px); }
+.world-cultivation-bar :is(.sound-control,.map-recenter) {
+  bottom: max(0px,env(safe-area-inset-bottom)); background: transparent;
+}
+.world-cultivation-bar .sound-control { left: max(7px,env(safe-area-inset-left)); }
+.world-cultivation-bar .map-recenter { right: max(7px,env(safe-area-inset-right)); }
 .hall-entry {
   position: absolute; bottom: max(2px,env(safe-area-inset-bottom)); left: 50%; translate: -50% 0;
   display: grid; justify-items: center; gap: 0; min-width: 76px; min-height: 44px; padding: 0 5px;
@@ -761,12 +777,17 @@ button { color: inherit; }
   text-shadow: 0 1px 3px #201915,0 0 6px #362a21;
   cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
+.hall-entry-ready { font: 600 clamp(10px,1.2vmin,12px)/1.1 var(--body-font); color: #fff0bd; white-space: nowrap; }
+.valley-hint { position: absolute; z-index: 1; top: calc(var(--rail) + env(safe-area-inset-top) + 9px); left: 50%; translate: -50% 0; margin: 0; padding: 4px 9px; pointer-events: none; white-space: nowrap; font-size: 12px; color: #fff1dc; background: #252c2bbb; }
 .hall-entry img { display: block; width: clamp(49px,8vmin,68px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 2px 5px #2b211b80); }
 .hall-entry:focus-visible, .hall-command:focus-visible { outline: 2px solid #ffdfae; outline-offset: 1px; }
 @media (hover:hover) {
   .hall-entry:hover img, .hall-command:not(:disabled):hover { filter: brightness(1.12) drop-shadow(0 2px 4px #2b211b75); }
 }
 
+/* The new paintings already carry their own paper texture. Don't place the
+   legacy SVG grain filter over these two scene paintings. */
+body:has(#game:is([data-screen="main"],[data-screen="cultivation"])) .paper-grain { display: none; }
 /* A single camera moves all three map layers together. */
 .main-game-world {
   position: relative;
@@ -787,24 +808,21 @@ button { color: inherit; }
 .main-game-world:focus-visible { outline: 2px solid var(--gilt); outline-offset: -3px; }
 .world-landscape {
   /* Fit the original PNG to the open area between the two safe-area rails. */
-  --landscape-width: max(100cqw,calc(100cqh * 1672 / 941));
+  --landscape-width: max(100cqw,calc(100cqh * 16 / 9));
   position: absolute;
   top: 50%;
   left: 0;
   width: var(--landscape-width);
-  aspect-ratio: 1672 / 941;
+  aspect-ratio: 16 / 9;
   translate: calc((100cqw - var(--landscape-width)) * var(--valley-camera)) -50%;
 }
-/* Keep the supplied terrain and its ridge cutouts in register. The same
-   mist glaze is applied across the whole painting, not per moving plane. */
-.main-game-world::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(#e6e3dc14,transparent 48%,#928d8314);
+/* Both portrait and desktop use the same undistorted 1920×1080 coordinate
+   grid. The painted middle/near artwork has real alpha, not clipping masks. */
+:root[data-game-layout="desktop"] .main-game-world { grid-area: 1 / 1 / -1; background: #383d39; }
+:root[data-game-layout="desktop"] .world-landscape {
+  --landscape-width: min(100cqw,calc(100cqh * 16 / 9));
+  left: 50%; translate: -50% -50%;
 }
-.world-landscape__art, .world-ridge { filter: saturate(.78) contrast(.93); }
 .world-landscape > [data-layer] {
   position: absolute;
   inset: 0;
@@ -818,28 +836,7 @@ button { color: inherit; }
   width: 100%;
   height: auto;
 }
-/* Ridges trace the supplied mountain painting. All three placement planes
-   inherit one camera; the uncut base prevents seams at fractional scales. */
-.world-plane, .world-ridge {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.world-plane { isolation: isolate; }
-.world-plane[data-depth="middle"] .world-ridge {
-  clip-path: polygon(0 30%, 8% 43%, 14% 47%, 21% 55%, 26% 59%, 31% 51%,
-    33% 52%, 37% 45%, 42% 47%, 46% 45%, 49% 42%, 53% 44%, 56% 48%,
-    60% 50%, 65% 47%, 69% 50%, 71% 56%, 75% 56%, 80% 63%, 87% 70%,
-    93% 72%, 100% 61%, 100% 100%, 0 100%);
-}
-.world-plane[data-depth="near"] .world-ridge {
-  clip-path: polygon(0 59%, 5% 69%, 8% 62%, 11% 60%, 19% 69%, 24% 76%,
-    32% 75%, 36% 66%, 40% 64%, 44% 59%, 48% 59%, 53% 65%, 59% 67%,
-    64% 69%, 69% 74%, 74% 80%, 81% 85%, 86% 83%, 89% 81%, 94% 86%,
-    100% 76%, 100% 100%, 0 100%);
-}
+.world-plane,.world-ridge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* The stage ends at the mat. Controls reserve separate real estate below
    it on a 320px phone, a shallow laptop and a full-sized painted desktop. */
 .cultivation-view {
@@ -918,9 +915,9 @@ button { color: inherit; }
 #hall-realm { margin: 0; font: 400 clamp(23px,4.3cqmin,34px)/1.1 var(--brush-font); }
 #hall-realm:focus:not(:focus-visible) { outline: none; }
 .qi-gauge { position: relative; display: grid; width: min(95%,322px); height: 24px; place-items: center; isolation: isolate; }
-.qi-gauge::after { position: absolute; z-index: -1; content: ""; inset: 0; border: solid transparent; border-image: url("./assets/qi-ui/qi-frame.svg") 9 16 fill / 9px 16px / 0 stretch; pointer-events: none; }
+.qi-gauge::after { position: absolute; z-index: -1; content: ""; inset: 0; border: solid transparent; border-image: url("./assets/hall-redraw/qi-frame.webp") 17 32 fill / 8px 16px / 0 stretch; pointer-events: none; }
 .qi-track { z-index: 0; position: absolute; top: 7px; left: 15px; right: 15px; height: 9px; overflow: hidden; border-radius: 4px; background: #322d2b; }
-.qi-fill { width: var(--progress,0%); height: 100%; background: url("./assets/qi-ui/qi-fill.svg") left center / auto 100% repeat-x; transition: width 230ms ease; }
+.qi-fill { width: 100%; height: 100%; background: url("./assets/hall-redraw/qi-fill.webp") left center / cover no-repeat; clip-path: inset(0 calc(100% - var(--progress,0%)) 0 0); transition: clip-path 230ms ease; }
 #hall-qi-total { z-index: 1; font: 650 clamp(12px,2cqmin,14px)/1 var(--body-font); color: #fffaec; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #211c19,0 0 4px #211c19,1px 0 #332720,-1px 0 #332720; }
 #hall-rate { margin: 0; color: #fff2d6; font-size: clamp(13px,2.5cqmin,16px); line-height: 1.2; }
 .hall-actions { display: grid; place-items: center; min-height: 44px; }
@@ -929,8 +926,8 @@ button { color: inherit; }
   border: 0; background: transparent; color: #fff2db;
   font: 400 clamp(19px,3.4cqmin,24px)/1 var(--brush-font); text-shadow: 0 1px 3px #231c17,0 0 5px #352820; cursor: pointer;
 }
-.hall-command::before { content: ""; z-index: -1; position: absolute; inset: 0; border: solid transparent; border-image: url("./assets/qi-ui/cultivate-button.svg") 15 22 fill / 15px 22px / 0 stretch; }
-.hall-command--break::before { border-image-source: url("./assets/qi-ui/breakthrough-button.svg"); }
+.hall-command::before { content: ""; z-index: -1; position: absolute; inset: 0; border: solid transparent; border-image: url("./assets/hall-redraw/cultivate-button.webp") 24 38 fill / 10px 19px / 0 stretch; }
+.hall-command--break::before { border-image-source: url("./assets/hall-redraw/breakthrough-button.webp"); }
 .hall-command:disabled { cursor: default; filter: saturate(.71); }
 .hall-actions [hidden], .hall-vfx[hidden] { display: none; }
 #hall-passive { color: #ecddc7; font: 400 clamp(19px,3.1cqmin,24px)/1.15 var(--brush-font); }

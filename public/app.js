@@ -1,6 +1,21 @@
 import "./cultivation-engine.js?v=meridian-1";
 import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=realm-cinema-1";
 
+// Keep the chronicle playable even if the optional sound engine cannot load.
+let gameAudio = null;
+let audioUnavailable = false;
+function soundControl() {
+  return '<button class="sound-control" type="button" data-action="toggle-sound" aria-label="Game sound"></button>';
+}
+function syncSoundControl() {
+  const b=app.querySelector("[data-action='toggle-sound']");
+  if (!b) return;
+  const on=!audioUnavailable && !(gameAudio?.muted ?? false);
+  b.textContent=audioUnavailable ? "No audio" : on ? "Sound on" : "Sound off";
+  b.setAttribute("aria-pressed",String(on));
+  b.title=audioUnavailable ? "Audio unavailable. You can keep playing." : on ? "Mute game sound" : "Enable game sound";
+  b.disabled=audioUnavailable;
+}
 function syncVisualViewportHeight() {
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
   document.documentElement.style.setProperty("--app-viewport-height", Math.round(viewportHeight) + "px");
@@ -40,6 +55,7 @@ const state = {
   skipReveal: false,
   spiritStones: 0,
   valleyCamera: 0.5,
+  valleyHintSeen: false,
 };
 
 const app = document.querySelector("#game");
@@ -99,6 +115,8 @@ function syncGameOrientation() {
     restoreScreenFocus(target);
     previousOrientationFocus = null;
   }
+  gameAudio?.blocked(app.inert);
+  syncValleyReady();
   syncRootPlayback();
   syncHallVisibility();
 }
@@ -163,6 +181,7 @@ function formatChance(chance) {
 
 function render() {
   clearAnnouncement();
+  gameAudio?.scene(state.screen);
   if (app.dataset.screen !== state.screen) {
     app.dataset.screen = state.screen;
     // Carry the scene's edge color into mobile browser chrome.
@@ -175,6 +194,8 @@ function render() {
   else if (state.screen === "main") app.innerHTML = renderMain();
   else if (state.screen === "cultivation") app.innerHTML = renderCultivation();
   else app.innerHTML = renderRoot();
+  if (state.screen !== "main") app.insertAdjacentHTML("beforeend",soundControl());
+  syncSoundControl();
   if (pendingSlideDirection) app.dataset.slideDirection = pendingSlideDirection;
   else delete app.dataset.slideDirection;
 }
@@ -182,7 +203,6 @@ function render() {
 const INK = "./assets/soft-ui/";
 const SCENES = "./assets/soft-scenes/";
 const EMBLEMS = "./assets/meridian-emblems/";
-const HALL_UI = "./assets/qi-ui/";
 function sceneArt(scene) {
   return SCENES + scene + (iosGame ? "-tall" : "") + ".webp";
 }
@@ -222,7 +242,8 @@ function renderWelcome() {
         <div class="notes-leaf" tabindex="0" role="region" aria-labelledby="notes-title">
           <h2 id="notes-title">Patch Notes</h2>
           <ul>
-            <li>Choose your gender and cultivation path.</li>
+            <li>The Valley and Inner Hall are painted in separate image layers. On iOS, swipe to explore the map and tap Center to return.</li>
+            <li>Sound on/off remembers your choice. Music, room ambience and action cues begin after you interact.</li>
             <li>Reroll freely until you keep a root. Each of the six roots now has its own reveal.</li>
             <li>Breakthroughs now unfold as a ceremony: silver in Mortal, leaf-green in Qi Refinement, and lapis in Foundation Establishment.</li>
           </ul>
@@ -404,12 +425,16 @@ function renderRoot() {
     </section>`;
 }
 
-const VALLEY = "./assets/valley/";
-const overview = VALLEY + "main-bg.png";
+const VALLEY = "./assets/valley-redraw/";
+const HALL_ART = "./assets/hall-redraw/";
+const overview = VALLEY + "valley-basin.webp";
+const valleyRidges = {middle: VALLEY+"valley-shoulder.webp", near: VALLEY+"valley-threshold.webp"};
+const valleyRail = VALLEY+"valley-rail.webp";
+const hallSeal = HALL_ART+"hall-seal.webp";
 // The Valley holds no interactive buildings: its only doorway is the HUD seal.
 
 const spiritStoneArt = "./assets/ui/spirit-stone-moonrise.png";
-// Each plane uses main-bg's native coordinates. Slots are [center x, ground y,
+// Slot metadata retains the original 1672 x 941 planning grid [center x, ground y,
 // width]. Reserved slots are metadata only, without art, hit targets or requests.
 const valleyPlanes = [
   { depth: "far", slots: [
@@ -422,8 +447,9 @@ const valleyPlanes = [
     [766,587,117], [179,603,126], [997,665,165], [1290,662,99], [585,755,113], [1464,784,101],
   ] },
 ];
-const hallBackground = sceneArt("hall");
-const hallMat = SCENES + "mat.svg";
+const hallBackdrop = HALL_ART+"far-peaks.webp";
+const hallBackground = HALL_ART + (iosGame ? "chamber-tall.webp" : "chamber-wide.webp");
+const hallMat = HALL_ART+"rush-mat.webp";
 let cultivation = null;
 let hallTimer = null;
 let hallFx = null;
@@ -453,7 +479,8 @@ function renderCultivation() {
   const registration = `--dantian-x:${100*x/576}%;--dantian-y:${100*y/648}%;--wave-room:${floorSpan}`;
   return `
     <section class="cultivation-view" data-realm="${band}" aria-labelledby="hall-title">
-      <img class="hall-background" src="${hallBackground}" alt="" draggable="false">
+      <img class="hall-background hall-mountains" src="${hallBackdrop}" alt="" draggable="false">
+      <img class="hall-background hall-chamber" src="${hallBackground}" data-paint-fallback="${sceneArt("hall")}" alt="" draggable="false">
       <div class="breakthrough-atmosphere" aria-hidden="true"></div>
       <div class="breakthrough-caption" aria-hidden="true" hidden>
         <span class="breakthrough-kicker"></span>
@@ -462,7 +489,7 @@ function renderCultivation() {
       <header class="hall-heading">
         <button class="hall-back" type="button" data-action="back-valley"
           title="Back to the Valley (Esc)" aria-label="Back to the Valley" aria-keyshortcuts="Escape">
-          <img src="${INK}hall-back.svg?v=palette-1" width="44" height="44" alt="">
+          <img src="${HALL_ART}hall-back.webp" width="44" height="44" alt="">
         </button>
         <div class="hall-titles">
           <h1 id="hall-title">Inner Hall</h1>
@@ -565,20 +592,43 @@ function syncHallPanel(quiet = false) {
   hallEligible = canBreakthrough;
 }
 
+let readyWake = 0;
+let hintWake = 0;
+function hideValleyHint() {
+  clearTimeout(hintWake);
+  if (state.screen !== "main") return;
+  state.valleyHintSeen = true;
+  app.querySelector(".valley-hint")?.remove();
+}
+// Keep just one deadline while looking at the Valley; the engine stays the
+// source of truth and no per-frame or background polling drives progression.
+function syncValleyReady() {
+  clearTimeout(readyWake);
+  if (state.screen !== "main" || document.hidden || app.inert || !cultivation) return;
+  const note=app.querySelector(".hall-entry-ready");
+  if (!note) return;
+  const {started,qi,rate,required,canBreakthrough}=cultivation.snapshot();
+  note.hidden=!canBreakthrough;
+  if (started && !canBreakthrough && required!==null && required>qi && rate>0) {
+    readyWake=setTimeout(syncValleyReady,Math.max(80,Math.min(2147000000,Math.ceil(1000*(required-qi)/rate))));
+  }
+}
 function showValley(returning = false) {
   if (returning) stopHall();
   state.screen = "main";
   render();
   const world = app.querySelector(".main-game-world");
   if (iosGame) valleySizeObserver.observe(world);
+  if (iosGame && !state.valleyHintSeen) hintWake=setTimeout(hideValleyHint,5500);
+  syncValleyReady();
   const target = returning ? app.querySelector("[data-action='enter-hall']") : world;
   restoreScreenFocus(target);
   if (!returning) {
     warmInk("dantian");
     if (!reducedMotion.matches) warmInk("breakthrough");
-    warmArt([meditationPose(), hallBackground, hallMat, INK + "hall-back.svg?v=palette-1",
+    warmArt([meditationPose(), hallBackdrop, hallBackground, hallMat, HALL_ART+"hall-back.webp",
       ...(!reducedMotion.matches ? ["./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1"] : []),
-      ...["qi-frame", "qi-fill", "cultivate-button", "breakthrough-button"].map(id => HALL_UI + id + ".svg")]);
+      ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>HALL_ART+id+".webp")]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
@@ -587,8 +637,11 @@ function enterHall() {
   if (state.screen !== "main" || !cultivation) return;
   endValleyDrag();
   valleySizeObserver.disconnect();
+  hideValleyHint();
+  clearTimeout(readyWake);
   state.screen = "cultivation";
   render();
+  gameAudio?.cue("openHall");
   hallDantian = mountDantian(app.querySelector(".hall-dantian"));
   // Returning to the Hall does not re-start cultivation or repeat an outcome.
   hallEligible = cultivation.snapshot().canBreakthrough;
@@ -611,7 +664,10 @@ function revealHallOutcome(fx, leaving = false) {
   fx.revealed = true;
   hallResult = fx.outcome;
   hallDeferredOutcome = fx.outcome;
-  if (!leaving) { syncHallPanel(true); speakHallOutcome(); }
+  if (!leaving) {
+    syncHallPanel(true); speakHallOutcome();
+    if (fx.event.kind==="major" && fx.event.success) gameAudio?.cue("realmAdvance",fx.event);
+  }
 }
 
 // Paint captions and room lighting only on a dramatic beat. They never enter
@@ -621,6 +677,7 @@ function setHallCinema(fx,t) {
   const score=fx.playback.timing;
   const phase=breakthroughPhase(t), known=t>=score.revealAt;
   const kind=known ? score.kind : score.major ? "major" : "minor";
+  if (!fx.soundStarted) { fx.soundStarted=true; gameAudio?.cue("breakStart",fx.event); }
   if (fx.lastPhase===phase && fx.known===known) return;
   fx.lastPhase=phase; fx.known=known;
   const {view,caption}=fx;
@@ -656,6 +713,9 @@ function finishHallFx(fx, leaving = false) {
   clearHallCinema(fx);
   fx.owner.finish(fx.event.id);
   if (!leaving && fx.owner === cultivation && state.screen === "cultivation") {
+    if (fx.soundStarted || fx.event.kind!=="major" || !fx.event.success) {
+      gameAudio?.cue(fx.event.success ? "breakFinish" : "breakFail",fx.event);
+    }
     syncHallPanel(true);
   }
 }
@@ -738,22 +798,21 @@ function attemptBreakthrough() {
   } else {
     // Reduced motion or a missing canvas: no artificial suspense.
     cultivation.finish(event.id);
+    gameAudio?.cue(options.major && options.success ? "realmAdvance" : options.success ? "breakFinish" : "breakFail",event);
     hallResult = hallDeferredOutcome = outcome;
   }
   syncHallVisibility();
   restoreScreenFocus(app.querySelector("#hall-realm"));
 }
 
-function renderValleyPlane({depth}) {
-  // Register both ridges over the same uncut painting, behind this plane's
-  // structures. The foreground can occlude a more distant building, not its own.
-  const ridge = depth === "far" ? "" :
-    `<img class="world-ridge" src="${overview}" alt="" width="1672" height="941" draggable="false">`;
-  return `<div class="world-plane" data-depth="${depth}">${ridge}</div>`;
+function renderValleyPlane({depth,slots}) {
+  // The sprite's own alpha locates the ridge; no CSS masks or replicated painting.
+  const ridge=valleyRidges[depth] ? `<img class="world-ridge" src="${valleyRidges[depth]}" alt="" width="1920" height="1080" draggable="false">` : "";
+  return `<div class="world-plane" data-depth="${depth}">${ridge}<div class="world-slots" data-available="${slots.length}" inert></div></div>`;
 }
 
 function renderMain() {
-  // All layers share a single native 1672 x 941 world transform. The reserved
+  // All layers share a single native 1920 x 1080 world transform. The reserved
   // layer deliberately has no art, controls, or event targets yet.
   return `
     <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
@@ -764,10 +823,10 @@ function renderMain() {
         </div>
       </header>
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
-        aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore." : "Mountain valley"}">
+        aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore. Home and End jump to the edges; C recenters." : "Mountain valley"}">
         <div class="world-landscape">
           <div data-layer="terrain">
-            <img class="world-landscape__art" src="${overview}" alt="" width="1672" height="941" draggable="false" fetchpriority="high">
+            <img class="world-landscape__art" src="${overview}" alt="" data-paint-fallback="./assets/valley/main-bg.png" width="1920" height="1080" draggable="false" fetchpriority="high">
           </div>
           <div data-layer="structures" aria-hidden="true">
             ${valleyPlanes.map(renderValleyPlane).join("")}
@@ -775,10 +834,14 @@ function renderMain() {
           <div data-layer="future" aria-hidden="true" inert></div>
         </div>
       </div>
+      ${iosGame && !state.valleyHintSeen ? '<p class="valley-hint" aria-hidden="true">Drag the map to explore</p>' : ""}
       <footer class="world-cultivation-bar">
-        <button class="hall-entry" type="button" data-action="enter-hall" aria-label="Inner Hall" title="Enter Inner Hall">
-          <img src="${HALL_UI}hall-entry.svg" width="64" height="64" alt="" draggable="false">
+        ${soundControl()}
+        ${iosGame ? '<button type="button" class="map-recenter" data-action="recenter-valley" title="Recenter the Valley" aria-label="Recenter the Valley map">Center</button>' : ""}
+        <button class="hall-entry" type="button" data-action="enter-hall" aria-label="Inner Hall" aria-describedby="hall-entry-status" title="Enter Inner Hall">
+          <img src="${hallSeal}" width="64" height="64" alt="" draggable="false">
           <span>Inner Hall</span>
+          <small class="hall-entry-ready" id="hall-entry-status" hidden>Breakthrough ready</small>
         </button>
       </footer>
     </section>`;
@@ -825,6 +888,7 @@ function valleyTravel(world) {
 function setValleyCamera(position) {
   const camera = Math.max(0, Math.min(1, position));
   if (!iosGame || camera === state.valleyCamera) return;
+  hideValleyHint();
   state.valleyCamera = camera;
   app.querySelector(".main-game-view").style.setProperty("--valley-camera", camera);
 }
@@ -850,9 +914,11 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (state.screen !== "main" || !iosGame || !event.target.matches(".main-game-world")) return;
-  if (key !== "arrowleft" && key !== "arrowright") return;
+  const target={arrowleft:state.valleyCamera-.125,arrowright:state.valleyCamera+.125,home:0,end:1,c:.5}[key];
+  if (typeof target!=="number") return;
   event.preventDefault();
-  setValleyCamera(state.valleyCamera + (key === "arrowleft" ? -.25 : .25));
+  setValleyCamera(target);
+  if (!event.repeat && (key==="home" || key==="end" || key==="c")) announce(key==="c" ? "Valley centered." : key==="home" ? "Western edge of the Valley." : "Eastern edge of the Valley.");
 });
 
 function openRootDialog(kind, trigger) {
@@ -889,7 +955,7 @@ function syncRootPlayback() {
   }
 }
 
-function syncVisibleEffects() { syncRootPlayback(); syncHallVisibility(); }
+function syncVisibleEffects() { syncRootPlayback(); syncHallVisibility(); syncValleyReady(); }
 document.addEventListener("visibilitychange", syncVisibleEffects);
 window.addEventListener("pageshow", syncVisibleEffects);
 if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", syncVisibleEffects);
@@ -924,6 +990,7 @@ function beginRoll() {
   const root = rollRoot();
   const attempt = { root, timing: rootRitualTiming(root), frame: null };
   state.pending = attempt;
+  gameAudio?.cue("roll",attempt);
   if (state.skipReveal || reducedMotion.matches) {
     finishRoll(attempt);
     return;
@@ -1023,6 +1090,7 @@ document.addEventListener("compositionend", (event) => {
 });
 
 document.addEventListener("change", (event) => {
+  if (["skip-root-reveal","gender","path"].includes(event.target.name)) gameAudio?.cue("button");
   if (event.target.name === "skip-root-reveal") {
     state.skipReveal = event.target.checked;
     syncRootPlayback();
@@ -1051,6 +1119,7 @@ document.addEventListener("submit", (event) => {
   state.name = name;
   state.characterStep = "path";
   render();
+  gameAudio?.cue("button");
   warmArt(Object.keys(PATHS).map((path) => portraitPath(state.facing, path)));
   prepareRollArt();
   announce("Name and gender set. Select a cultivation path.");
@@ -1058,9 +1127,20 @@ document.addEventListener("submit", (event) => {
 });
 
 document.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-action]");
+  const button = event.target.closest("[data-action], summary, .root-dialog__close");
   if (!button || button.disabled) return;
-  switch (button.dataset.action) {
+  if (!button.hasAttribute("data-action")) { gameAudio?.cue("button"); return; }
+  const action = button.dataset.action;
+  switch (action) {
+    case "toggle-sound":
+      gameAudio?.toggle();
+      syncSoundControl();
+      return;
+    case "recenter-valley":
+      endValleyDrag();
+      setValleyCamera(.5);
+      announce("Valley centered.");
+      break;
     case "turn-left":
     case "turn-right":
       changeView(button.dataset.action === "turn-left" ? -1 : 1);
@@ -1108,7 +1188,7 @@ document.addEventListener("click", (event) => {
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
       cultivation = globalThis.CultivationEngine.create();
-      warmArt([overview, INK + "valley-rail.svg?v=palette-1", spiritStoneArt, HALL_UI + "hall-entry.svg"]);
+      warmArt([overview,...Object.values(valleyRidges),valleyRail,spiritStoneArt,hallSeal]);
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
@@ -1131,6 +1211,7 @@ document.addEventListener("click", (event) => {
       showValley(true);
       break;
   }
+  if (action!=="reroll" && action!=="enter-hall" && action!=="breakthrough") gameAudio?.cue("button");
 });
 
 const gestureExclusions = "button, a, input, label, select, textarea, summary, dialog, [contenteditable], [role='button'], [role='slider']";
@@ -1243,7 +1324,7 @@ app.addEventListener("pointerdown", (event) => {
     figure.setPointerCapture(event.pointerId);
     return;
   }
-  if (!iosGame || app.inert || event.pointerType !== "touch" || app.querySelector("dialog[open]")) return;
+  if (!iosGame || app.inert || app.querySelector("dialog[open]")) return;
   if (state.screen === "main") {
     const world = event.target.closest(".main-game-world");
     if (!world) return;
@@ -1254,7 +1335,7 @@ app.addEventListener("pointerdown", (event) => {
     };
     return;
   }
-  if (state.screen === "cultivation" || event.target.closest(gestureExclusions)) return;
+  if (event.pointerType !== "touch" || state.screen === "cultivation" || event.target.closest(gestureExclusions)) return;
   const bounds = app.getBoundingClientRect();
   const edgeGutter = Math.max(24, bounds.width * 0.035);
   if (event.clientX - bounds.left < edgeGutter || bounds.right - event.clientX < edgeGutter) return;
@@ -1326,5 +1407,22 @@ app.addEventListener("lostpointercapture", (event) => {
 
 // The Valley camera is independent of the fixed Inner Hall entrance.
 
+// A bad or interrupted image transfer must not remove navigation or practice.
+app.addEventListener("error", event => {
+  const img=event.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.dataset.paintFallback) {
+    const src=img.dataset.paintFallback; delete img.dataset.paintFallback;
+    img.src=src;
+  } else if (img.matches(".world-ridge,.hall-mountains,.hall-mat,.hall-entry img")) {
+    img.style.visibility="hidden";
+  }
+}, true);
 render();
 syncGameOrientation();
+import("./game-audio.js?v=soundscape-1").then(module=>{
+  gameAudio=module.gameAudio;
+  audioUnavailable=!(window.AudioContext || window.webkitAudioContext);
+  gameAudio.scene(state.screen); gameAudio.blocked(app.inert);
+  syncSoundControl();
+}).catch(()=>{ audioUnavailable=true; syncSoundControl(); });
