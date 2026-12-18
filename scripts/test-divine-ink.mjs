@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {rootRitualTiming,breakthroughTiming,realmBand,newInkPlayback,nextInkFrame,mountDantian} from "../public/root-ritual.js";
+import {rootRitualTiming,breakthroughTiming,breakthroughPhase,realmBand,newInkPlayback,nextInkFrame,mountDantian} from "../public/root-ritual.js";
 
 test("six actual root IDs and rarity names select their own unfiltered performance",()=>{
   const ids=["cloud","flame","frost","mountain","heaven","star"];
@@ -21,6 +21,51 @@ test("breakthrough presentation uses success and the source realm; costs are nev
       assert.equal(s.realm,realm);assert.equal(s.kind,kind);assert.ok(s.durationMs>0&&s.revealAt<1);
     }
   }
+});
+test("cinema has four paced beats, late reveals and no palette promotion on minor or failure",()=>{
+  const major=breakthroughTiming({major:true,realmIndex:-1,toRealmIndex:0});
+  const second=breakthroughTiming({major:true,realmIndex:0,toRealmIndex:1});
+  const minor=breakthroughTiming({major:false,realmIndex:1,toRealmIndex:1});
+  const fail=breakthroughTiming({major:true,success:false,realmIndex:0,toRealmIndex:1});
+  assert.deepEqual([major.durationMs,minor.durationMs,fail.durationMs],[7800,4200,4800]);
+  assert.deepEqual([major.fromRealm,major.toRealm,second.toRealm,minor.toRealm,fail.toRealm],[-1,0,1,1,0]);
+  assert.equal(breakthroughTiming({major:false,realmIndex:0,toRealmIndex:1}).toRealm,0);
+  assert.deepEqual([0,.26,.63,.84,1].map(breakthroughPhase),["gather","pressure","release","settle","settle"]);
+  for (const s of [major,second,minor,fail]) {
+    assert.equal(breakthroughPhase(s.revealAt),"release");
+    assert.ok(s.durationMs*s.revealAt>=3000);
+    assert.ok(s.durationMs*(1-s.revealAt)>=1000);
+  }
+});
+test("actual engine transitions drive all three palettes, without leaking advancement on failure",async()=>{
+  await Promise.all([import("../public/cultivation-engine.js"),import("../public/breakthrough-palettes.js")]);
+  let now=0,rng=0;
+  const character=globalThis.CultivationEngine.create({now:()=>now,random:()=>rng});
+  character.start();
+  const results=[];
+  const attempt=()=>{
+    const earlier=character.snapshot();
+    now+=Math.ceil(earlier.required/earlier.rate)*1000;
+    const before=character.snapshot(),e=character.attempt(),after=character.snapshot();
+    assert.ok(e);
+    const timing=breakthroughTiming({realmIndex:before.realmIndex,toRealmIndex:after.realmIndex,major:e.kind==="major",success:e.success});
+    const {source,target}=globalThis.BreakthroughPalettes.transition(timing.fromRealm,timing.toRealm,timing.kind,timing.success);
+    const pair=[source.id,target.id];
+    assert.equal(character.finish(e.id),true);
+    results.push(pair);
+  };
+  rng=.99;attempt(); // Mortal failure retains silver.
+  rng=0;attempt(); // Mortal to Qi Refinement I.
+  for(let i=0;i<9;i++) attempt(); // I to X.
+  rng=.99;attempt(); // Failure to enter Foundation does not expose blue.
+  rng=0;attempt(); // X to Foundation I, then minor in Foundation.
+  attempt();
+  assert.deepEqual(results[0],["mortal","mortal"]);
+  assert.deepEqual(results[1],["mortal","refinement"]);
+  assert.ok(results.slice(2,12).every(([a,b])=>a==="refinement"&&b===a));
+  assert.deepEqual(results[12],["refinement","foundation"]);
+  assert.deepEqual(results[13],["foundation","foundation"]);
+  assert.equal(character.snapshot().realmLabel,"Foundation Establishment Realm II");
 });
 function surface() {
   return {canvas:{width:384,height:320,hidden:false,dataset:{}},
@@ -54,7 +99,7 @@ test("major, minor and failure dispatch to the exact same registered canvas orig
     for(const [major,success,realmIndex] of [[true,true,-1],[false,true,0],[true,false,-1]]) {
       const ctx=surface(),s=breakthroughTiming({major,success,realmIndex});
       const fx=newInkPlayback(s,ctx);nextInkFrame(fx,1);nextInkFrame(fx,2);
-      assert.deepEqual(events.at(-1),{x:192,y:160,kind:s.kind,realm:s.realm});
+      assert.deepEqual(events.at(-1),{x:192,y:160,kind:s.kind,realm:s.realm,major,success,fromRealm:realmIndex,toRealm:realmIndex});
     }
   } finally {delete globalThis.BreakthroughSolar;}
 });

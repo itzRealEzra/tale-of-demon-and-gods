@@ -957,3 +957,73 @@ button { color: inherit; }
 }
 @keyframes screen-slide-forward { from { transform: translateX(12%); opacity: .55; } to { transform: translateX(0); opacity: 1; } }
 @keyframes screen-slide-backward { from { transform: translateX(-12%); opacity: .55; } to { transform: translateX(0); opacity: 1; } }
+
+/* Paint the cinematic grade into the Hall's existing backdrop plane. The
+   original vignette stays on top; there is no second full-room surface.
+   Each of the 3 x 6 prepainted grades is 144 x 256, guarded by four cloned
+   pixels on every edge so fractional scaling never samples its neighbors. */
+.cultivation-view[data-cinema]::after {
+  background-image:
+    url("./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1"),
+    linear-gradient(to bottom,#3b30294d,transparent 22%,transparent 59%,#382b236e 84%,#35271fcc);
+  background-repeat: no-repeat;
+  background-size: 316.6666667% 618.75%, 100% 100%;
+  background-position: var(--grade-x,1.2820513%) var(--grade-y,.3012048%), 0 0;
+}
+.cultivation-view[data-realm="refinement"] { --grade-x: 50%; }
+.cultivation-view[data-realm="foundation"] { --grade-x: 98.7179487%; }
+.cultivation-view[data-phase="pressure"] { --grade-y: 20.1807229%; }
+.cultivation-view[data-phase="release"] { --grade-y: 40.0602410%; }
+.cultivation-view[data-phase="settle"] { --grade-y: 59.9397590%; }
+.cultivation-view[data-cinema="failure"]:is([data-phase="release"],[data-phase="settle"]) { --grade-y: 79.8192771%; }
+.cultivation-view[data-cinema="minor"]:is([data-phase="release"],[data-phase="settle"]) { --grade-y: 99.6987952%; }
+.breakthrough-atmosphere { display: none; }
+.breakthrough-caption {
+  position: absolute; z-index: 2;
+  inset-inline: max(60px,calc(env(safe-area-inset-left) + 50px)) max(60px,calc(env(safe-area-inset-right) + 50px));
+  top: max(9px,env(safe-area-inset-top)); display: grid;
+  grid-template-rows: auto auto; justify-items: center; align-content: start; row-gap: 2px;
+  margin: 0 auto; max-width: 37rem;
+  text-align: center; pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity 350ms ease,visibility 0s linear 350ms;
+}
+.breakthrough-caption[hidden] { display: none; }
+.cultivation-view[data-cinema] .breakthrough-caption {
+  opacity: 1; visibility: visible; transition-delay: 0s;
+}
+.hall-titles { transition: opacity 350ms ease; }
+.cultivation-view[data-cinema] .hall-titles { opacity: 0; }
+.breakthrough-kicker {
+  display: inline-flex; align-items: center; gap: .62em;
+  color: #f4dfbd; font: 600 clamp(9px,1.7cqmin,12px)/1.35 var(--body-font);
+  text-transform: uppercase; letter-spacing: .15em; text-indent: .15em;
+  text-shadow: 0 1px 2px #160f0a,0 0 6px #251d12;
+}
+.breakthrough-kicker::before, .breakthrough-kicker::after {
+  content: ""; width: clamp(12px,3.5cqw,36px); height: 1px;
+  background: linear-gradient(90deg,transparent,#e7d8bbbf);
+}
+.breakthrough-kicker::after { background: linear-gradient(90deg,#e7d8bbbf,transparent); }
+.breakthrough-beat {
+  position: relative; isolation: isolate; max-width: 100%;
+  font: 400 clamp(20px,4.4cqmin,36px)/1.12 var(--brush-font);
+  color: #fff3dd; text-wrap: balance;
+  text-shadow: 0 1px 2px #19130f,0 2px 6px #261e18,0 0 10px #38291d;
+}
+.breakthrough-beat::before {
+  content: ""; position: absolute; z-index: -1; inset: -65% -16% -45%;
+  background: radial-gradient(ellipse at 50% 55%,#30291f91 8%,transparent 71%);
+}
+.cultivation-view[data-realm="foundation"] #hall-realm { color: #a6d5ea; }
+.hall-dantian[data-mode="fallback"][data-realm="foundation"]::before {
+  background: radial-gradient(circle,#d6edf2 0 2%,#91c0d4bd 7%,#487eae49 19%,transparent 48%);
+}
+@container (max-height: 420px) {
+  .breakthrough-caption { row-gap: 0; }
+  .breakthrough-kicker { font-size: 9px; }
+  .breakthrough-beat { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .breakthrough-atmosphere, .breakthrough-caption { display: none; }
+  .cultivation-view[data-cinema] .hall-titles { opacity: 1; }
+}

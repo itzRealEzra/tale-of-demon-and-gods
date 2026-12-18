@@ -12,11 +12,19 @@ export function rootRitualTiming(root) {
   return {type:"root",id,durationMs,revealAt};
 }
 export function realmBand(index) {return index<0?"mortal":index===0?"refinement":"foundation";}
-export function breakthroughTiming({major=false,success=true,realmIndex=-1}={}) {
+export function breakthroughTiming({major=false,success=true,realmIndex=-1,toRealmIndex=realmIndex}={}) {
   const kind=success?(major?"major":"minor"):"failure";
   const realm=realmNames[realmBand(realmIndex)];
-  return {type:"breakthrough",kind,realm,durationMs:!success?1400:major?2400:1600,
-    revealAt:!success ? .76 : major ? .79 : .77};
+  // A higher realm can show only when the engine really granted a major.
+  return {type:"breakthrough",kind,realm,major,success,fromRealm:realmIndex,
+    toRealm:major && success ? toRealmIndex : realmIndex,
+    durationMs:!success ? 4800 : major ? 7800 : 4200,
+    revealAt:major && success ? .78 : .75};
+}
+
+// The painted ritual, Hall lighting and intertitles share the visible clock.
+export function breakthroughPhase(t) {
+  return t < .26 ? "gather" : t < .63 ? "pressure" : t < .84 ? "release" : "settle";
 }
 
 // Welcome does not download a VFX library. Load a small, local drawing module
@@ -24,7 +32,7 @@ export function breakthroughTiming({major=false,success=true,realmIndex=-1}={}) 
 // from another origin. A broken drawing cannot hold the underlying game hostage.
 const artists=Object.freeze({
   root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=living-ink-1")],
-  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=living-ink-1")],
+  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=realm-cinema-1")],
   dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=living-ink-1")]
 });
 const loading=new Map();
@@ -64,7 +72,8 @@ function enter(p,state) {
 export function newInkPlayback(timing,ctx) {
   const {type}=timing;
   const subject=type==="root" ? timing.id : {
-    kind:timing.kind,realm:timing.realm,x:(ctx?.canvas.width||0)/2,y:(ctx?.canvas.height||0)/2
+    kind:timing.kind,realm:timing.realm,major:timing.major,success:timing.success,
+    fromRealm:timing.fromRealm,toRealm:timing.toRealm,x:(ctx?.canvas.width||0)/2,y:(ctx?.canvas.height||0)/2
   };
   const p={timing,ctx,subject,entry:ctx?warmInk(type):null,elapsed:0,waited:0,last:null};
   enter(p,"waiting");

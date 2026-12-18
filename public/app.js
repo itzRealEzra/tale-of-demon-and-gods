@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-1";
-import { rootRitualTiming, breakthroughTiming, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=living-ink-1";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=realm-cinema-1";
 
 function syncVisualViewportHeight() {
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -224,7 +224,7 @@ function renderWelcome() {
           <ul>
             <li>Choose your gender and cultivation path.</li>
             <li>Reroll freely until you keep a root. Each of the six roots now has its own reveal.</li>
-            <li>In the Inner Hall, watch qi gather at your Dantian and radiate outward on a breakthrough.</li>
+            <li>Breakthroughs now unfold as a ceremony: silver in Mortal, leaf-green in Qi Refinement, and lapis in Foundation Establishment.</li>
           </ul>
         </div>
       </details>
@@ -454,6 +454,11 @@ function renderCultivation() {
   return `
     <section class="cultivation-view" data-realm="${band}" aria-labelledby="hall-title">
       <img class="hall-background" src="${hallBackground}" alt="" draggable="false">
+      <div class="breakthrough-atmosphere" aria-hidden="true"></div>
+      <div class="breakthrough-caption" aria-hidden="true" hidden>
+        <span class="breakthrough-kicker"></span>
+        <span class="breakthrough-beat"></span>
+      </div>
       <header class="hall-heading">
         <button class="hall-back" type="button" data-action="back-valley"
           title="Back to the Valley (Esc)" aria-label="Back to the Valley" aria-keyshortcuts="Escape">
@@ -572,6 +577,7 @@ function showValley(returning = false) {
     warmInk("dantian");
     if (!reducedMotion.matches) warmInk("breakthrough");
     warmArt([meditationPose(), hallBackground, hallMat, INK + "hall-back.svg?v=palette-1",
+      ...(!reducedMotion.matches ? ["./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1"] : []),
       ...["qi-frame", "qi-fill", "cultivate-button", "breakthrough-button"].map(id => HALL_UI + id + ".svg")]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
@@ -608,12 +614,46 @@ function revealHallOutcome(fx, leaving = false) {
   if (!leaving) { syncHallPanel(true); speakHallOutcome(); }
 }
 
+// Paint captions and room lighting only on a dramatic beat. They never enter
+// the live region, select a realm, or charge qi. The real outcome is announced once.
+const sharedBeats = { gather:"The breath draws inward", pressure:"The meridians tighten", release:"At the threshold" };
+function setHallCinema(fx,t) {
+  const score=fx.playback.timing;
+  const phase=breakthroughPhase(t), known=t>=score.revealAt;
+  const kind=known ? score.kind : score.major ? "major" : "minor";
+  if (fx.lastPhase===phase && fx.known===known) return;
+  fx.lastPhase=phase; fx.known=known;
+  const {view,caption}=fx;
+  if (!view || !caption) return;
+  const colors=globalThis.BreakthroughPalettes?.transition(score.fromRealm,score.toRealm,score.kind,score.success);
+  if (colors) {
+    const setColor=(key,tone)=>view.style.setProperty(key,tone.split(",").join(" "));
+    setColor("--cinema-from",colors.source.body);
+    setColor("--cinema-to",known ? colors.target.light : colors.source.light);
+  }
+  view.dataset.cinema=kind;
+  view.dataset.phase=phase;
+  caption.hidden=false;
+  fx.kicker.textContent=score.major ? "Major breakthrough" : "Minor breakthrough";
+  fx.beat.textContent=!known ? sharedBeats[phase] :
+    kind==="failure" ? (phase==="settle"?"The pulse returns":"The current breaks") :
+    phase==="settle" ? (score.major?"A new realm settles":"The flow steadies") :
+    score.major ? "The threshold opens" : "The channels open";
+}
+function clearHallCinema(fx) {
+  if (!fx.view) return;
+  delete fx.view.dataset.cinema; delete fx.view.dataset.phase;
+  fx.view.style.removeProperty("--cinema-from"); fx.view.style.removeProperty("--cinema-to");
+  if (fx.caption) fx.caption.hidden=true;
+}
+
 function finishHallFx(fx, leaving = false) {
   if (hallFx !== fx) return;
   revealHallOutcome(fx,leaving);
   hallFx = null;
   if (fx.frame !== null) cancelAnimationFrame(fx.frame);
   fx.canvas.hidden = true;
+  clearHallCinema(fx);
   fx.owner.finish(fx.event.id);
   if (!leaving && fx.owner === cultivation && state.screen === "cultivation") {
     syncHallPanel(true);
@@ -626,6 +666,7 @@ function stepHallFx(fx, now) {
   if (document.hidden || app.inert) { fx.playback.last = null; return; }
   const t = nextInkFrame(fx.playback,now);
   if (t >= 1 || fx.playback.state === "fallback") { finishHallFx(fx); return; }
+  if (t >= 0) setHallCinema(fx,t);
   if (t >= fx.playback.timing.revealAt) revealHallOutcome(fx);
   fx.frame = requestAnimationFrame(time => stepHallFx(fx, time));
 }
@@ -674,7 +715,8 @@ function attemptBreakthrough() {
   const before = cultivation.snapshot();
   const event = cultivation.attempt();
   if (!event) return;
-  const options = { major:event.kind === "major", success:event.success, realmIndex:before.realmIndex };
+  const options = { major:event.kind === "major", success:event.success, realmIndex:before.realmIndex,
+    toRealmIndex:cultivation.snapshot().realmIndex };
   const outcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent." :
     "Breakthrough failed. " + countQi(event.loss) + " Qi lost (20% of the cost).";
   const canvas = app.querySelector(".hall-vfx");
@@ -687,7 +729,10 @@ function attemptBreakthrough() {
     canvas.dataset.kind = options.major ? "major" : "minor";
     canvas.dataset.outcome = event.success ? "success" : "failure";
     canvas.dataset.originRealm = realmBand(before.realmIndex);
-    hallFx = { owner: cultivation, event, canvas, before, outcome, revealed:false,
+    const view=canvas.closest(".cultivation-view");
+    const caption=view.querySelector(".breakthrough-caption");
+    hallFx = { owner: cultivation, event, canvas, before, outcome, revealed:false,view,caption,
+      kicker:caption.querySelector(".breakthrough-kicker"),beat:caption.querySelector(".breakthrough-beat"),
       playback: newInkPlayback(breakthroughTiming(options),ctx), frame: null };
     announce("Gathering qi.");
   } else {
