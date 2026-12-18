@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-1";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=cloud-atlas-1";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=mountain-chronicle-2";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -10,11 +10,11 @@ function soundControl() {
 function syncSoundControl() {
   const b=app.querySelector("[data-action='toggle-sound']");
   if (!b) return;
-  const on=!audioUnavailable && !(gameAudio?.muted ?? false);
-  b.textContent=audioUnavailable ? "No audio" : on ? "Sound on" : "Sound off";
+  const on=!audioUnavailable && !(gameAudio?.muted ?? false) && gameAudio?.status==="playing";
+  b.textContent=audioUnavailable ? "No audio" : on ? "Sound on" : gameAudio?.muted ? "Sound off" : gameAudio?.status==="retry" ? "Retry sound" : "Enable sound";
   b.setAttribute("aria-pressed",String(on));
   b.title=audioUnavailable ? "Audio unavailable. You can keep playing." : on ? "Mute game sound" : "Enable game sound";
-  b.disabled=audioUnavailable;
+  b.disabled=audioUnavailable || !gameAudio;
 }
 function syncVisualViewportHeight() {
   const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -55,6 +55,7 @@ const state = {
   skipReveal: false,
   spiritStones: 0,
   valleyCamera: 0.5,
+  valleyFramed: true,
   valleyHintSeen: false,
 };
 
@@ -77,7 +78,6 @@ if (iosGame) {
   orientationNotice.querySelector("p").textContent = "Tale of Demon and Gods is played in portrait on iPhone and iPad.";
 }
 let preparedRollArt = false;
-let pendingSlideDirection = "";
 let previousOrientationFocus = null;
 let announcementFrame = null;
 let dialogOpener = null;
@@ -98,7 +98,6 @@ function syncGameOrientation() {
   if (blocked) {
     endValleyDrag();
     turnDrag = null;
-    horizontalSwipe = null;
     previousOrientationFocus = dialogOpener ?? (app.contains(document.activeElement) ? document.activeElement : null);
     app.inert = true;
     app.querySelector("dialog[open]")?.close();
@@ -128,7 +127,7 @@ window.addEventListener("resize", syncGameOrientation, { passive: true });
 function prepareRollArt() {
   if (preparedRollArt) return;
   preparedRollArt = true;
-  warmArt([sceneArt("roots"), INK + "root-relic.webp"]);
+  warmArt([sceneArt("roots"), INK + "root-relic.webp?v=chronicle-2"]);
   if (!reducedMotion.matches && !state.skipReveal) warmInk("root");
   for (const root of ROOT_POOL) {
     const showcase = new Image();
@@ -154,7 +153,7 @@ const FACING = [
 ];
 const CHARACTERS = "./assets/rework/characters/";
 function portraitPath(angle = state.facing, path = state.path, gender = state.gender) {
-  return CHARACTERS + path + "-" + gender + "-" + angle + ".webp";
+  return CHARACTERS + path + "-" + gender + "-" + angle + ".webp?v=chronicle-2";
 }
 
 function viewLabel() {
@@ -196,15 +195,13 @@ function render() {
   else app.innerHTML = renderRoot();
   if (state.screen !== "main") app.insertAdjacentHTML("beforeend",soundControl());
   syncSoundControl();
-  if (pendingSlideDirection) app.dataset.slideDirection = pendingSlideDirection;
-  else delete app.dataset.slideDirection;
 }
 
 const INK = "./assets/rework/ui/";
 const SCENES = "./assets/rework/opening/";
 const EMBLEMS = "./assets/rework/sigils/";
 function sceneArt(scene) {
-  return SCENES + scene + (iosGame ? "-tall" : "") + ".webp";
+  return SCENES + scene + (iosGame ? "-tall" : "") + ".webp?v=chronicle-2";
 }
 
 // Warm only the next scene so slow image decodes don't leave an empty stage.
@@ -227,14 +224,14 @@ function renderWelcome() {
         <h1 id="welcome-title" tabindex="-1">
           <span>Tale of</span> Demon <em>and</em> Gods
         </h1>
-        <img class="mountain-chop" src="${INK}title-seal.webp" alt="" aria-hidden="true">
+        <img class="mountain-chop" src="${INK}title-seal.webp?v=chronicle-2" alt="" aria-hidden="true">
       </header>
       <nav class="title-menu" aria-label="Game menu">
         <button class="ink-command welcome-continue" type="button" data-action="continue-game">Continue</button>
       </nav>
       <details class="welcome-notes">
         <summary class="ink-tool" title="Patch Notes" aria-label="Patch Notes">
-          <img src="${INK}notes.webp" alt=""><span class="visually-hidden">Patch Notes</span>
+          <img src="${INK}notes.webp?v=chronicle-2" alt=""><span class="visually-hidden">Patch Notes</span>
         </summary>
         <div class="notes-leaf" tabindex="0" role="region" aria-labelledby="notes-title">
           <h2 id="notes-title">Patch Notes</h2>
@@ -258,7 +255,7 @@ function renderCharacter() {
   return `
     <section class="screen-view character-view" aria-labelledby="character-title">
       <button class="ink-tool return-control" type="button" data-action="${back}" aria-label="${backLabel}" title="${backLabel}">
-        <img src="${INK}back.webp" alt="">
+        <img src="${INK}back.webp?v=chronicle-2" alt="">
       </button>
       <header class="chapter-heading">
         <h1 id="character-title" tabindex="-1">${identity ? "Character Creation" : "Choose Your Path"}</h1>
@@ -274,11 +271,11 @@ function renderCharacter() {
         </div>
         <div class="turn-controls" role="group" aria-label="Rotate character">
           <button type="button" class="turn-control" data-action="turn-left" aria-label="Turn character left" aria-controls="character-portrait" aria-keyshortcuts="ArrowLeft" title="Turn left">
-            <img src="${INK}turn-left.webp" alt="">
+            <img src="${INK}turn-left.webp?v=chronicle-2" alt="">
           </button>
           <output class="turn-caption" aria-live="polite" aria-atomic="true">${viewLabel()}</output>
           <button type="button" class="turn-control" data-action="turn-right" aria-label="Turn character right" aria-controls="character-portrait" aria-keyshortcuts="ArrowRight" title="Turn right">
-            <img src="${INK}turn-right.webp" alt="">
+            <img src="${INK}turn-right.webp?v=chronicle-2" alt="">
           </button>
         </div>
       </aside>
@@ -342,7 +339,7 @@ function renderPathPanel() {
           ${Object.entries(PATHS).map(([id, path]) => `
             <label class="medallion path-option path-option--${id}">
               <input class="visually-hidden" type="radio" name="path" value="${id}" ${state.path === id ? "checked" : ""}>
-              <span class="medallion-art"><img class="path-option__art" src="${EMBLEMS}path-${id}.webp" alt=""></span>
+              <span class="medallion-art"><img class="path-option__art" src="${EMBLEMS}path-${id}.webp?v=chronicle-2" alt=""></span>
               <span class="path-option__name">${path.label}</span>
             </label>`).join("")}
         </div>
@@ -357,7 +354,7 @@ function renderPathPanel() {
 }
 
 function rootArt(root) {
-  return EMBLEMS + "root-" + root.id + ".webp";
+  return EMBLEMS + "root-" + root.id + ".webp?v=chronicle-2";
 }
 
 function rootRank(root) {
@@ -368,7 +365,7 @@ function renderRootResult() {
   const root = state.pending?.root ?? state.root;
   const busy = Boolean(state.pending);
   if (!root) return `
-    <div class="root-seal"><img class="relic" src="${INK}root-relic.webp" alt="" fetchpriority="high"></div>
+    <div class="root-seal"><img class="relic" src="${INK}root-relic.webp?v=chronicle-2" alt="" fetchpriority="high"></div>
     <div class="result-plaque">
       <p class="root-placeholder" tabindex="-1">Awaken your spiritual root</p>
       <p class="root-affinity">Reroll freely until you keep one.</p>
@@ -377,7 +374,7 @@ function renderRootResult() {
   return `
     <article class="root-reveal">
       <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
-        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.webp" alt=""><canvas class="root-ritual" width="384" height="384"></canvas>` : ""}
+        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.webp?v=chronicle-2" alt=""><canvas class="root-ritual" width="384" height="384"></canvas>` : ""}
         <img class="root-showcase" src="${rootArt(root)}" alt="">
       </div>
       <div class="result-plaque">
@@ -395,9 +392,9 @@ function renderRootResult() {
 function renderRoot() {
   const busy = Boolean(state.pending);
   const tools = {
-    "back-character": '<img src="' + INK + 'back.webp" alt="">',
-    "root-history": '<img src="' + INK + 'history.webp" alt="">',
-    "root-settings": '<img src="' + INK + 'settings.webp" alt="">',
+    "back-character": '<img src="' + INK + 'back.webp?v=chronicle-2" alt="">',
+    "root-history": '<img src="' + INK + 'history.webp?v=chronicle-2" alt="">',
+    "root-settings": '<img src="' + INK + 'settings.webp?v=chronicle-2" alt="">',
   };
   const tool = (action, label) => `<button class="ink-tool" type="button" data-action="${action}" aria-label="${label}" title="${label}" ${busy ? "disabled" : ""}>${tools[action]}</button>`;
   const actions = state.kept
@@ -424,14 +421,14 @@ function renderRoot() {
 }
 
 const WORLD = "./assets/rework/world/";
-const overview = WORLD + "valley-basin.webp";
-const valleyArchitecture = WORLD + "valley-structures.webp";
-const valleyRidges = {middle: WORLD+"valley-shoulder.webp", near: WORLD+"valley-threshold.webp"};
-const valleyRail = WORLD+"valley-rail.webp";
-const hallSeal = WORLD+"hall-seal.webp";
+const overview = WORLD + "valley-basin.webp?v=chronicle-2";
+const valleyArchitecture = WORLD + "valley-structures.webp?v=chronicle-2";
+const valleyRidges = {middle: WORLD+"valley-shoulder.webp?v=chronicle-2", near: WORLD+"valley-threshold.webp?v=chronicle-2"};
+const valleyRail = WORLD+"valley-rail.webp?v=chronicle-2";
+const hallSeal = WORLD+"hall-seal.webp?v=chronicle-2";
 // The Valley holds no interactive buildings: its only doorway is the HUD seal.
 
-const spiritStoneArt = INK + "spirit-stone.webp";
+const spiritStoneArt = INK + "spirit-stone.webp?v=chronicle-2";
 // Slot metadata retains the original 1672 x 941 planning grid [center x, ground y,
 // width]. Reserved slots are metadata only, without art, hit targets or requests.
 const valleyPlanes = [
@@ -445,9 +442,9 @@ const valleyPlanes = [
     [766,587,117], [179,603,126], [997,665,165], [1290,662,99], [585,755,113], [1464,784,101],
   ] },
 ];
-const hallBackdrop = WORLD+"far-peaks.webp";
-const hallBackground = WORLD + (iosGame ? "chamber-tall.webp" : "chamber-wide.webp");
-const hallMat = WORLD+"rush-mat.webp";
+const hallBackdrop = WORLD+"far-peaks.webp?v=chronicle-2";
+const hallBackground = WORLD + (iosGame ? "chamber-tall.webp?v=chronicle-2" : "chamber-wide.webp?v=chronicle-2");
+const hallMat = WORLD+"rush-mat.webp?v=chronicle-2";
 let cultivation = null;
 let hallTimer = null;
 let hallFx = null;
@@ -458,14 +455,14 @@ let hallEligible = false;
 let hallPaintKey = "";
 
 function meditationPose() {
-  return CHARACTERS + portraitKey() + "-sit.webp";
+  return CHARACTERS + portraitKey() + "-sit.webp?v=chronicle-2";
 }
 
 // Measured on each original 576 x 648 seated painting, not the viewport.
 const lowerBelly = Object.freeze({
-  "orthodox-female":[290,450], "orthodox-male":[289,458],
-  "demonic-female":[286,443], "demonic-male":[283,455],
-  "unorthodox-female":[282,458], "unorthodox-male":[284,460]
+  "orthodox-female":[296,450], "orthodox-male":[293,447],
+  "demonic-female":[284,454], "demonic-male":[284,475],
+  "unorthodox-female":[281,448], "unorthodox-male":[280,453]
 });
 function renderCultivation() {
   hallPaintKey = "";
@@ -473,7 +470,7 @@ function renderCultivation() {
   const band = realmBand(cultivation.snapshot().realmIndex);
   // The buffer fits between the actual abdomen and the stage boundary. No
   // viewport-dependent repositioning of a crop or animation of the sitter.
-  const floorSpan = 2 * (150/768 + .8*(585-y)/576);
+  const floorSpan = 2 * (150/768 + .8*(612-y)/576);
   const registration = `--dantian-x:${100*x/576}%;--dantian-y:${100*y/648}%;--wave-room:${floorSpan}`;
   return `
     <section class="cultivation-view" data-realm="${band}" aria-labelledby="hall-title">
@@ -487,7 +484,7 @@ function renderCultivation() {
       <header class="hall-heading">
         <button class="hall-back" type="button" data-action="back-valley"
           title="Back to the Valley (Esc)" aria-label="Back to the Valley" aria-keyshortcuts="Escape">
-          <img src="${WORLD}hall-back.webp" width="44" height="44" alt="">
+          <img src="${WORLD}hall-back.webp?v=chronicle-2" width="44" height="44" alt="">
         </button>
         <div class="hall-titles">
           <h1 id="hall-title">Inner Hall</h1>
@@ -616,7 +613,7 @@ function showValley(returning = false) {
   state.screen = "main";
   render();
   const world = app.querySelector(".main-game-world");
-  if (iosGame) valleySizeObserver.observe(world);
+  if (iosGame) { frameValley(world); valleySizeObserver.observe(world); }
   if (iosGame && !state.valleyHintSeen) hintWake=setTimeout(hideValleyHint,5500);
   syncValleyReady();
   const target = returning ? app.querySelector("[data-action='enter-hall']") : world;
@@ -624,9 +621,9 @@ function showValley(returning = false) {
   if (!returning) {
     warmInk("dantian");
     if (!reducedMotion.matches) warmInk("breakthrough");
-    warmArt([meditationPose(), hallBackdrop, hallBackground, hallMat, WORLD+"hall-back.webp",
+    warmArt([meditationPose(), hallBackdrop, hallBackground, hallMat, WORLD+"hall-back.webp?v=chronicle-2",
       ...(!reducedMotion.matches ? ["./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1"] : []),
-      ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>WORLD+id+".webp")]);
+      ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>WORLD+id+".webp?v=chronicle-2")]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
@@ -884,16 +881,28 @@ function valleyTravel(world) {
   return world.getBoundingClientRect().width - artwork.getBoundingClientRect().width;
 }
 
-function setValleyCamera(position) {
+// The eastern bridge/compound is the establishing shot. X is a point on
+// the painted atlas, not a percentage of the camera's available travel.
+function valleyVantage(world) {
+  const w=world?.clientWidth, p=world?.querySelector(".world-landscape")?.getBoundingClientRect().width;
+  return p>w+1 ? (.67*p-w/2)/(p-w) : .5;
+}
+function frameValley(world) {
+  if (state.valleyFramed && world?.clientWidth) setValleyCamera(valleyVantage(world),true);
+}
+function setValleyCamera(position, framed=false) {
   const camera = Math.max(0, Math.min(1, position));
-  if (!iosGame || camera === state.valleyCamera) return;
-  hideValleyHint();
+  if (!iosGame) return;
+  state.valleyFramed=framed;
+  if (camera === state.valleyCamera) return;
+  if (!framed) hideValleyHint();
   state.valleyCamera = camera;
   app.querySelector(".main-game-view").style.setProperty("--valley-camera", camera);
 }
 
 const valleySizeObserver = new ResizeObserver(([entry]) => {
   endValleyDrag();
+  frameValley(entry.target);
   entry.target.classList.toggle("can-pan", Math.abs(valleyTravel(entry.target)) > 1);
 });
 
@@ -913,10 +922,10 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (state.screen !== "main" || !iosGame || !event.target.matches(".main-game-world")) return;
-  const target={arrowleft:state.valleyCamera-.125,arrowright:state.valleyCamera+.125,home:0,end:1,c:.5}[key];
+  const target={arrowleft:state.valleyCamera-.125,arrowright:state.valleyCamera+.125,home:0,end:1,c:valleyVantage(app.querySelector(".main-game-world"))}[key];
   if (typeof target!=="number") return;
   event.preventDefault();
-  setValleyCamera(target);
+  setValleyCamera(target,key==="c");
   if (!event.repeat && (key==="home" || key==="end" || key==="c")) announce(key==="c" ? "Valley centered." : key==="home" ? "Western edge of the Valley." : "Eastern edge of the Valley.");
 });
 
@@ -932,7 +941,7 @@ function openRootDialog(kind, trigger) {
       <h3>Shared pool odds</h3>
       <ul class="root-history root-odds" tabindex="0" aria-label="Root odds">${ROOT_POOL.map((root) => `<li><img src="${rootArt(root)}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
   };
-  dialog.innerHTML = `<form method="dialog"><button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.webp" alt=""></button></form>${contents[kind]()}`;
+  dialog.innerHTML = `<form method="dialog"><button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.webp?v=chronicle-2" alt=""></button></form>${contents[kind]()}`;
   showGameDialog(dialog, trigger);
 }
 
@@ -1132,12 +1141,14 @@ document.addEventListener("click", (event) => {
   const action = button.dataset.action;
   switch (action) {
     case "toggle-sound":
-      gameAudio?.toggle();
+      if (gameAudio?.muted) { gameAudio.mute(false); gameAudio.unlock(); }
+      else if (gameAudio?.status!=="playing") gameAudio?.unlock();
+      else gameAudio.mute(true);
       syncSoundControl();
       return;
     case "recenter-valley":
       endValleyDrag();
-      setValleyCamera(.5);
+      setValleyCamera(valleyVantage(app.querySelector(".main-game-world")),true);
       announce("Valley centered.");
       break;
     case "turn-left":
@@ -1213,11 +1224,14 @@ document.addEventListener("click", (event) => {
   if (action!=="reroll" && action!=="enter-hall" && action!=="breakthrough") gameAudio?.cue("button");
 });
 
-const gestureExclusions = "button, a, input, label, select, textarea, summary, dialog, [contenteditable], [role='button'], [role='slider']";
-let horizontalSwipe = null;
 let turnDrag = null;
 let valleyDrag = null;
 
+function captureLivePointer(el,id) {
+  // An OS gesture/rotation can retire a pointer between dispatch and capture.
+  try { if (el.isConnected) el.setPointerCapture(id); }
+  catch (e) { if (e.name!=="NotFoundError" && e.name!=="InvalidStateError") throw e; }
+}
 function endValleyDrag() {
   if (!valleyDrag) return;
   const { world, pointerId, dragging } = valleyDrag;
@@ -1231,96 +1245,86 @@ function useScreenAction(action) {
   if (control && !control.disabled) control.click();
 }
 
-function swipeBetweenScreens(forward) {
-  pendingSlideDirection = forward ? "forward" : "backward";
-  try {
-    if (state.screen === "welcome" && forward) {
-      useScreenAction("continue-game");
-    } else if (state.screen === "character" && state.characterStep === "identity") {
-      if (forward) {
-        if (state.name.trim()) app.querySelector("#character-form").requestSubmit();
-      } else {
-        state.screen = "welcome";
-        render();
-        app.querySelector("#welcome-title").focus({ preventScroll: true });
-      }
-    } else if (state.screen === "character" && state.characterStep === "path") {
-      useScreenAction(forward ? "seek-root" : "back-identity");
-    } else if (state.screen === "root" && !state.pending) {
-      useScreenAction(forward ? "enter-cultivation" : "back-character");
-    }
-  } finally {
-    pendingSlideDirection = "";
-  }
-}
-
 // A browser may omit its compatibility click after a run of touch pans.
-// Recognize a tap only if it began AND ended on the fixed HUD seal. Never
-// promote a tap landing from the map, a drag, a long press or a pinch.
-let hallEntryTouch = null;
-let hallCompatibilityGuard = null;
+// Recognize a deliberate tap on an explicit game control, never on the
+// background. Require the same connected control and panel at both ends.
+// A drag, pinch, long press or tap landing from the map cannot navigate.
+let actionTouch = null;
+let tapCompatibilityGuard = null;
 function matchingTouch(list, id) {
   return Array.from(list).find(touch => touch.identifier === id);
 }
-function suppressHallCompatibility(event) {
-  const last = hallCompatibilityGuard;
+function suppressTouchCompatibility(event) {
+  const last = tapCompatibilityGuard;
   if (!last || !event.isTrusted || performance.now() - last.time > 700) return;
   if (!event.detail && event.pointerType !== "touch" && !event.sourceCapabilities?.firesTouchEvents) return;
   if (Math.hypot(event.clientX - last.x, event.clientY - last.y) > 18) return;
   event.preventDefault();
   event.stopImmediatePropagation();
 }
-app.addEventListener("mousedown", suppressHallCompatibility, true);
-app.addEventListener("click", suppressHallCompatibility, true);
+app.addEventListener("mousedown", suppressTouchCompatibility, true);
+app.addEventListener("click", suppressTouchCompatibility, true);
 app.addEventListener("touchstart", event => {
   // A new physical touch (likewise a mouse/pencil down below) is never the
   // delayed synthetic click from a previous touch.
-  hallCompatibilityGuard = null;
+  tapCompatibilityGuard = null;
   if (!iosGame) return;
   if (event.touches.length !== 1) {
-    if (hallEntryTouch) hallEntryTouch.moved = true;
+    if (actionTouch) actionTouch.moved = true;
     return;
   }
-  hallEntryTouch = null;
-  const target = event.target.closest?.("[data-action='enter-hall']");
-  if (!target || state.screen !== "main" || app.inert) return;
+  actionTouch = null;
+  const target = event.target.closest?.("button[data-action], button[type=submit], summary");
+  if (!target || target.disabled || app.inert) return;
   const touch = event.touches[0];
-  hallEntryTouch = { target, id: touch.identifier, x: touch.clientX, y: touch.clientY,
+  actionTouch = { target, screen:state.screen, id: touch.identifier, x: touch.clientX, y: touch.clientY,
     time: performance.now(), moved: false };
 }, { passive: true });
 app.addEventListener("touchmove", event => {
-  const hold = hallEntryTouch;
+  const hold = actionTouch;
   if (!hold) return;
   const touch = matchingTouch(event.changedTouches, hold.id);
   if (touch && Math.hypot(touch.clientX - hold.x, touch.clientY - hold.y) > 9) hold.moved = true;
 }, { passive: true });
-app.addEventListener("touchcancel", () => { hallEntryTouch = null; }, { passive: true });
+app.addEventListener("touchcancel", () => { actionTouch = null; }, { passive: true });
 app.addEventListener("touchend", event => {
-  const hold = hallEntryTouch;
+  const hold = actionTouch;
   if (!hold) return;
   const touch = matchingTouch(event.changedTouches, hold.id);
   if (!touch) return;
-  hallEntryTouch = null;
+  actionTouch = null;
   // The replacement panel may put another control underneath this position.
   // Cancel native click synthesis; also guard delayed events from older UAs.
   if (event.cancelable) event.preventDefault();
-  hallCompatibilityGuard = { time: performance.now(), x: touch.clientX, y: touch.clientY };
+  tapCompatibilityGuard = { time: performance.now(), x: touch.clientX, y: touch.clientY };
   if (hold.moved || event.touches.length || performance.now() - hold.time > 650 ||
-      Math.hypot(touch.clientX - hold.x, touch.clientY - hold.y) > 9 || state.screen !== "main" ||
-      app.inert || !hold.target.isConnected ||
+      Math.hypot(touch.clientX - hold.x, touch.clientY - hold.y) > 9 || state.screen !== hold.screen ||
+      app.inert || hold.target.disabled || !hold.target.isConnected ||
       !hold.target.contains(document.elementFromPoint(touch.clientX, touch.clientY))) return;
+  hold.target.focus({preventScroll:true});
   hold.target.click();
 }, { passive: false });
 
+// If the browser delivers a screen-edge gesture on the painted game surface,
+ // keep that gesture local. This listener is on the game, never on the browser
+ // or document. Do not intercept controls, text entry, dialogs, or pinches.
+app.addEventListener("touchstart", event => {
+  if (!iosGame || app.inert || !event.cancelable || event.touches.length !== 1) return;
+  if (event.target.closest?.("button, a, label, input, textarea, select, summary, dialog, [contenteditable]")) return;
+  const surface=event.target.closest?.(".screen-view,.cultivation-view,.main-game-world");
+  if (!surface) return;
+  const x=event.touches[0].clientX, right=document.documentElement.clientWidth;
+  if (x <= 26 || x >= right-26) event.preventDefault();
+}, {passive:false});
+
 app.addEventListener("pointerdown", (event) => {
   if (!event.isPrimary || event.button !== 0) return;
-  hallCompatibilityGuard = null;
-  // Drag the model to turn it. Swiping elsewhere still changes screens.
+  tapCompatibilityGuard = null;
+  // Only the portrait and the map own a drag. Panel changes require an explicit action.
   const figure = event.target.closest(".portrait-stage");
   if (figure && state.screen === "character" && !app.inert) {
-    horizontalSwipe = null;
     turnDrag = { figure, pointerId: event.pointerId, x: event.clientX, y: event.clientY, rotating: false };
-    figure.setPointerCapture(event.pointerId);
+    captureLivePointer(figure,event.pointerId);
     return;
   }
   if (!iosGame || app.inert || app.querySelector("dialog[open]")) return;
@@ -1334,11 +1338,6 @@ app.addEventListener("pointerdown", (event) => {
     };
     return;
   }
-  if (event.pointerType !== "touch" || state.screen === "cultivation" || event.target.closest(gestureExclusions)) return;
-  const bounds = app.getBoundingClientRect();
-  const edgeGutter = Math.max(24, bounds.width * 0.035);
-  if (event.clientX - bounds.left < edgeGutter || bounds.right - event.clientX < edgeGutter) return;
-  horizontalSwipe = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, screen: state.screen, step: state.characterStep };
 });
 
 document.addEventListener("pointermove", (event) => {
@@ -1366,7 +1365,7 @@ document.addEventListener("pointermove", (event) => {
     const dy = event.clientY - drag.y;
     if (Math.abs(drag.travel) <= 1 || Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
     drag.dragging = true;
-    drag.world.setPointerCapture(event.pointerId);
+    captureLivePointer(drag.world,event.pointerId);
     drag.world.classList.add("is-dragging");
   }
   // Use each motion delta, so reversing at an edge pans immediately.
@@ -1381,20 +1380,11 @@ document.addEventListener("pointerup", (event) => {
 
     return;
   }
-  const swipe = horizontalSwipe;
-  if (!swipe || swipe.pointerId !== event.pointerId) return;
-  horizontalSwipe = null;
-  if (app.inert || swipe.screen !== state.screen || swipe.step !== state.characterStep || app.querySelector("dialog[open]")) return;
-  const deltaX = event.clientX - swipe.x;
-  const deltaY = event.clientY - swipe.y;
-  if (Math.abs(deltaX) < 44 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
-  swipeBetweenScreens(deltaX < 0);
 });
 
 document.addEventListener("pointercancel", (event) => {
   if (turnDrag?.pointerId === event.pointerId) turnDrag = null;
   if (valleyDrag?.pointerId === event.pointerId) endValleyDrag();
-  if (horizontalSwipe?.pointerId === event.pointerId) horizontalSwipe = null;
 });
 
 // Touch starts with implicit capture on the touched element. Taking capture
@@ -1419,9 +1409,10 @@ app.addEventListener("error", event => {
 }, true);
 render();
 syncGameOrientation();
-import("./game-audio.js?v=soundscape-1").then(module=>{
+import("./game-audio.js?v=soundscape-2").then(module=>{
   gameAudio=module.gameAudio;
-  audioUnavailable=!(window.AudioContext || window.webkitAudioContext);
+  audioUnavailable=!gameAudio.supported;
+  gameAudio.observe(syncSoundControl);
   gameAudio.scene(state.screen); gameAudio.blocked(app.inert);
   syncSoundControl();
 }).catch(()=>{ audioUnavailable=true; syncSoundControl(); });

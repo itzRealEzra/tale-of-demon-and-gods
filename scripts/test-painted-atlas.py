@@ -50,10 +50,17 @@ def main():
         (w, h), digest = verify(name)
         assert (w < h if suffix else w > h) and min(w, h) >= 640, (name, w, h)
         members.append((name, digest))
+    standing_heights = []
     for path, gender, pose in product(PATHS, ("female", "male"), (*range(8), "sit")):
         name = f"characters/{path}-{gender}-{pose}"
         _, digest = verify(name, (576, 648) if pose == "sit" else (512, 768), alpha=True)
         members.append((name, digest))
+        with Image.open(ART / (name+".webp")) as im:
+            left,top,right,bottom=im.getchannel("A").point(lambda alpha: 255 if alpha>=64 else 0).getbbox()
+            assert left>0 and right<im.width, (name,"cropped silhouette")
+            assert abs(bottom-1 - (612 if pose=="sit" else 751))<=2, (name,"lost ground contact",bottom)
+            if pose!="sit": standing_heights.append(bottom-top)
+    assert max(standing_heights)-min(standing_heights)<=4, "Turntable changes character scale between frames"
     for name in (*("root-" + r for r in ROOTS), *("path-" + p for p in PATHS)):
         ident = "sigils/" + name
         (w, h), digest = verify(ident, alpha=True)
@@ -75,6 +82,25 @@ def main():
         _, digest = verify(ident, alpha=True)
         members.append((ident, digest))
     assert case_path(ART / "effects" / "pigment.js").is_file()
+    # Separately painted, registered cells: no rectangular backing or edge
+    # bleed into adjacent frames, and real visual changes across a sequence.
+    cell = 208
+    sequences = [("root-"+n, 6, 36) for n in ROOTS] + [
+        (k+"-"+realm, 8, count) for k, count in (("major",60),("minor",38),("failure",40))
+        for realm in ("mortal","refinement","foundation")]
+    for series, cols, count in sequences:
+        ident = "effects/cel-sequences/" + series
+        _, digest = verify(ident, (cols*cell, (count+cols-1)//cols*cell), alpha=True)
+        members.append((ident,digest))
+        with Image.open(ART / (ident+".webp")) as im:
+            alpha=im.getchannel("A"); frames=set()
+            for i in range(count):
+                x,y=(i%cols)*cell,(i//cols)*cell
+                a=alpha.crop((x,y,x+cell,y+cell))
+                assert a.getpixel((0,0))<12 and a.getpixel((cell-1,cell-1))<12, (series,i,"opaque cel corner")
+                frames.add(sha256(a.tobytes()).digest())
+            assert len(frames)>=int(count*.8), (series,"static or duplicate animation",len(frames),count)
+    assert case_path(ART / "effects" / "ritual-cels.js").is_file()
     hashes = Counter(d for _, d in members)
     assert not [(n, d) for n, d in members if hashes[d] > 1], "Unexpected identical runtime artwork"
     for doc in ("index.html", "styles.css", "manifest.webmanifest"):

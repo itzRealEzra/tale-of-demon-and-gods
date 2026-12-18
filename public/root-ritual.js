@@ -31,9 +31,9 @@ export function breakthroughPhase(t) {
 // when approaching its scene; dynamic import is memoized and never fetches art
 // from another origin. A broken drawing cannot hold the underlying game hostage.
 const artists=Object.freeze({
-  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=cloud-atlas-1")],
-  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=cloud-atlas-1")],
-  dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=cloud-atlas-1")]
+  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=mountain-chronicle-2")],
+  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=mountain-chronicle-2")],
+  dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-2")]
 });
 const loading=new Map();
 function painter(type) {
@@ -84,9 +84,21 @@ export function nextInkFrame(p,now) {
   if (p.state==="fallback") return 1;
   if (p.state==="waiting") {
     p.waited+=dt;
-    if (!p.ctx || p.entry.failed || p.waited>=1250) {enter(p,"fallback");return 1;}
+    if (!p.ctx || p.entry.failed || (!p.warmStarted && p.waited>=1250)) {enter(p,"fallback");return 1;}
     p.artist=painter(p.timing.type);
     if (!p.artist) return -1;
+    // Do not spend the first beat playing an empty canvas while a new
+    // tier's painted cels decode. Warm only this performance; the artist's
+    // native placeholder is allowed after a bounded period on slow devices.
+    if (!p.warmStarted) {
+      p.warmStarted=true; p.warmWait=0; p.warmDone=false;
+      try {
+        const job=p.artist.warm?.(p.subject);
+        if (job?.then) Promise.resolve(job).then(()=>{p.warmDone=true;},()=>{p.warmDone=true;});
+        else p.warmDone=true;
+      } catch {p.warmDone=true;}
+    } else p.warmWait+=dt;
+    if (!p.warmDone && p.warmWait<500) return -1;
     enter(p,"painting");
   } else p.elapsed+=dt;
   const phase=Math.min(1,p.elapsed/p.timing.durationMs);

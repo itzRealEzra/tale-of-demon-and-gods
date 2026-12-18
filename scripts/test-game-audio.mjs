@@ -104,3 +104,52 @@ test("missing/denied audio never throws or blocks other tracks; decode failures 
     f.audio.destroy();
   }
 });
+
+function nativeFixture({apple=false,web=false,deny=false}={}) {
+  const doc=events(), store=new Map(), eventsLog=[], media=[], watchers=new Map();
+  let denied=deny, nextTimer=1;
+  class Media {
+    constructor() { this.src="";this.paused=true;this.currentTime=0;media.push(this); }
+    canPlayType(){return "probably";} setAttribute(){} removeAttribute(){this.src="";} load(){}
+    play(){eventsLog.push(["play",this.src]); if(denied) return Promise.reject(Error("blocked")); this.paused=false;return Promise.resolve();}
+    pause(){this.paused=true;eventsLog.push(["pause",this.src]);}
+  }
+  const host={...events(),document:doc,Audio:Media,performance:{now:()=>0},
+    localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+    navigator:{userAgent:apple?"iPhone":"WebKit",audioSession:{type:"auto"}},
+    setTimeout(fn){const id=nextTimer++;watchers.set(id,fn);return id;},clearTimeout:id=>watchers.delete(id)};
+  if(web) { const base=fixture();host.AudioContext=base.host.AudioContext;host.fetch=base.host.fetch; }
+  const audio=createGameAudio(host);
+  const sources=()=>eventsLog.filter(x=>x[0]==="play" && !x[1].endsWith("/unlock-silence.mp3")).map(x=>x[1].split("/").at(-1));
+  return {doc,audio,host,media,store,sources, stateDenied:v=>denied=v,advance(){for(const [id,fn] of [...watchers]){watchers.delete(id);fn();}}};
+}
+test("native-only audio unlocks on real touchend; changes room, supports every cue, mute and resume without duplicate beds",async()=>{
+  const f=nativeFixture(); assert.ok(f.audio.supported);
+  f.doc.fire("touchend",{isTrusted:false}); await flush(); assert.deepEqual(f.sources(),[]);
+  f.doc.fire("touchend",{isTrusted:true}); f.doc.fire("click",{isTrusted:true}); await flush();
+  assert.equal(f.audio.status,"playing"); assert.deepEqual(f.sources(),["music.mp3"]);
+  f.audio.scene("root");await f.audio.cue("roll");f.audio.scene("main");f.audio.scene("cultivation");
+  await f.audio.cue("openHall");await f.audio.cue("button");await f.audio.cue("breakStart");
+  await f.audio.cue("realmAdvance");await f.audio.cue("breakFinish");
+  assert.deepEqual(new Set(f.sources()),new Set(["music.mp3","roll.mp3","ambient-valley.mp3","ambient-hall.mp3","open-hall.mp3","button.mp3","break-start.mp3","realm-advance.mp3","break-finish.mp3"]));
+  assert.equal(f.sources().filter(s=>s==="music.mp3").length,1);
+  f.audio.mute(true); assert.equal(f.store.get("tdg:sound-muted:v1"),"1");assert.ok(f.media.every(m=>m.paused));
+  f.doc.fire("click",{isTrusted:true}); assert.equal(f.sources().filter(s=>s==="music.mp3").length,1);
+  f.audio.mute(false); await flush();assert.equal(f.sources().filter(s=>s==="music.mp3").length,2);
+  f.doc.hidden=true;f.doc.fire("visibilitychange");assert.ok(f.media.every(m=>m.paused));
+  f.doc.hidden=false;f.doc.fire("visibilitychange");await flush();assert.equal(f.sources().filter(s=>s==="music.mp3").length,3);
+  f.audio.destroy();assert.ok(f.media.every(m=>m.paused));
+});
+test("native denial or a non-advancing playback clock offers a retry on the same element",async()=>{
+  const f=nativeFixture({deny:true}); const observed=[];f.audio.observe(()=>observed.push(f.audio.status));
+  f.doc.fire("click",{isTrusted:true});await flush();assert.equal(f.audio.status,"retry");const bed=f.media.find(m=>m.src.endsWith("music.mp3"));
+  f.stateDenied(false);f.doc.fire("touchend",{isTrusted:true});await flush();assert.equal(f.audio.status,"playing");
+  f.advance();assert.equal(f.audio.status,"retry");assert.ok(bed.paused);
+  f.doc.fire("click",{isTrusted:true});await flush();bed.currentTime=.4;f.advance();assert.equal(f.audio.status,"playing");
+  assert.equal(f.media.filter(m=>m.src.endsWith("music.mp3")).length,1);assert.ok(observed.includes("retry")); f.audio.destroy();
+});
+test("iOS routes one music element through playback while all other cues retain their mixer",async()=>{
+  const f=nativeFixture({apple:true,web:true});await f.audio.unlock();await flush();
+  assert.equal(f.host.navigator.audioSession.type,"playback");assert.deepEqual(f.sources(),["music.mp3"]);
+  f.audio.scene("root");await f.audio.cue("roll");assert.deepEqual(f.sources(),["music.mp3"]);f.audio.mute(true);assert.equal(f.host.navigator.audioSession.type,"auto");f.audio.destroy();
+});

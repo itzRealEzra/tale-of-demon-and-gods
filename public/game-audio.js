@@ -1,3 +1,4 @@
+import {createMediaTransport} from "./media-audio.js?v=soundscape-2";
 // Original soundscape transport. Nothing is requested before a real player gesture.
 // Imported by the UI; no game action waits for a fetch, decode, or device.
 const TRACKS = {
@@ -25,7 +26,36 @@ export function createGameAudio(host = globalThis) {
   let ctx = null, bus = null, resumePending = null, generation = 0, visibilityEpoch = 0;
   try { muted = host.localStorage?.getItem(MUTE_KEY) === "1"; } catch { /* Storage can be disabled. */ }
   const mayPlay = () => unlocked && !dead && !muted && !gated && !pageAway && !doc?.hidden;
-  const ready = () => mayPlay() && ctx && ctx.state === "running";
+  const apple=/iPad|iPod|iPhone/i.test(host.navigator?.userAgent ?? "") || (/Mac/.test(host.navigator?.platform ?? "") && host.navigator?.maxTouchPoints>1);
+  const AudioCtor=host.AudioContext || host.webkitAudioContext;
+  const observers=new Set();
+  let status="idle", onlyMedia=!AudioCtor, watch=null, useMediaBed=false;
+  const media=createMediaTransport(host,TRACKS,mayPlay,setStatus);
+  useMediaBed=media.possible && (onlyMedia || apple);
+  function setStatus(value) {
+    if (status===value || dead) return;
+    status=value; for (const fn of observers) fn();
+  }
+  const ready = () => mayPlay() && !onlyMedia && ctx && ctx.state === "running";
+  function checkClock() {
+    if (!host.setTimeout || !media.possible || !ctx || watch!==null || onlyMedia) return;
+    const t=ctx.currentTime;
+    watch=host.setTimeout(()=>{
+      watch=null;
+      if (!mayPlay()) return;
+      if (ctx.state!=="running" || ctx.currentTime<=t+.004) switchToMedia();
+    },1900);
+  }
+  function switchToMedia(trusted=false) {
+    if (!media.possible || dead) { if (mayPlay()) setStatus("retry"); return false; }
+    onlyMedia=true; useMediaBed=true;
+    for (const v of active) stop(v,0);
+    for (const v of loops.values()) stop(v,0);
+    active.clear(); loops.clear();
+    try { if(ctx?.state==="running") Promise.resolve(ctx.suspend()).catch(()=>{}); } catch {}
+    if (mayPlay()) media.activate(true,trusted);
+    return true;
+  }
   function load(id) {
     if (!ctx || !mayPlay() || (retryAfter.get(id) ?? -Infinity) > now()) return Promise.resolve(null);
     if (bufferLoads.has(id)) return bufferLoads.get(id);
@@ -76,11 +106,14 @@ export function createGameAudio(host = globalThis) {
     const desired = room === "valley" || room === "hall" ? ["music",room] : ["music"];
     for (const [id,v] of loops) if (!desired.includes(id)) { loops.delete(id); stop(v,.24); }
     for (const id of desired) {
-      if (loops.has(id)) continue;
+      if ((useMediaBed && id==="music") || loops.has(id)) continue;
       const voice = {id}; loops.set(id,voice);
       load(id).then(buffer => {
         if (loops.get(id) !== voice) return;
-        if (!start(voice,buffer,true,id === "music" ? .7 : .35)) loops.delete(id);
+        if (!start(voice,buffer,true,id === "music" ? .7 : .35)) {
+          loops.delete(id);
+          if (id==="music" && mayPlay()) { if (!switchToMedia()) setStatus("retry"); }
+        } else if (id==="music") setStatus("playing");
       });
     }
   }
@@ -91,30 +124,34 @@ export function createGameAudio(host = globalThis) {
       : room === "valley" ? ["button","openHall"] : ["button"];
     ids.forEach(load);
   }
-  function begin() {
+  function begin(trusted=false) {
     if (!mayPlay()) return Promise.resolve(false);
+    if (useMediaBed) media.activate(onlyMedia,trusted);
+    if (onlyMedia) return Promise.resolve(media.possible);
     if (!ctx) {
-      const Audio = host.AudioContext || host.webkitAudioContext;
-      if (!Audio) return Promise.resolve(false);
+
       try {
-        ctx = new Audio();
+        ctx = new AudioCtor();
         bus = ctx.createGain(); bus.gain.value = .86; bus.connect(ctx.destination);
-      } catch { ctx = null; return Promise.resolve(false); }
+      } catch { ctx = null; return Promise.resolve(switchToMedia(trusted)); }
     }
-    if (ctx.state === "running") { maintainLoops(); warmRoom(); return Promise.resolve(true); }
-    if (!resumePending) {
+    if (ctx.state === "running") { maintainLoops(); warmRoom(); if (trusted) checkClock(); return Promise.resolve(true); }
+    if (!resumePending || (trusted && ctx.state==="interrupted")) {
       try {
         // Call resume in the gesture's synchronous stack (essential on iOS).
         resumePending = Promise.resolve(ctx.resume()).then(() => {
           if (!ready()) return false;
-          maintainLoops(); warmRoom(); return true;
-        }).catch(() => false).finally(() => { resumePending = null; });
-      } catch { return Promise.resolve(false); }
+          maintainLoops(); warmRoom(); checkClock(); return true;
+        }).catch(() => switchToMedia()).finally(() => { resumePending = null; });
+        checkClock();
+      } catch { return Promise.resolve(switchToMedia(trusted)); }
     }
     return resumePending;
   }
   function silence() {
     visibilityEpoch++;
+    if(watch!==null) host.clearTimeout?.(watch); watch=null;
+    media.stop();
     for (const v of active) stop(v,0);
     for (const v of loops.values()) stop(v,0);
     active.clear(); loops.clear(); recent.clear();
@@ -126,14 +163,17 @@ export function createGameAudio(host = globalThis) {
   function scene(value) {
     const next = Object.hasOwn(SCENES,value) ? SCENES[value] : "welcome";
     if (next === room) return;
-    room = next; generation++;
+    room = next; generation++; media.scene(room);
     for (const voice of active) if (voice.id !== "button") stop(voice,.07);
     maintainLoops(); warmRoom();
   }
   function unlock() {
     if (dead) return;
     unlocked = true;
-    return begin();
+    // Request the platform's playback category only after a person engages
+    // with the game, and only while sound is enabled. Never write device volume.
+    if (mayPlay() && apple) { try { if(host.navigator.audioSession && host.navigator.audioSession.type!=="playback") host.navigator.audioSession.type="playback"; } catch {} }
+    return begin(true);
   }
   function cue(name, token) {
     const id = name === "breakFail" ? "breakFinish" : name;
@@ -149,6 +189,7 @@ export function createGameAudio(host = globalThis) {
     recent.set(id,stamp);
     const alive = () => mayPlay() && released === visibilityEpoch && (id === "button" || entry === generation)
       && now()-stamp <= deadlines[id] && (id !== "button" || recent.get(id) === stamp);
+    if (onlyMedia) return Promise.resolve(media.cue(id)).catch(()=>false);
     // Assets are never awaited by a UI controller; late/obsolete effects drop.
     return begin().then(ok => ok && alive() ? load(id) : null).then(buffer => {
       if (!buffer || !alive() || !ready()) return false;
@@ -162,24 +203,31 @@ export function createGameAudio(host = globalThis) {
   function mute(value) {
     muted = Boolean(value);
     try { host.localStorage?.setItem(MUTE_KEY,muted ? "1" : "0"); } catch {}
-    refresh(); return muted;
+    if (muted) { setStatus("idle"); if(apple) {try { if(host.navigator.audioSession) host.navigator.audioSession.type="auto"; } catch {}} }
+    if (!muted && unlocked) unlock(); else refresh(); return muted;
   }
   function blocked(value) { if (gated !== Boolean(value)) { gated = Boolean(value); refresh(); } }
   function gesture(e) {
     if (!e.isTrusted || (e.type === "keydown" && (e.repeat || !["Enter"," "].includes(e.key)))) return;
-    if (!unlocked || !ctx || ctx.state !== "running") unlock();
+    // A tap on the sound control is handled by the button itself; do not race
+    // its explicit enable/retry intent against document-capture autoplay.
+    if (e.target?.closest?.("[data-action='toggle-sound']")) return;
+    unlock();
   }
   function hide() { pageAway = true; refresh(); }
   function show() { pageAway = false; refresh(); }
-  for (const name of ["pointerup","click","keydown"]) doc?.addEventListener?.(name,gesture,true);
+  for (const name of ["touchend","pointerup","click","keydown"]) doc?.addEventListener?.(name,gesture,true);
   doc?.addEventListener?.("visibilitychange",refresh);
   host.addEventListener?.("pagehide",hide);
   host.addEventListener?.("pageshow",show);
   return Object.freeze({ scene, cue, mute, toggle:() => mute(!muted), blocked, unlock,
     get muted() { return muted; },
+    get status() { return status; },
+    get supported() { return Boolean(AudioCtor || media.possible); },
+    observe(fn) { observers.add(fn); return () => observers.delete(fn); },
     destroy() {
-      dead = true; silence();
-      for (const name of ["pointerup","click","keydown"]) doc?.removeEventListener?.(name,gesture,true);
+      dead = true; silence(); media.destroy(); observers.clear();
+      for (const name of ["touchend","pointerup","click","keydown"]) doc?.removeEventListener?.(name,gesture,true);
       doc?.removeEventListener?.("visibilitychange",refresh);
       host.removeEventListener?.("pagehide",hide);
       host.removeEventListener?.("pageshow",show);

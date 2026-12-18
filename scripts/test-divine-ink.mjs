@@ -148,3 +148,15 @@ test("no legacy atlas requests, global artist on the Welcome critical path, or m
   assert.doesNotMatch(read("app.js")+read("root-ritual.js"),/assets\/solar-ink|warmRitual|ritualArtUrl/);
   assert.doesNotMatch(read("styles.css"),/meditation-breath|\.hall-seat[^{}]*{[^{}]*\bscale\s*:|\.root-ritual\[data-root=/);
 });
+
+test("a cold tier receives its own bounded decode pre-roll and no invisible ceremony time",async()=>{
+  let ready;const phases=[],warm=[];
+  globalThis.RootInkVfx={warm(id){warm.push(id);return new Promise(ok=>{ready=ok;});},draw(_,t){phases.push(t);}};
+  try{
+    const a=newInkPlayback(rootRitualTiming("heaven"),surface());
+    assert.equal(nextInkFrame(a,100),-1);assert.equal(nextInkFrame(a,350),-1);ready();await Promise.resolve();
+    assert.equal(nextInkFrame(a,400),0);assert.ok(nextInkFrame(a,490)>0);assert.deepEqual(warm,["heaven"]);
+    const b=newInkPlayback(rootRitualTiming("star"),surface());
+    assert.equal(nextInkFrame(b,100),-1);assert.equal(nextInkFrame(b,620),0);assert.equal(phases.at(-1),0);
+  } finally{delete globalThis.RootInkVfx;}
+});
