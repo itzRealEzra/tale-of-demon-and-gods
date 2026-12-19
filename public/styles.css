@@ -703,8 +703,7 @@ button { color: inherit; }
   min-height: 0;
   container-type: size;
 }
-.root-seal > .root-showcase, .root-ritual, .ritual-wait { grid-area: 1 / 1; }
-.ritual-wait { width: min(49cqh,52cqw,31dvh); height: auto; max-height: 80%; object-fit: contain; pointer-events: none; }
+.root-seal > .root-showcase, .root-ritual { grid-area: 1 / 1; }
 .root-ritual {
   z-index: 1;
   width: min(100cqh,98cqw,66dvh);

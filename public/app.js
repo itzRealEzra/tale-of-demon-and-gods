@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-2";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=roots-rebuild-6";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-anime-canvas-1";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -370,7 +370,7 @@ function renderRootResult() {
   return `
     <article class="root-reveal">
       <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
-        ${busy ? `<img class="ritual-wait" src="${INK}root-relic.webp?v=chronicle-2" alt=""><canvas class="root-ritual" width="768" height="768"></canvas>` : ""}
+        ${busy ? `<canvas class="root-ritual" width="768" height="768"></canvas>` : ""}
         <img class="root-showcase" src="${rootArt(root)}" alt="">
       </div>
       <div class="result-plaque">
@@ -879,7 +879,6 @@ function preloadRuntimeArtwork() {
     spiritStoneArt,
     "./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1",
     "./assets/valley/main-bg.png",
-    ...["qi-orb-sheet","ink-wash-sheet","radiance-sheet"].map(name=>"./assets/root-vfx/"+name+".webp?v=roots-rebuild-2"),
     "./assets/rework/effects/divine-qi-loop.webp?v=divine-loop-1",
     ...["pearl-petals","prism-glint","silk-current","suspended-facets"].map(name=>"./assets/rework/effects/"+name+".webp"),
     ...sequences.map(name=>"./assets/rework/effects/cel-sequences/"+name+".webp")
@@ -1076,7 +1075,6 @@ function paintRoll(attempt, now) {
   // An unavailable renderer settles the already-rolled result above.
   const reveal = attempt.timing.revealAt;
   const phase = Math.min(1, Math.max(0, (t - reveal) / .17));
-  attempt.waitArt.style.opacity = Math.max(0, 1 - t / .18);
   const open = phase * phase * (3 - 2 * phase);
   attempt.emblem.style.opacity = open;
   // Opacity alone uncovers the emblem. Its bounds and the altar never move.
@@ -1103,7 +1101,6 @@ function beginRoll() {
   try { ctx = canvas.getContext("2d"); } catch { /* The real emblem remains available. */ }
   if (!ctx) canvas.hidden = true;
   attempt.playback = newInkPlayback(attempt.timing,ctx);
-  attempt.waitArt = app.querySelector(".ritual-wait");
   attempt.emblem = app.querySelector(".root-showcase");
   attempt.status = app.querySelector(".roll-status");
   attempt.details = app.querySelector(".root-details");

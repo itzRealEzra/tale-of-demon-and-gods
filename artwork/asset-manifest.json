@@ -272,6 +272,17 @@
       "style_reference": ["../art-style", "../tmpcmcq81qu.png"]
     },
     {
+      "id": "root-reroll-anime-canvas-r1",
+      "source": "../public/root-ink-vfx.js",
+      "web": "../public/root-ink-vfx.js",
+      "dimensions": "responsive transparent Canvas; authored at runtime",
+      "format": "Canvas 2D paths and gradients; no image, texture, or sprite-sheet assets",
+      "animation": "24fps gathering pearl, coiling ink currents, anime speed-line release, then root reveal",
+      "usage": "first spiritual-root roll and every reroll",
+      "source_kind": "original procedural drawing code",
+      "style_reference": ["../art-style", "anime speed lines and halftone shading"]
+    },
+    {
       "id": "divine-qi-loop-24-cel",
       "source": "source/breakthrough-vfx/divine-qi-loop-6x4.png",
       "web": "../public/assets/rework/effects/divine-qi-loop.webp",
