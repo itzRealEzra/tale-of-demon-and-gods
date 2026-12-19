@@ -1,0 +1,51 @@
+/* Original ambient rain. The transparent chamber art, not a second
+   screen or guessed crop, occludes these two outdoor paint depths. */
+.hall-window-rain { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hall-window-rain:not([hidden]):has(+ .hall-chamber:is(
+    [src$="/chamber-tall.webp?v=chronicle-2"], [src$="/chamber-wide.webp?v=chronicle-2"]
+  )) {
+    --hall-rain-texture: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22142%22%20height%3D%22182%22%20viewBox%3D%220%200%20142%20182%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22r%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%220%25%22%20y2%3D%22100%25%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23e9f1e9%22%20stop-opacity%3D%220%22/%3E%3Cstop%20offset%3D%22.46%22%20stop-color%3D%22%23e9f1e9%22%20stop-opacity%3D%22.91%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23d6e7df%22%20stop-opacity%3D%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22url%28%23r%29%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%221.15%22%20d%3D%22M8%201l-1%2018M82%2049l-1%2024M32%20109l-1%2015M135%20126l-1%2023M54%20151l-1%2024M115%2010l-1%2025M54%2055l-1%2017%22/%3E%3Cpath%20stroke-width%3D%22.84%22%20opacity%3D%22.73%22%20d%3D%22M52%2016l-1%2014M27%2038l-1%2016M111%2076l-1%2016M18%2075l-1%2020M69%2096l-1%2023M106%20143l-1%2028M21%20156l-1%2017M137%2043l-1%2024%22/%3E%3C/g%3E%3C/svg%3E');
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .hall-window-rain::before,
+  .hall-window-rain::after {
+    position: absolute;
+    inset: -224px -14% 0;
+    content: "";
+    background: var(--hall-rain-texture) 11px 26px / 106px 136.5px repeat;
+    opacity: .23;
+    animation: hall-window-rain-far 9.4s -3.1s linear infinite var(--hall-rain-state, running);
+  }
+
+  .hall-window-rain::after {
+    background-position: 68px 49px;
+    background-size: 142px 182px;
+    opacity: .39;
+    animation: hall-window-rain-near 7s -2.4s linear infinite var(--hall-rain-state, running);
+  }
+
+  #game:is([data-hall-rain-suspended], [inert], :has(dialog[open])) .hall-window-rain,
+  .cultivation-view:is([data-cinema], [data-painted-rite], :has(.hall-vfx:not([hidden]))) .hall-window-rain {
+    --hall-rain-state: paused;
+    visibility: hidden;
+  }
+
+  /* Each drift covers exactly one tile, with fixed slant and no opacity pulse. */
+  @keyframes hall-window-rain-far {
+    from { transform: skewX(-6deg) translateY(0); }
+    to { transform: skewX(-6deg) translateY(136.5px); }
+  }
+
+  @keyframes hall-window-rain-near {
+    from { transform: skewX(-9deg) translateY(0); }
+    to { transform: skewX(-9deg) translateY(182px); }
+  }
+}

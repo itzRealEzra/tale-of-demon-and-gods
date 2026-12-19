@@ -1,0 +1,85 @@
+/* Rain Ink seating: the stone receives a shallow woven mat, and the mat
+   receives a separate cloth contact shadow. The original art is not baked. */
+.cultivation-view[data-hall-art="rain-ink"] {
+  --rain-ink-floor-shadow: 26 35 32;
+  --rain-ink-woven-rim: radial-gradient(ellipse 49.7% 47.8% at 50.1% 49.5%,
+    #000 89%, #000f 92%, #000c 96%, #0005 99%, #0000 102%);
+}
+.cultivation-view[data-hall-art="rain-ink"] .hall-seat {
+  /* Keep the same figure scale. Compress only the mat to match the
+     down-facing floor plane and clear the foreground column feet. */
+  --hall-mat-width: 90%;
+  --hall-mat-back: 30%;
+  --hall-mat-depth: 73%;
+  --hall-figure-drop: .023;
+}
+.cultivation-view[data-hall-art="rain-ink"] .hall-seat::before,
+.cultivation-view[data-hall-art="rain-ink"] .hall-figure::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.cultivation-view[data-hall-art="rain-ink"] .hall-seat::before {
+  /* The tight shadow follows the painted front lip; a softer pool falls
+     toward the viewer, away from the light at the open end of the hall. */
+  inset: var(--hall-mat-back) 0 -8%;
+  background:
+    radial-gradient(ellipse 44% 43% at 50.3% 52%,
+      rgb(var(--rain-ink-floor-shadow) / .62) 52%,
+      rgb(var(--rain-ink-floor-shadow) / .55) 72%,
+      rgb(var(--rain-ink-floor-shadow) / .38) 86%,
+      rgb(var(--rain-ink-floor-shadow) / .16) 94%, transparent 100%),
+    radial-gradient(ellipse 48% 46% at 51% 54%,
+      rgb(var(--rain-ink-floor-shadow) / .27) 25%,
+      rgb(var(--rain-ink-floor-shadow) / .20) 64%,
+      rgb(var(--rain-ink-floor-shadow) / .09) 82%, transparent 100%);
+}
+.cultivation-view[data-hall-art="rain-ink"] .hall-figure::before {
+  /* Center on measured cloth, not the bottom of the transparent file.
+     The mark is shared by native and animated art and must stay still. */
+  left: var(--hall-contact-x);
+  top: var(--hall-hem);
+  width: var(--hall-contact-width);
+  height: 11%;
+  translate: -50% -43%;
+  background:
+    radial-gradient(ellipse 45% 31% at 50% 41%,
+      #202823a1 12%, #252e287c 48%, #2a362d42 75%, transparent 100%),
+    radial-gradient(ellipse 50% 45% at 50% 57%,
+      #242e285c 19%, #2d3a3038 55%, #2e3a3020 79%, transparent 100%);
+}
+.cultivation-view[data-hall-art="rain-ink"] .hall-mat {
+  position: absolute;
+  left: 50%;
+  top: var(--hall-mat-back);
+  width: var(--hall-mat-width);
+  height: var(--hall-mat-depth);
+  translate: -50% 0;
+  /* Feather only the existing woven lip, not the sitter or VFX. */
+  -webkit-mask-image: var(--rain-ink-woven-rim);
+  mask-image: var(--rain-ink-woven-rim);
+  mask-mode: alpha;
+}
+
+/* Atmospheric transitions are local to their actual planes: distant mist
+   feathers into the ravine and reflected rain doesn't sketch the doors. */
+.main-game-view[data-valley-art="rain-ink"] .rain-ink-valley-mist {
+  --rain-ink-mist-falloff: radial-gradient(ellipse 25% 20% at 46% 47%,
+    #000 57%, #000d 76%, transparent 100%);
+  -webkit-mask-image: var(--rain-ink-mist-falloff);
+  mask-image: var(--rain-ink-mist-falloff);
+  mask-mode: alpha;
+}
+.cultivation-view[data-hall-art="rain-ink"] .rain-ink-hall-opening::before { opacity: .17; }
+.cultivation-view[data-hall-art="rain-ink"] .rain-ink-hall-opening::after { opacity: .26; }
+
+/* Absorption only on the outer rear pass, not the original foreground
+   wrap, Dantian glow, HUD, or the breakthrough timing and state. */
+.cultivation-view[data-hall-art="rain-ink"] .breakthrough-atmosphere[data-hall-vfx-layer="rear"] {
+  --rain-ink-outer-light: radial-gradient(ellipse 67% 62% at 50% 52%,
+    #000 53%, #000e 70%, #000b 84%, #0006 100%);
+  -webkit-mask-image: var(--rain-ink-outer-light);
+  mask-image: var(--rain-ink-outer-light);
+  mask-mode: alpha;
+}

@@ -1,0 +1,151 @@
+/* Local ambient animation around the exact Rain Ink Gemini paintings.
+   Decorative-only: use the live artwork plane, never move the pan camera,
+   figure, HUD, light colors, outcome or user-input geometry. */
+.rain-ink-hall-ambient,
+.rain-ink-valley-ambient,
+#game .cultivation-view[data-hall-art="rain-ink"] > .hall-window-rain {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .main-game-view[data-valley-art="rain-ink"] .rain-ink-valley-ambient {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  /* Foot of the falls, distant ravine and open sky behind the bridge
+     in the 1344x756 original, excluding Market roofs and the bridge deck. */
+  .rain-ink-valley-mist {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    clip-path: polygon(
+      22.917% 35.847%, 25.818% 38.360%, 28.051% 41.005%, 31.622% 34.392%, 35.491% 33.862%,
+      37.798% 35.979%, 40.848% 39.683%, 43.452% 40.608%, 46.131% 35.979%, 48.438% 40.079%,
+      50.595% 41.402%, 53.720% 45.370%, 56.548% 44.974%, 59.821% 47.354%, 59.896% 52.249%,
+      56.696% 54.894%, 54.241% 54.762%, 51.488% 54.894%, 50.000% 54.630%, 46.875% 55.291%,
+      44.048% 56.481%, 41.518% 56.481%, 39.286% 57.804%, 37.277% 59.127%, 34.896% 60.317%,
+      33.110% 61.905%, 30.878% 62.698%, 28.795% 61.772%, 26.935% 59.788%, 25.074% 55.820%,
+      23.438% 52.381%, 23.065% 47.619%, 21.949% 43.783%
+    );
+  }
+
+  .rain-ink-valley-mist::before,
+  .rain-ink-valley-mist::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background:
+      radial-gradient(ellipse 15% 7% at 32% 46%, #d9e5d6a3 0%, #dfe7d246 34%, transparent 76%),
+      radial-gradient(ellipse 11% 7% at 44% 47%, #e2ead5a8 0%, #dfe7d24a 33%, transparent 76%),
+      radial-gradient(ellipse 9% 6% at 55.0% 49.5%, #e8ece0c2 0%, #d6e1d35c 38%, transparent 75%);
+    opacity: .71;
+    animation: rain-ink-valley-drift 10.8s -4.6s ease-in-out infinite alternate var(--rain-ink-ambient-state, running);
+  }
+
+  .rain-ink-valley-mist::after {
+    background:
+      radial-gradient(ellipse 13% 8% at 33% 40%, #e1e6d976 0%, #e1e6d930 33%, transparent 76%),
+      radial-gradient(ellipse 9% 7% at 54.5% 46.5%, #d7e4d496 0%, transparent 78%);
+    opacity: .48;
+    animation: rain-ink-valley-drift 17.5s -12.2s ease-in-out infinite alternate-reverse var(--rain-ink-ambient-state, running);
+  }
+
+  /* Four painted lantern filaments (not icons), in native panorama coordinates. */
+  .rain-ink-valley-ambient::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background:
+      radial-gradient(ellipse 2.1% 4.2% at 62.7% 44.0%, #ffd69b3b, #f5b36720 31%, transparent 77%),
+      radial-gradient(ellipse 2.4% 4.8% at 78.6% 37.7%, #ffd69b41, #f5b36726 31%, transparent 77%),
+      radial-gradient(ellipse 2.3% 4.8% at 88.5% 47.3%, #ffd59b3c, #f5b36720 31%, transparent 77%),
+      radial-gradient(ellipse 3.0% 5.9% at 86.8% 70.0%, #ffd49a51, #f5b36727 31%, transparent 77%);
+    animation: rain-ink-lamp-breathe 9s -3s ease-in-out infinite alternate var(--rain-ink-ambient-state, running);
+  }
+
+  @keyframes rain-ink-valley-drift {
+    from { transform: translate(-2.63%, .92%); }
+    to { transform: translate(3.12%, -1.43%); }
+  }
+
+  @keyframes rain-ink-lamp-breathe {
+    from { opacity: .37; }
+    to { opacity: .71; }
+  }
+
+  #game:is([data-hall-rain-suspended], [inert], :has(dialog[open])) :is(.rain-ink-hall-ambient, .rain-ink-valley-ambient),
+  .cultivation-view:is([data-cinema], [data-painted-rite], :has(.hall-vfx:not([hidden]))) .rain-ink-hall-ambient {
+    --rain-ink-ambient-state: paused;
+    visibility: hidden;
+  }
+}
+
+/* The desktop artwork is a reframed crop; only the verified portrait fill
+   uses this 756x1344 opening and lamp registration. */
+@media (prefers-reduced-motion: no-preference) and (orientation: portrait) {
+  .cultivation-view[data-hall-art="rain-ink"] > .rain-ink-hall-ambient {
+    --rain-ink-window-strokes: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20142%20182%22%20width%3D%22142%22%20height%3D%22182%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22r%22%20x1%3D%220%22%20x2%3D%220%22%20y1%3D%220%25%22%20y2%3D%22100%25%22%3E%3Cstop%20stop-color%3D%22%2366847f%22%20stop-opacity%3D%220%22/%3E%3Cstop%20offset%3D%22.43%22%20stop-color%3D%22%2368857d%22%20stop-opacity%3D%22.85%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2381958a%22%20stop-opacity%3D%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg%20stroke%3D%22url%28%23r%29%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%221%22%20d%3D%22M13%208l-1.2%2014%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%220.76%22%20d%3D%22M56%2020l-1.2%2023%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%221%22%20d%3D%22M117%205l-1.2%2019%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%220.76%22%20d%3D%22M133%2039l-1.2%2020%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%221%22%20d%3D%22M28%2048l-1.2%2018%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%220.76%22%20d%3D%22M87%2053l-1.2%2015%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%221%22%20d%3D%22M104%2083l-1.2%2019%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%220.76%22%20d%3D%22M15%2085l-1.2%2020%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%221%22%20d%3D%22M66%2084l-1.2%2024%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%220.76%22%20d%3D%22M41%20115l-1.2%2018%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%221%22%20d%3D%22M118%20139l-1.2%2029%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%220.76%22%20d%3D%22M95%20117l-1.2%2015%22/%3E%3Cpath%20stroke-width%3D%220.85%22%20opacity%3D%221%22%20d%3D%22M64%20158l-1.2%2019%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%220.76%22%20d%3D%22M23%20153l-1.2%2023%22/%3E%3Cpath%20stroke-width%3D%221.1%22%20opacity%3D%221%22%20d%3D%22M134%2098l-1.2%2021%22/%3E%3C/g%3E%3C/svg%3E');
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .rain-ink-hall-opening {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    clip-path: polygon(
+      28.571% 29.613%, 71.429% 29.613%, 69.444% 31.920%, 67.460% 33.705%, 64.947% 35.714%,
+      62.169% 37.351%, 59.127% 38.021%, 59.788% 39.360%, 62.037% 40.625%, 65.344% 41.518%,
+      68.651% 43.155%, 69.841% 45.833%, 69.974% 55.432%, 65.873% 57.292%, 62.831% 58.333%,
+      38.228% 58.333%, 35.714% 57.217%, 30.291% 55.729%, 30.159% 45.685%, 32.011% 43.229%,
+      35.185% 41.815%, 38.360% 41.071%, 40.741% 39.807%, 41.931% 38.021%, 38.889% 38.467%,
+      36.772% 37.277%, 35.053% 35.640%, 33.069% 33.780%, 30.820% 31.696%
+    );
+  }
+
+  .rain-ink-hall-opening::before,
+  .rain-ink-hall-opening::after {
+    position: absolute;
+    inset: -198px -16% 0;
+    content: "";
+    background: var(--rain-ink-window-strokes) 18px 26px / 106.5px 136.5px repeat;
+    opacity: .21;
+    animation: rain-ink-window-drift-far 9.8s -4.1s linear infinite var(--rain-ink-ambient-state, running);
+  }
+
+  .rain-ink-hall-opening::after {
+    background-position: 60px 71px;
+    background-size: 142px 182px;
+    opacity: .32;
+    animation: rain-ink-window-drift-near 7.3s -2.3s linear infinite var(--rain-ink-ambient-state, running);
+  }
+
+  /* Lantern centers sit by the edge of each pilaster in the full Hall plate. */
+  .rain-ink-hall-ambient::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background:
+      radial-gradient(ellipse 4.7% 3.7% at 3.85% 36.23%, #ffd49559, #f1b2692d 33%, transparent 80%),
+      radial-gradient(ellipse 4.7% 3.7% at 96.16% 36.23%, #ffd49559, #f1b2692d 33%, transparent 80%);
+    animation: rain-ink-lamp-breathe 8.5s -2.2s ease-in-out infinite alternate var(--rain-ink-ambient-state, running);
+  }
+
+  @keyframes rain-ink-window-drift-far {
+    from { transform: skewX(-5deg) translateY(0); }
+    to { transform: skewX(-5deg) translateY(136.5px); }
+  }
+
+  @keyframes rain-ink-window-drift-near {
+    from { transform: skewX(-8deg) translateY(0); }
+    to { transform: skewX(-8deg) translateY(182px); }
+  }
+}

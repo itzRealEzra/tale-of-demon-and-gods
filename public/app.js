@@ -127,6 +127,7 @@ function syncGameOrientation() {
   syncValleyReady();
   syncRootPlayback();
   syncHallVisibility();
+  syncPaintedActor();
 }
 
 if (typeof portraitGameQuery.addEventListener === "function") portraitGameQuery.addEventListener("change", syncGameOrientation);
@@ -173,6 +174,7 @@ function formatChance(chance) {
 }
 
 function render() {
+  detachPaintedActor();
   clearAnnouncement();
   gameAudio?.scene(state.screen);
   if (app.dataset.screen !== state.screen) {
@@ -186,7 +188,10 @@ function render() {
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
   else if (state.screen === "character") app.innerHTML = renderCharacter();
   else if (state.screen === "main") app.innerHTML = renderMain();
-  else if (state.screen === "cultivation") app.innerHTML = renderCultivation();
+  else if (state.screen === "cultivation") {
+    app.innerHTML = renderCultivation();
+    prepareHallWindowRain();
+  }
   else {
     const scroll = app.querySelector(".root-content")?.scrollTop ?? 0;
     app.innerHTML = renderRoot();
@@ -198,6 +203,7 @@ function render() {
     app.insertAdjacentHTML("beforeend",'<dialog class="root-dialog game-settings-dialog" id="game-settings-dialog" aria-labelledby="game-settings-title"></dialog>');
   }
   syncSoundControl();
+  bindPaintedActor();
 }
 
 const INK = "./assets/rework/ui/";
@@ -241,7 +247,202 @@ function warmArt(paths) {
   return Promise.all(jobs);
 }
 
+
+// Current drawings stay visible until an optional recast has decoded at its
+// registered size. The native DOM picture remains the accessibility/fallback path.
+const ACTOR_RECAST_DIRECTORY = "./assets/gemini/ink-characters-recast/";
+const recastStanding = Object.freeze([
+  "orthodox-female", "orthodox-male", "demonic-female", "demonic-male", "unorthodox-female", "unorthodox-male"
+]);
+// Measured on the registered 576 x 648 recast paintings, not inferred from old poses.
+const recastSeatedWaists = Object.freeze(Object.fromEntries(Object.entries({
+  "orthodox-female":[.50073,.70801], "orthodox-male":[.49913,.72068],
+  "demonic-female":[.50054,.69883], "demonic-male":[.49966,.71656],
+  "unorthodox-female":[.50035,.71522], "unorthodox-male":[.50057,.72365]
+}).map(([key,[x,y]]) => [key,[x*576,y*648]])));
+let paintedActor = null;
+let paintedActorModule = null;
+
+function recastPainting(key, pose) {
+  const seated = pose === "seated";
+  if (!(seated ? Object.hasOwn(recastSeatedWaists, key) : recastStanding.includes(key))) return null;
+  return ACTOR_RECAST_DIRECTORY + key + "-" + pose + ".webp?v=ink-recast-1";
+}
+
+// A visible actor must not wait for the low-priority, whole-game artwork warmup.
+// Only usable images are retained. A new visit can retry a failed request.
+const requestedRecasts = new Map();
+function requestRecast(src, pose, priority = "low") {
+  const existing = requestedRecasts.get(src);
+  if (existing) {
+    if (priority === "high") existing.image.fetchPriority = "high";
+    return existing.ready;
+  }
+  const image = new Image();
+  image.fetchPriority = priority;
+  const [width,height] = pose === "seated" ? [576,648] : [512,768];
+  let resolve;
+  const ready = new Promise(done => { resolve = done; });
+  const record = { image, ready };
+  requestedRecasts.set(src,record);
+  let finished = false;
+  function finish(loaded) {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timeout);
+    image.onload = image.onerror = null;
+    const valid = loaded && image.naturalWidth === width && image.naturalHeight === height;
+    if (!valid && requestedRecasts.get(src) === record) requestedRecasts.delete(src);
+    resolve(Boolean(valid));
+  }
+  // onload provides intrinsic dimensions: no detached decode() dependency.
+  image.onload = () => finish(true);
+  image.onerror = () => finish(false);
+  const timeout = setTimeout(() => finish(false),30000);
+  image.src = src;
+  if (image.complete && image.naturalWidth) finish(true);
+  return ready;
+}
+
+function releaseActorRenderer(binding) {
+  binding.renderer?.destroy();
+  binding.renderer = null;
+  binding.host.dataset.actorMode = "static";
+  binding.image.classList.remove("painted-actor-source-hidden");
+}
+
+function detachPaintedActor() {
+  if (!paintedActor) return;
+  clearTimeout(paintedActor.fallbackTimer);
+  paintedActor.events.abort();
+  releaseActorRenderer(paintedActor);
+  paintedActor = null;
+}
+
+function positionPaintedSeat(image, key) {
+  const kind = image.dataset.actorPaint;
+  const waist = kind === "recast" ? recastSeatedWaists[key] :
+    kind === "legacy" ? legacyLowerBelly[key] : lowerBelly[key];
+  const figure = image.closest(".hall-figure");
+  if (!waist || !figure) return;
+  for (const [property, value] of Object.entries(hallSeatRegistration(waist,kind,key))) {
+    figure.style.setProperty(property, value);
+  }
+}
+
+function activateRecast(binding) {
+  if (!binding.recastReady || binding.recastUsed || (binding.pose === "seated" && hallFx)) return;
+  binding.recastUsed = true;
+  const { image, key, pose } = binding;
+  releaseActorRenderer(binding);
+  // Keep both prior generations available if the main image request is interrupted.
+  image.dataset.paintFallback = pose === "seated" ? meditationPose() : portraitPath();
+  image.dataset.paintLegacy = pose === "seated" ? legacyMeditationPose() : legacyPortraitPath();
+  image.dataset.actorPaint = "recast";
+  image.src = binding.recast;
+  if (pose === "seated") positionPaintedSeat(image, key);
+}
+
+function upgradeActorThumbnail(image) {
+  const key = image.dataset.actorThumbnail;
+  const src = recastPainting(key, "standing");
+  if (!src || image.dataset.actorPaint === "recast") return;
+  void requestRecast(src,"standing").then(loaded => {
+    if (!loaded || !image.isConnected ||
+        image.dataset.actorThumbnail !== key || image.dataset.actorPaint === "recast") return;
+    const [path, gender] = key.split("-");
+    image.dataset.paintFallback = portraitPath(path, gender);
+    image.dataset.paintLegacy = legacyPortraitPath(path, gender);
+    image.dataset.actorPaint = "recast";
+    image.src = src;
+  });
+}
+
+function bindPaintedActor() {
+  const pose = state.screen === "cultivation" ? "seated" : "standing";
+  const image = app.querySelector(pose === "seated" ? ".hall-character" : "#character-portrait");
+  if (!image) return;
+  const host = image.nextElementSibling;
+  if (!host?.classList.contains("painted-actor")) return;
+  const key = portraitKey();
+  if (paintedActor?.image === image && paintedActor.key === key) return;
+  detachPaintedActor();
+  const recast = recastPainting(key, pose);
+  const binding = paintedActor = { image, host, key, pose, recast, events: new AbortController() };
+  image.addEventListener("load", syncPaintedActor, { signal: binding.events.signal });
+  if (recast) {
+    // Keep the old native picture visible instead of compiling two WebGL actors
+    // back-to-back. A slow/failed new painting may still animate the fallback.
+    binding.waitingForPaint = true;
+    binding.fallbackTimer = setTimeout(() => {
+      if (paintedActor !== binding) return;
+      binding.waitingForPaint = false;
+      syncPaintedActor();
+    }, 1500);
+    void requestRecast(recast,pose,"high").then(loaded => {
+      clearTimeout(binding.fallbackTimer);
+      if (paintedActor !== binding || !image.isConnected) return;
+      binding.waitingForPaint = false;
+      binding.recastReady = loaded;
+      syncPaintedActor();
+    });
+  }
+  if (pose === "standing") app.querySelectorAll("[data-actor-thumbnail]").forEach(upgradeActorThumbnail);
+  syncPaintedActor();
+}
+
+function actorCanMove() {
+  return typeof window.WebGL2RenderingContext === "function" && !document.hidden && !app.inert &&
+    !app.querySelector("dialog[open]") && !reducedMotion.matches;
+}
+
+function actorLandmark({ image, key, pose }) {
+  if (pose === "standing") return { x: .5, y: .63 };
+  const kind = image.dataset.actorPaint;
+  const [x,y] = (kind === "recast" ? recastSeatedWaists : kind === "legacy" ? legacyLowerBelly : lowerBelly)[key];
+  return { x:x/576, y:y/648 };
+}
+
+function syncPaintedActor() {
+  const binding = paintedActor;
+  if (!binding?.image.isConnected) return;
+  activateRecast(binding);
+  const active = actorCanMove();
+  const { image, host, pose } = binding;
+  // The optional image and its renderer are independent: a usable prior pose
+  // stays visible while either one is still loading.
+  if (binding.renderer) {
+    binding.renderer.sync({
+      active,
+      reduced: reducedMotion.matches,
+      cultivating: Boolean(binding.cultivating),
+      breakthrough: pose === "seated" ? image.closest(".cultivation-view")?.dataset.phase || false : false
+    });
+    return;
+  }
+  if (!active || binding.waitingForPaint || binding.mounting || binding.unavailable || !image.complete || !image.naturalWidth) return;
+  const source = image.currentSrc, requested = image.getAttribute("src");
+  if (source && source !== image.src) return; // A source swap has not painted the new resource yet.
+  binding.mounting = true;
+  if (!paintedActorModule) paintedActorModule = import("./hall-actor.js?v=ink-recast-1").catch(() => null);
+  void paintedActorModule.then(module => {
+    binding.mounting = false;
+    if (paintedActor !== binding || !image.isConnected || !actorCanMove()) return;
+    if (source !== image.currentSrc || requested !== image.getAttribute("src") || !image.complete) { syncPaintedActor(); return; }
+    if (!module) { binding.unavailable = true; return; }
+    try {
+      binding.renderer = module.mountHallActor({
+        image, host, ...actorLandmark(binding), mode:pose,
+        onMode: mode => image.classList.toggle("painted-actor-source-hidden", mode === "webgl")
+      });
+    } catch { binding.unavailable = true; }
+    if (binding.renderer) syncPaintedActor();
+    else binding.unavailable = true;
+  });
+}
+
 function renderWelcome() {
+  const hasNameDraft = Boolean(state.name.trim());
   return `
     <section class="screen-view welcome-view" aria-labelledby="welcome-title" style="--opening-art:url('${sceneArt("welcome")}')">
       <header class="title-brush">
@@ -251,7 +452,7 @@ function renderWelcome() {
         <img class="mountain-chop" src="${INK}title-seal.webp?v=chronicle-2" alt="" aria-hidden="true">
       </header>
       <nav class="title-menu" aria-label="Game menu">
-        <button class="ink-command welcome-continue" type="button" data-action="continue-game">Continue</button>
+        <button class="ink-command welcome-continue${hasNameDraft ? " welcome-continue--draft" : ""}" type="button" data-action="continue-game">${hasNameDraft ? "Continue Character Setup" : "Create a Cultivator"}</button>
       </nav>
       <details class="welcome-notes">
         <summary class="ink-tool" title="Patch Notes" aria-label="Patch Notes">
@@ -291,7 +492,8 @@ function renderCharacter() {
       </header>
       <aside class="cultivator-display" aria-label="Cultivator preview">
         <div class="portrait-stage">
-          <img id="character-portrait" src="${portraitPath()}" data-paint-fallback="${legacyPortraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" width="512" height="768" fetchpriority="high" draggable="false">
+          <img id="character-portrait" src="${portraitPath()}" data-paint-fallback="${legacyPortraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" width="512" height="768" fetchpriority="high" draggable="false" data-actor-paint="original">
+          <div class="painted-actor creation-actor-webgl" data-actor-mode="static" aria-hidden="true"></div>
         </div>
       </aside>
       ${identity ? renderIdentityPanel() : renderPathPanel()}
@@ -326,7 +528,7 @@ function renderIdentityPanel() {
           ${["female", "male"].map((gender) => `
             <label class="medallion choice-card">
               <input class="visually-hidden" type="radio" name="gender" value="${gender}" ${gender === state.gender ? "checked" : ""}>
-              <span class="medallion-art"><img src="${portraitPath(state.path, gender)}" data-paint-fallback="${legacyPortraitPath(state.path, gender)}" alt=""></span>
+              <span class="medallion-art"><img src="${portraitPath(state.path, gender)}" data-paint-fallback="${legacyPortraitPath(state.path, gender)}" data-actor-thumbnail="${state.path}-${gender}" alt=""></span>
               <span>${gender === "female" ? "Female" : "Male"}</span>
             </label>`).join("")}
         </div>
@@ -475,6 +677,143 @@ const valleyPlanes = [
 const hallBackdrop = WORLD+"far-peaks.webp?v=chronicle-2";
 const hallBackground = WORLD + (iosGame ? "chamber-tall.webp?v=chronicle-2" : "chamber-wide.webp?v=chronicle-2");
 const hallMat = WORLD+"rush-mat.webp?v=chronicle-2";
+
+// Preload only the orientation-specific production derivative on the route
+// to the scene. The original scene survives any absent, late or bad image.
+const RAIN_INK_SCENES = Object.freeze({
+  valley: { file:"jade-valley-wide.webp", width:2560, height:1440 },
+  hall: iosGame
+    ? { file:"inner-hall-portrait.webp", width:1440, height:2560 }
+    : { file:"inner-hall-landscape-crop.webp", width:2560, height:1440 },
+});
+// Activate only a verified production painting. Native source coordinates
+// name where the opaque cloth rests; the figure is not part of the image.
+const STONE_HALL = {
+  portrait: {file:"inner-hall-stone-chamber.webp", width:672, height:1454, contact:[336,974]},
+  landscape: {file:"inner-hall-stone-chamber-wide.webp", width:1344, height:756, contact:[672,510]}
+};
+let stoneHallLoad = null;
+function prepareStoneHall(priority = "low") {
+  const spec = STONE_HALL[iosGame ? "portrait" : "landscape"];
+  if (!spec?.width || !spec.height) return;
+  if (stoneHallLoad) {
+    if (priority === "high") stoneHallLoad.image.fetchPriority = priority;
+    return;
+  }
+  const image = new Image();
+  image.className = "hall-background stone-hall-paint";
+  image.alt = "";
+  image.draggable = false;
+  image.setAttribute("aria-hidden","true");
+  image.fetchPriority = priority;
+  const record = stoneHallLoad = {image,spec,ready:false};
+  let finished = false;
+  const finish = loaded => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timeout);
+    image.onload = image.onerror = null;
+    if (!loaded || image.naturalWidth !== spec.width || image.naturalHeight !== spec.height) {
+      if (stoneHallLoad === record) stoneHallLoad = null;
+      return;
+    }
+    record.ready = true;
+    syncStoneHall();
+  };
+  image.onload = () => finish(true);
+  image.onerror = () => finish(false);
+  const timeout = setTimeout(() => finish(false),16000);
+  image.src = "./assets/gemini/rain-ink-environments/" + spec.file + "?v=stone-chamber-1";
+  if (image.complete && image.naturalWidth) finish(true);
+}
+function syncStoneHall(view) {
+  if (state.screen !== "cultivation" || !stoneHallLoad?.ready || hallFx || document.hidden || app.inert ||
+      app.querySelector("dialog[open]")) return;
+  view ??= app.querySelector(".cultivation-view");
+  if (!view?.isConnected || view.dataset.hallArt === "stone-floor") return;
+  const target = view.querySelector(".rain-ink-hall-paint") ?? view.querySelector(".hall-chamber");
+  if (!target) return;
+  const {image,spec} = stoneHallLoad;
+  const [x,y] = spec.contact;
+  view.style.setProperty("--hall-floor-x",100*x/spec.width + "%");
+  view.style.setProperty("--hall-floor-y",100*y/spec.height + "%");
+  target.after(image);
+  view.dataset.hallArt = "stone-floor";
+  image.onerror = () => {
+    if (stoneHallLoad?.image === image) stoneHallLoad = null;
+    image.remove();
+    view.style.removeProperty("--hall-floor-x");
+    view.style.removeProperty("--hall-floor-y");
+    if (view.querySelector(".rain-ink-hall-paint")) view.dataset.hallArt = "rain-ink";
+    else {
+      delete view.dataset.hallArt;
+      if (view.isConnected) mountRainInkScene("hall",view);
+    }
+  };
+}
+
+const rainInkSceneLoads = new Map();
+function prepareRainInkScene(key) {
+  if (rainInkSceneLoads.has(key)) return rainInkSceneLoads.get(key);
+  const spec = RAIN_INK_SCENES[key];
+  const src = "./assets/gemini/rain-ink-environments/" + spec.file + "?v=rain-ink-scene-1";
+  const record = { image:null, ready:null };
+  rainInkSceneLoads.set(key,record);
+  record.ready = warmArt([src]).then(([loaded]) => {
+    const image = warmedArtwork.get(src)?.art;
+    if (!loaded || image?.naturalWidth !== spec.width || image.naturalHeight !== spec.height) return null;
+    record.image = image;
+    return image;
+  });
+  return record;
+}
+function mountRainInkScene(key, view) {
+  if (!view) return;
+  const isHall = key === "hall";
+  const marker = isHall ? "hallArt" : "valleyArt";
+  const record = prepareRainInkScene(key);
+  const world = isHall ? null : view.querySelector(".main-game-world");
+  const attach = image => {
+    if (!image || !view.isConnected || !app.contains(view) || app.inert || document.hidden ||
+        view.dataset[marker] === "rain-ink" || (isHall && view.dataset.hallArt === "stone-floor") || app.querySelector("dialog[open]") ||
+        (isHall ? state.screen !== "cultivation" || hallFx : state.screen !== "main" || valleyDrag)) return;
+    const target = view.querySelector(isHall ? ".hall-chamber" : '[data-layer="terrain"]');
+    if (!target) return;
+    image.className = isHall ? "hall-background rain-ink-hall-paint" : "world-landscape__art rain-ink-valley-paint";
+    image.alt = "";
+    image.draggable = false;
+    image.setAttribute("aria-hidden", "true");
+    const ambient = document.createElement("div");
+    const wash = document.createElement("div");
+    ambient.className = isHall ? "rain-ink-hall-ambient" : "rain-ink-valley-ambient";
+    wash.className = isHall ? "rain-ink-hall-opening" : "rain-ink-valley-mist";
+    ambient.setAttribute("aria-hidden", "true");
+    ambient.append(wash);
+    // The verified bitmap is already decoded; no re-render, focus reset,
+    // new character or ceremony is needed to reveal a background.
+    if (isHall) target.after(image,ambient);
+    else target.append(image,ambient);
+    view.dataset[marker] = "rain-ink";
+    if (!isHall) {
+      view.style.setProperty("--valley-market-x", "79.5%");
+      view.style.setProperty("--valley-market-y", "54.5%");
+      if (iosGame) frameValley(world);
+    }
+    image.onerror = () => {
+      record.image = null;
+      image.remove();
+      ambient.remove();
+      if (view.dataset[marker] === "rain-ink") delete view.dataset[marker];
+      if (!isHall) {
+        view.style.removeProperty("--valley-market-x");
+        view.style.removeProperty("--valley-market-y");
+        if (view.isConnected && iosGame) frameValley(world);
+      }
+    };
+  };
+  if (record.image) attach(record.image);
+  else void record.ready.then(attach);
+}
 let cultivation = null;
 let hallTimer = null;
 let hallFx = null;
@@ -486,7 +825,7 @@ let hallPaintKey = "";
 let hallAtmosphereModule = null;
 function warmPaintedHall() {
   if (!hallAtmosphereModule) {
-    hallAtmosphereModule = import("./hall-atmosphere.js?v=hall-painted-depth-1").catch(() => {
+    hallAtmosphereModule = import("./hall-atmosphere.js?v=hall-painted-depth-2").catch(() => {
       hallAtmosphereModule = null;
       return null;
     });
@@ -516,18 +855,60 @@ const lowerBelly = Object.freeze({
   "demonic-female":[288,464], "demonic-male":[288,446],
   "unorthodox-female":[288,464], "unorthodox-male":[288,470]
 });
-function hallSeatRegistration([x,y]) {
+// Opaque contact measured on each 576 x 648 seated cutout, in native pixels:
+// median lower cloth row and the left/right extent of its near-contact band.
+const seatedContact = {
+  recast: {
+    "orthodox-female":[629,106,478], "orthodox-male":[627,103,473],
+    "demonic-female":[626,99,485], "demonic-male":[624,97,459],
+    "unorthodox-female":[620,69,506], "unorthodox-male":[620,169,406]
+  },
+  original: {
+    "orthodox-female":[623,89,490], "orthodox-male":[623,127,444],
+    "demonic-female":[617,69,506], "demonic-male":[617,157,435],
+    "unorthodox-female":[617,175,397], "unorthodox-male":[616,179,398]
+  },
+  legacy: {
+    "orthodox-female":[600,69,506], "orthodox-male":[593,69,506],
+    "demonic-female":[598,69,506], "demonic-male":[594,69,506],
+    "unorthodox-female":[599,69,506], "unorthodox-male":[596,69,506]
+  }
+};
+function hallSeatRegistration([x,y],kind,key) {
+  const [hem,left,right] = seatedContact[kind][key];
   // Fit the effect buffer between the abdomen and the stage boundary.
   const floorSpan = 2 * (150/768 + .8*(612-y)/576);
-  return { "--dantian-x": `${100*x/576}%`, "--dantian-y": `${100*y/648}%`, "--wave-room": floorSpan };
+  return {
+    "--dantian-x": 100*x/576 + "%", "--dantian-y": 100*y/648 + "%", "--wave-room": floorSpan,
+    "--hall-hem": 100*hem/648 + "%", "--hall-contact-x": 100*(left+right)/1152 + "%",
+    "--hall-contact-width": 100*(right-left+20)/576 + "%"
+  };
 }
+function prepareHallWindowRain() {
+  const rain = app.querySelector(".hall-window-rain");
+  const chamber = rain?.nextElementSibling;
+  const source = chamber?.getAttribute("src");
+  // Do not uncover rain if the registered transparent art is missing or replaced.
+  if (source !== WORLD+"chamber-tall.webp?v=chronicle-2" &&
+      source !== WORLD+"chamber-wide.webp?v=chronicle-2") return;
+  app.toggleAttribute("data-hall-rain-suspended", document.hidden);
+  const painted = () => {
+    rain.hidden = !chamber.naturalWidth || chamber.getAttribute("src") !== source;
+  };
+  if (chamber.complete) painted();
+  else chamber.addEventListener("load", painted, {once:true});
+  chamber.addEventListener("error", () => { rain.hidden = true; }, {once:true});
+}
+
 function renderCultivation() {
   hallPaintKey = "";
   const band = realmBand(cultivation.snapshot().realmIndex);
-  const registration = Object.entries(hallSeatRegistration(lowerBelly[portraitKey()])).map(([key,value]) => `${key}:${value}`).join(";");
+  const key = portraitKey();
+  const registration = Object.entries(hallSeatRegistration(lowerBelly[key],"original",key)).map(([key,value]) => `${key}:${value}`).join(";");
   return `
     <section class="cultivation-view" data-realm="${band}" aria-labelledby="hall-title">
       <img class="hall-background hall-mountains" src="${hallBackdrop}" alt="" draggable="false">
+      <div class="hall-window-rain" aria-hidden="true" hidden></div>
       <img class="hall-background hall-chamber" src="${hallBackground}" alt="" draggable="false">
       <div class="breakthrough-atmosphere" data-hall-vfx-layer="rear" aria-hidden="true" hidden><canvas width="480" height="720"></canvas></div>
       <div class="breakthrough-caption" aria-hidden="true" hidden>
@@ -549,7 +930,8 @@ function renderCultivation() {
           <img class="hall-mat" src="${hallMat}" width="768" height="300" alt="" draggable="false">
           <div class="hall-figure" style="${registration}">
             <img class="hall-character" src="${meditationPose()}" data-paint-fallback="${legacyMeditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
-              alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
+              alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating" data-actor-paint="original">
+            <div class="painted-actor hall-actor-webgl" data-actor-mode="static" aria-hidden="true"></div>
             <div class="hall-origin" aria-hidden="true">
               <span class="hall-dantian" data-mode="fallback" data-realm="${band}">
                 <canvas class="dantian-loop" width="96" height="96" hidden></canvas>
@@ -598,6 +980,8 @@ function syncHallPanel(quiet = false) {
   const view = panel.closest(".cultivation-view");
   if (view.dataset.realm !== band) view.dataset.realm = band;
   hallDantian?.sync(band,!document.hidden && !app.inert,reducedMotion.matches);
+  if (paintedActor?.pose === "seated") paintedActor.cultivating = started;
+  syncPaintedActor();
   const key = [qi,rate,realmLabel,started,pending?.id,canBreakthrough,displayedResult].join("|");
   if (hallPaintKey === key) return;
   hallPaintKey = key;
@@ -667,12 +1051,17 @@ function showValley(returning = false) {
   state.screen = "main";
   render();
   const world = app.querySelector(".main-game-world");
+  mountRainInkScene("valley",world.closest(".main-game-view"));
   if (iosGame) { frameValley(world); valleySizeObserver.observe(world); }
   if (iosGame && !state.valleyHintSeen) hintWake=setTimeout(hideValleyHint,5500);
   syncValleyReady();
   const target = returning ? app.querySelector("[data-action='enter-hall']") : world;
   restoreScreenFocus(target);
   if (!returning) {
+    prepareStoneHall();
+    prepareRainInkScene("hall");
+    const recast=recastPainting(portraitKey(), "seated");
+    if (recast) void requestRecast(recast,"seated");
     warmInk("dantian");
     if (!reducedMotion.matches) {
       warmInk("breakthrough");
@@ -692,6 +1081,8 @@ function enterHall() {
   clearTimeout(readyWake);
   state.screen = "cultivation";
   render();
+  mountRainInkScene("hall",app.querySelector(".cultivation-view"));
+  prepareStoneHall("high");
   gameAudio?.cue("openHall");
   hallDantian = mountDantian(app.querySelector(".hall-dantian"));
   // Returning to the Hall does not re-start cultivation or repeat an outcome.
@@ -750,6 +1141,7 @@ function setHallCinema(fx,t) {
   }
   view.dataset.cinema=kind;
   view.dataset.phase=phase;
+  syncPaintedActor();
   caption.hidden=false;
   if (known && fx.event.success && fx.event.kind === "major") {
     caption.dataset.outcome = "realm-advanced";
@@ -784,6 +1176,7 @@ function finishHallFx(fx, leaving = false) {
   clearHallCinema(fx);
   fx.owner.finish(fx.event.id);
   if (!leaving && fx.owner === cultivation && state.screen === "cultivation") {
+    syncStoneHall(fx.view);
     if (fx.soundStarted || fx.event.kind!=="major" || !fx.event.success) {
       gameAudio?.cue(fx.event.success ? "breakFinish" : "breakFail",fx.event);
     }
@@ -819,6 +1212,7 @@ function syncHallVisibility() {
     } else if (fx.frame === null) fx.frame = requestAnimationFrame(time => stepHallFx(fx, time));
   }
   if (!document.hidden && !app.inert) {
+    syncStoneHall();
     syncHallPanel();
     speakHallOutcome();
     if (cultivation?.snapshot().started) hallTimer = setInterval(syncHallPanel, 250);
@@ -905,7 +1299,7 @@ function renderMain() {
           <span class="main-game-hud__label">Spirit Stones</span>
           <strong class="main-game-hud__balance" data-hud-stones>${state.spiritStones}</strong>
         </div>
-        ${iosGame ? '<button class="market-shortcut" type="button" data-action="open-market-shortcut" aria-label="Market shortcut" aria-haspopup="dialog" aria-controls="market-dialog">Market</button>' : ""}
+        <button class="market-shortcut" type="button" data-action="open-market-shortcut" aria-label="Market shortcut" aria-haspopup="dialog" aria-controls="market-dialog">Market</button>
       </header>
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
         aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore. Home and End jump to the edges; C recenters." : "Mountain valley"}">
@@ -983,8 +1377,11 @@ function showGameDialog(dialog, trigger) {
   dialog.addEventListener("close", () => {
     dialogOpener = null;
     if (trigger?.isConnected && !app.inert) trigger.focus({ preventScroll: true });
+    syncStoneHall();
+    syncPaintedActor();
   }, { once: true });
   dialog.showModal();
+  syncPaintedActor();
 }
 
 function openGameSettings(trigger) {
@@ -1083,7 +1480,8 @@ function valleyTravel(world) {
 // the painted atlas, not a percentage of the camera's available travel.
 function valleyVantage(world) {
   const w=world?.clientWidth, p=world?.querySelector(".world-landscape")?.getBoundingClientRect().width;
-  return p>w+1 ? (.67*p-w/2)/(p-w) : .5;
+  const center = world?.closest(".main-game-view")?.dataset.valleyArt === "rain-ink" ? .715 : .67;
+  return p>w+1 ? (center*p-w/2)/(p-w) : .5;
 }
 function frameValley(world) {
   if (state.valleyFramed && world?.clientWidth) setValleyCamera(valleyVantage(world),true);
@@ -1161,8 +1559,9 @@ function syncRootPlayback() {
 }
 
 function syncVisibleEffects() {
+  app.toggleAttribute("data-hall-rain-suspended", document.hidden);
   if (reducedMotion.matches) gameAudio?.stopRootRitualSound();
-  syncRootPlayback(); syncHallVisibility(); syncValleyReady();
+  syncRootPlayback(); syncHallVisibility(); syncValleyReady(); syncPaintedActor();
 }
 document.addEventListener("visibilitychange", syncVisibleEffects);
 window.addEventListener("pageshow", syncVisibleEffects);
@@ -1284,12 +1683,18 @@ function updateCharacterPreview() {
   const portrait = document.querySelector("#character-portrait");
   if (!portrait) return;
   const path = PATHS[state.path];
-  portrait.dataset.paintFallback = legacyPortraitPath();
-  portrait.src = portraitPath();
+  if (paintedActor?.key !== portraitKey()) {
+    detachPaintedActor();
+    portrait.dataset.paintFallback = legacyPortraitPath();
+    delete portrait.dataset.paintLegacy;
+    portrait.dataset.actorPaint = "original";
+    portrait.src = portraitPath();
+  }
   portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes";
   app.dataset.gender = state.gender;
   if (state.characterStep === "path") document.querySelector(".path-caption").textContent = path.tone;
   app.dataset.path = state.path;
+  bindPaintedActor();
 }
 
 function focusCreationControl(control) {
@@ -1408,6 +1813,7 @@ document.addEventListener("click", (event) => {
     case "seek-root":
       if (!state.name.trim()) return;
       prepareRollArt();
+      prepareRainInkScene("valley");
       state.screen = "root";
       render();
       app.querySelector(state.root ? "#root-name" : "[data-action='reroll']").focus({ preventScroll: true });
@@ -1432,6 +1838,7 @@ document.addEventListener("click", (event) => {
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
       cultivation = globalThis.CultivationEngine.create();
+      prepareRainInkScene("valley");
       warmArt([overview,valleyArchitecture,...Object.values(valleyRidges),valleyRail,spiritStoneArt,hallSeal]);
       render();
       announce(state.root.name + " kept for this session.");
@@ -1613,13 +2020,17 @@ app.addEventListener("error", event => {
   const img=event.target;
   if (!(img instanceof HTMLImageElement)) return;
   if (img.dataset.paintFallback) {
-    const src=img.dataset.paintFallback; delete img.dataset.paintFallback;
-    if (img.classList.contains("hall-character")) {
-      const figure=img.closest(".hall-figure");
-      if (figure) for (const [key,value] of Object.entries(hallSeatRegistration(legacyLowerBelly[portraitKey()]))) {
-        figure.style.setProperty(key,value);
-      }
+    const src=img.dataset.paintFallback;
+    if (img.dataset.paintLegacy) {
+      img.dataset.paintFallback=img.dataset.paintLegacy;
+      delete img.dataset.paintLegacy;
+      img.dataset.actorPaint="original";
+    } else {
+      delete img.dataset.paintFallback;
+      img.dataset.actorPaint="legacy";
     }
+    if (paintedActor?.image === img) releaseActorRenderer(paintedActor);
+    if (img.classList.contains("hall-character")) positionPaintedSeat(img,portraitKey());
     img.src=src;
   } else if (img.matches(".world-structures,.world-ridge,.hall-chamber,.hall-mountains,.hall-mat,.hall-entry img")) {
     img.style.visibility="hidden";

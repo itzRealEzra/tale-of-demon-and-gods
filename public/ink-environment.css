@@ -1,0 +1,84 @@
+/* New Gemini-derived scenes are optional paint, never game or control layers. */
+:root[data-game-layout="ios"] .cultivation-view .rain-ink-hall-paint {
+  /* Preserve the painted columns and both edge lanterns in tall phone windows. */
+  object-fit: fill;
+  object-position: center;
+}
+
+/* Quiet backing while either decoded Valley plate is still arriving. */
+:root[data-game-layout] .main-game-view .main-game-world { background: #242a25; }
+
+.main-game-view .rain-ink-valley-paint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+/* Rain Ink Valley already contains its bridge, architecture and rocks. */
+.main-game-view[data-valley-art="rain-ink"] [data-layer="structures"],
+.main-game-view[data-valley-art="rain-ink"] [data-layer="terrain"] > .world-landscape__art:not(.rain-ink-valley-paint) {
+  visibility: hidden;
+}
+
+/* The new stone chamber has an integral floor, not the old loose mat. This
+   mode is set only after the correct local image has loaded. */
+.cultivation-view[data-hall-art="stone-floor"] {
+  --hall-paint-actor-width: min(54cqw,31cqh,390px);
+}
+.cultivation-view[data-hall-art="stone-floor"] > .stone-hall-paint {
+  object-fit: cover;
+  object-position: var(--hall-floor-x) var(--hall-floor-y);
+}
+.cultivation-view[data-hall-art="stone-floor"] > .hall-background:not(.stone-hall-paint),
+#game .cultivation-view[data-hall-art="stone-floor"] > .hall-window-rain {
+  visibility: hidden;
+}
+.cultivation-view[data-hall-art="stone-floor"] .hall-stage {
+  position: absolute;
+  /* Clear explicit grid placement so the stage and the background share
+     the full view, independent of HUD text lengths or phase. */
+  grid-area: auto;
+  inset: 0;
+}
+.cultivation-view[data-hall-art="stone-floor"] .hall-seat {
+  left: var(--hall-floor-x);
+  top: var(--hall-floor-y);
+  bottom: auto;
+  width: 0;
+  height: 0;
+  aspect-ratio: auto;
+  translate: none;
+}
+.cultivation-view[data-hall-art="stone-floor"] .hall-mat { display: none; }
+.cultivation-view[data-hall-art="stone-floor"] .hall-figure {
+  left: 0;
+  top: 0;
+  width: var(--hall-paint-actor-width);
+  /* Identical object-position and source UV percentages pin that painted
+     point at this view percentage even when cover crops either axis. */
+  translate: calc(0% - var(--hall-contact-x)) calc(0% - var(--hall-hem));
+}
+.cultivation-view[data-hall-art="stone-floor"] .hall-figure::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: var(--hall-contact-x);
+  top: var(--hall-hem);
+  width: var(--hall-contact-width);
+  height: 9%;
+  translate: -50% -39%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 45% 30% at 50% 39%,#17201da3 10%,#19231e68 56%,transparent 100%),
+    radial-gradient(ellipse 50% 42% at 50% 55%,#242c2664 20%,#28332b2f 66%,transparent 100%);
+}
+.cultivation-view[data-hall-art="stone-floor"] :is(.hall-character,.hall-actor-webgl) {
+  filter: saturate(.87) brightness(.95);
+  filter: url("./assets/gemini/rain-ink-environments/hall-materials.svg?v=hall-materials-1#cloth");
+}
+.cultivation-view[data-hall-art="stone-floor"] .hall-dantian {
+  width: clamp(28px,calc(var(--hall-paint-actor-width) * .19),76px);
+}

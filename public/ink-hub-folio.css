@@ -1,0 +1,604 @@
+/* Welcome folio treatment, scoped to the Valley lobby and Inner Hall. */
+.main-game-view,
+.cultivation-view {
+  --folio-paper: #f3ead7;
+  --folio-ink: #262a25;
+  --folio-line: #ba9a6a91;
+  --folio-night: #272923;
+  --folio-wash: #342b22;
+  --folio-amber: #c99b5e;
+  --folio-focus: #ffe2a6;
+  --folio-button:
+    repeating-linear-gradient(167deg,#ffffff20 0 1px,transparent 2px 5px,#8b572615 6px 7px,transparent 8px 11px),
+    linear-gradient(158deg,#faf0da,#eaddbf 53%,#d5ba8b);
+  --folio-ghost:
+    linear-gradient(157deg,#3d3930f7,#262821f7 73%);
+}
+
+.main-game-view .main-game-hud::before {
+  background:
+    linear-gradient(176deg,#272823fa,#30312ae8),
+    repeating-linear-gradient(169deg,#1a1a120c 0 1px,transparent 2px 5px);
+  box-shadow: inset 0 -1px #bd986765,0 2px 14px #15171042;
+}
+.main-game-view .main-game-hud__stones {
+  border-inline-start-color: var(--folio-line);
+  color: var(--folio-paper);
+}
+.main-game-view :is(.main-game-hud__label,.main-game-hud__balance) { color: var(--folio-paper); }
+.main-game-view .main-game-hud__stone-icon { filter: saturate(.78) drop-shadow(0 2px 2px #151710); }
+.main-game-view .world-cultivation-bar::before {
+  background: linear-gradient(0deg,#252620f9 9%,#2a2922ee 65%,#2d2a22c7 84%,#2d2a2200 100%);
+}
+.main-game-view .valley-hint {
+  border-color: var(--folio-line);
+  color: var(--folio-paper);
+  background: #292a24ed;
+}
+
+.main-game-view .market-shortcut,
+.main-game-view .world-cultivation-bar .map-recenter,
+#game:is([data-screen="main"],[data-screen="cultivation"]) .game-settings-trigger {
+  color: var(--folio-paper);
+  border: 1px solid var(--folio-line);
+  border-radius: 3px 6px 3px 6px;
+  background: var(--folio-ghost);
+  box-shadow: inset 0 1px #f3ead728,0 2px 5px #1c1b1840;
+}
+#game[data-screen="cultivation"] .game-settings-trigger {
+  --folio-paper: #f3ead7;
+  --folio-line: #ba9a6a91;
+  --folio-ghost: linear-gradient(157deg,#3d3930f7,#262821f7 73%);
+}
+.main-game-view .market-shortcut::before { background: var(--folio-amber); }
+.main-game-view .world-cultivation-bar .hall-entry {
+  color: var(--folio-ink);
+  background: var(--folio-button);
+  border: 1px solid #ba8e58;
+  border-radius: 4px 8px 4px 8px;
+  box-shadow: inset 0 0 0 2px #fef4da77,0 3px 8px #16191463;
+  text-shadow: none;
+}
+.main-game-view .hall-entry img { filter: sepia(.19) saturate(.86) drop-shadow(0 1px 2px #76562857); }
+.main-game-view .hall-entry-ready { color: #693d25; }
+.main-game-view .market-plaque {
+  top: var(--valley-market-y,31%);
+  left: var(--valley-market-x,74%);
+  width: max-content;
+  min-width: 54px;
+  min-height: 44px;
+  aspect-ratio: auto;
+  padding: 0 8px;
+  border: 1px solid #a77c4b;
+  border-radius: 3px 6px 3px 6px;
+  color: var(--folio-ink);
+  background: var(--folio-button);
+  box-shadow: inset 0 0 0 1px #fff0ceaa,0 2px 7px #1b201d82;
+  white-space: nowrap;
+}
+.main-game-view .market-plaque img { display: none; }
+.main-game-view .market-plaque::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-end: 5px;
+  transform: rotate(45deg);
+  background: #80442d;
+  vertical-align: .13em;
+}
+.main-game-view .market-plaque span {
+  position: static;
+  display: inline;
+  padding: 0;
+  translate: none;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 650 12px/1.2 var(--body-font);
+  text-shadow: none;
+}
+.main-game-view :is(.market-shortcut,.market-plaque,.hall-entry,.map-recenter,.game-settings-trigger):focus-visible,
+.cultivation-view :is(.hall-back,.hall-command,#hall-realm):focus-visible {
+  outline-color: var(--folio-focus);
+}
+@media (hover: hover) {
+  .main-game-view .market-plaque:hover span { background: none; }
+  .main-game-view .world-cultivation-bar .hall-entry:hover:not(:disabled) { border-color: #a86d33; }
+}
+
+#market-dialog.market-dialog {
+  color: #302b23;
+  background: linear-gradient(158deg,#f6eeda,#efe3cb 66%,#e4d2b2);
+  border-color: #a48965;
+  box-shadow: inset 0 0 0 3px #fff5dfad,0 14px 45px #181711bc;
+}
+#market-dialog.market-dialog::backdrop { background: #211e18c4; }
+#market-dialog :is(.market-dialog__heading h2,.market-offer__copy h3) { color: #392b20; }
+#market-dialog .market-dialog__heading .market-dialog__eyebrow { color: #685039; }
+#market-dialog .root-dialog__close {
+  border-color: #b79a72;
+  background: #faf0db;
+}
+#market-dialog .market-wallet {
+  color: #493b2b;
+  border-color: #aa8b60a8;
+  background: #e8d6b7;
+}
+#market-dialog .market-wallet strong { color: #382818; }
+#market-dialog .market-offer {
+  border-color: #a88f6b91;
+  background: #fff5de75;
+}
+#market-dialog :is(.market-offer__copy p,.market-requirement) { color: #4c4134; }
+#market-dialog .market-offer__price { color: #644525; }
+#market-dialog .market-buy:not(:disabled) {
+  border-color: #98704a;
+  background: linear-gradient(157deg,#5b4932,#433327);
+  color: #fff2da;
+}
+#market-dialog .market-buy:disabled {
+  border-color: #b7a58b;
+  background: #dfd4c2;
+  color: #504638;
+}
+#market-dialog .market-dialog__status { color: #5d402a; }
+#market-dialog :is(.market-buy,.root-dialog__close):focus-visible { outline-color: #6b3a22; }
+@media (hover: hover) {
+  #market-dialog .market-buy:hover:not(:disabled) { background: #3c2a20; }
+  #market-dialog .root-dialog__close:hover { background: #ead9bd; }
+}
+
+/* Keep the player and cinematic untouched. Only the live Hall controls are inked. */
+.cultivation-view .hall-titles {
+  background: radial-gradient(ellipse,#26241fab 12%,transparent 75%);
+}
+.cultivation-view .hall-heading h1 { color: var(--folio-paper); }
+.cultivation-view .hall-name { color: #f0e1c6; }
+.cultivation-view .hall-back {
+  background: var(--folio-ghost);
+  border: 1px solid var(--folio-line);
+  border-radius: 50%;
+}
+.cultivation-view .hall-back img { width: 38px; height: 38px; }
+.cultivation-view .hall-practice {
+  color: var(--folio-paper);
+  text-shadow: 0 1px 3px #211a14,0 0 5px #221c17;
+}
+.cultivation-view .hall-practice::before {
+  background:
+    radial-gradient(ellipse farthest-side at 50% 50%,#29251fe8 20%,#312a22bc 59%,transparent 100%);
+}
+.cultivation-view #hall-qi {
+  grid-template-rows: none;
+  border: 1px solid #ceaa76b3;
+  border-radius: 3px 6px 3px 6px;
+  background: linear-gradient(180deg,#27251fe8,#393128fa);
+  box-shadow: inset 0 0 0 2px #a0784532,0 2px 6px #1514114d;
+}
+.cultivation-view #hall-qi::after { content: none; }
+.cultivation-view .qi-track {
+  top: 7px;
+  left: 9px;
+  right: 9px;
+  height: 8px;
+  border-radius: 2px;
+  background: #997c4c54;
+}
+.cultivation-view .qi-fill { background: linear-gradient(90deg,#a66d3e,#d8a85f 55%,#efce90); }
+.cultivation-view #hall-qi-total {
+  color: #fff6e3;
+  text-shadow: 0 1px 2px #211b15,1px 0 2px #211b15,-1px 0 2px #211b15,0 -1px 2px #211b15;
+}
+.cultivation-view .hall-command {
+  border-radius: 4px 8px 4px 8px;
+  box-shadow: 0 2px 7px #21191469;
+  text-shadow: none;
+}
+.cultivation-view .hall-command::before {
+  content: "";
+  border: 1px solid #ae8252;
+  border-image: none;
+  border-radius: inherit;
+  background: var(--folio-button);
+  box-shadow: inset 0 0 0 2px #fff3d76e;
+}
+.cultivation-view .hall-command:not(.hall-command--break) {
+  color: #272921;
+  text-shadow: none;
+}
+.cultivation-view .hall-command--break {
+  color: #fff0d7;
+  text-shadow: 0 1px 1px #312017;
+}
+.cultivation-view .hall-command--break::before {
+  border-color: #c09461;
+  background:
+    repeating-linear-gradient(167deg,#d7794420 0 1px,transparent 2px 6px),
+    linear-gradient(158deg,#85513b,#623b30 70%,#57352c);
+  box-shadow: inset 0 0 0 2px #e5b47848;
+}
+.cultivation-view .hall-command:disabled {
+  color: #efdfc5;
+  filter: none;
+}
+.cultivation-view .hall-command:disabled::before {
+  border-color: #a58b63;
+  background: #54483a;
+  box-shadow: none;
+}
+
+/* Native transparent Gemini crops. Image layer failure exposes the CSS folio below,
+   and the actual controls, appearances, labels and focus stay in the DOM. */
+.main-game-view,
+.cultivation-view {
+  --folio-primary-art: url("./assets/gemini/rain-ink-ui/primary.webp?v=gemini-ui-1");
+  --folio-primary-pressed: url("./assets/gemini/rain-ink-ui/primary-pressed.webp?v=gemini-ui-1");
+  --folio-break-art: url("./assets/gemini/rain-ink-ui/breakthrough.webp?v=gemini-ui-1");
+  --folio-break-pressed: url("./assets/gemini/rain-ink-ui/breakthrough-pressed.webp?v=gemini-ui-1");
+  --folio-utility-art: url("./assets/gemini/rain-ink-ui/utility.webp?v=gemini-ui-1");
+  --folio-hud-art: url("./assets/gemini/rain-ink-ui/hud-wash.webp?v=gemini-ui-1");
+  --folio-qi-frame-art: url("./assets/gemini/rain-ink-ui/qi-frame.webp?v=gemini-ui-1");
+  --folio-qi-fill-art: url("./assets/gemini/rain-ink-ui/qi-fill.webp?v=gemini-ui-1");
+}
+
+.main-game-view .world-cultivation-bar .hall-entry {
+  background: var(--folio-primary-art) center / contain no-repeat,var(--folio-button);
+}
+.main-game-view .world-cultivation-bar .hall-entry:active {
+  background-image: var(--folio-primary-pressed),var(--folio-button);
+}
+.main-game-view :is(.market-shortcut,.market-plaque,.world-cultivation-bar .map-recenter) {
+  color: var(--folio-ink);
+  border-color: #a58457;
+  background:
+    var(--folio-utility-art) center / contain no-repeat,
+    linear-gradient(155deg,#eee3c9,#d6c3a2);
+}
+.main-game-view .market-shortcut::before { background: #80442d; }
+.main-game-view .world-cultivation-bar .map-recenter { text-shadow: none; }
+
+.cultivation-view .hall-practice::before {
+  background:
+    radial-gradient(ellipse farthest-side at 50% 50%,#25221ed3 22%,#2c251dac 62%,transparent 100%),
+    var(--folio-hud-art) center / contain no-repeat;
+}
+.cultivation-view #hall-qi::after {
+  content: "";
+  border: solid transparent;
+  border-image: var(--folio-qi-frame-art) 15 35 fill / 5px 12px / 0 stretch;
+}
+.cultivation-view .qi-fill {
+  background:
+    var(--folio-qi-fill-art) center / 100% auto no-repeat,
+    linear-gradient(90deg,#a66d3e,#d8a85f 55%,#efce90);
+}
+.cultivation-view .hall-command { min-height: 48px; }
+.cultivation-view .hall-command::before {
+  background: var(--folio-primary-art) center / contain no-repeat,var(--folio-button);
+}
+.cultivation-view .hall-command:not(.hall-command--break,:disabled):active::before {
+  background-image: var(--folio-primary-pressed),var(--folio-button);
+}
+.cultivation-view .hall-command--break {
+  color: #311a13;
+  text-shadow: 0 1px 1px #f5cbac87;
+}
+.cultivation-view .hall-command--break::before {
+  background:
+    var(--folio-break-art) center / contain no-repeat,
+    linear-gradient(158deg,#d69882,#b66b51 70%,#a4614d);
+}
+.cultivation-view .hall-command--break:not(:disabled):active {
+  color: #fff0d7;
+  text-shadow: 0 1px 1px #312017;
+}
+.cultivation-view .hall-command--break:not(:disabled):active::before {
+  background-image: var(--folio-break-pressed),linear-gradient(158deg,#85513b,#623b30 70%,#57352c);
+}
+.cultivation-view .hall-command:disabled::before { background: #54483a; }
+
+/* Local label wells, sampled against the actual native crops. The untouched
+   painted perimeter and pressed silhouette stay visible around each well. */
+.main-game-view,
+.cultivation-view {
+  --folio-pressed-label:
+    radial-gradient(ellipse at center,rgb(243 216 168 / .54) 0 58%,rgb(243 216 168 / .32) 74%,transparent 96%);
+  --folio-break-label:
+    radial-gradient(ellipse at center,rgb(241 190 157 / .54) 0 58%,rgb(241 190 157 / .30) 74%,transparent 96%);
+}
+.main-game-view .world-cultivation-bar .hall-entry:active {
+  color: #221d16;
+  background:
+    var(--folio-pressed-label),
+    var(--folio-primary-pressed) center / contain no-repeat,
+    var(--folio-button);
+}
+.main-game-view .hall-entry-ready { color: #502a1b; }
+.cultivation-view .hall-command:not(.hall-command--break,:disabled):active {
+  color: #221d16;
+}
+.cultivation-view .hall-command:not(.hall-command--break,:disabled):active::before {
+  background:
+    var(--folio-pressed-label),
+    var(--folio-primary-pressed) center / contain no-repeat,
+    var(--folio-button);
+}
+.cultivation-view .hall-command--break {
+  color: #2c1611;
+}
+.cultivation-view .hall-command--break::before {
+  background:
+    var(--folio-break-label),
+    var(--folio-break-art) center / contain no-repeat,
+    linear-gradient(158deg,#d69882,#b66b51 70%,#a4614d);
+}
+.cultivation-view #hall-qi-total {
+  padding: 1px 4px 2px;
+  border-radius: 2px;
+  background: #292017ea;
+}
+
+/* Rain Gate finish: the paint is the contour, not a small sticker inside one.
+   Quiet inner backing supplies contrast; no outer paper slab or added frame. */
+.main-game-view,
+.cultivation-view {
+  --folio-edge-paper:
+    radial-gradient(ellipse 47% 40% at 50% 51%,#ebdabe 0 58%,#ddc5a0ad 78%,transparent 100%);
+  --folio-edge-stone:
+    radial-gradient(ellipse 47% 39% at 50% 51%,#e0d7c4 0 58%,#c8bca894 80%,transparent 100%);
+  --folio-edge-cinnabar:
+    radial-gradient(ellipse 47% 42% at 50% 50%,#d3a082 0 59%,#a3645085 80%,transparent 100%);
+  --folio-edge-ember:
+    radial-gradient(ellipse 49% 44% at 50% 50%,#6c3d32 0 56%,#643f308e 79%,transparent 100%);
+  --folio-edge-ash:
+    radial-gradient(ellipse 46% 42% at 50% 50%,#5b5141 0 58%,#413a2ca8 78%,transparent 100%);
+}
+
+:root[data-game-layout="ios"] .main-game-view {
+  background: #e7e3d5;
+}
+.main-game-view .main-game-hud::before {
+  inset: 0 0 -13px;
+  background: linear-gradient(180deg,#e6e0d33d 0%,#e9e4d589 44%,#e7e1d267 70%,transparent 100%);
+  box-shadow: none;
+}
+.main-game-view .main-game-hud__stones {
+  position: relative;
+  isolation: isolate;
+  border-inline-start: 0;
+}
+.main-game-view .main-game-hud__stones::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2px -17px;
+  background:
+    radial-gradient(ellipse farthest-side at 50% 51%,#eee9dbeb 0 53%,#e5dfccc7 73%,transparent 100%);
+  pointer-events: none;
+}
+.main-game-view :is(.main-game-hud__label,.main-game-hud__balance) {
+  color: #272920;
+  text-shadow: 0 1px #f4eddb8c;
+}
+.main-game-view .valley-hint {
+  padding-inline: 18px;
+  border: 0;
+  color: #f5eedc;
+  background:
+    radial-gradient(ellipse farthest-side at center,#292620ed 0 58%,#2d2a21c9 77%,transparent 100%);
+  text-shadow: 0 1px 2px #242019;
+}
+.main-game-view .world-cultivation-bar::before {
+  background: linear-gradient(0deg,#28271fe0 0%,#2d2b228e 59%,transparent 100%);
+}
+.main-game-view .world-cultivation-bar .map-recenter,
+.main-game-view .market-shortcut,
+.main-game-view .market-plaque {
+  isolation: isolate;
+  border: 0;
+  border-radius: 5px;
+  color: #242621;
+  background:
+    var(--folio-utility-art) center / calc(100% + 2px) auto no-repeat,
+    var(--folio-edge-stone);
+  box-shadow: none;
+  text-shadow: 0 1px #e9e1d580;
+}
+.main-game-view .market-plaque {
+  min-width: 72px;
+  background:
+    linear-gradient(90deg,transparent,#b8a18b26 26% 74%,transparent) center / 82% 48% no-repeat,
+    var(--folio-utility-art) center / calc(100% + 2px) auto no-repeat,
+    var(--folio-edge-stone);
+}
+.main-game-view .market-plaque::before,
+.main-game-view .market-shortcut::before { background: #815a42; }
+.main-game-view .world-cultivation-bar .hall-entry {
+  width: clamp(142px,39vw,184px);
+  border: 0;
+  color: #26261f;
+  background:
+    var(--folio-primary-art) center / 100% auto no-repeat,
+    var(--folio-edge-paper);
+  box-shadow: none;
+}
+.main-game-view .world-cultivation-bar .hall-entry > span {
+  font-size: clamp(14px,2.5vmin,17px);
+}
+.main-game-view .world-cultivation-bar .hall-entry:active {
+  background:
+    var(--folio-pressed-label) center / 85% 86% no-repeat,
+    var(--folio-primary-pressed) center / 100% auto no-repeat,
+    var(--folio-edge-paper);
+}
+
+#game:is([data-screen="main"],[data-screen="cultivation"]) .game-settings-trigger {
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+}
+#game:is([data-screen="main"],[data-screen="cultivation"]) .game-settings-trigger:focus-visible {
+  outline: 2px solid #f4d39d;
+  outline-offset: 1px;
+}
+.main-game-view .market-shortcut:focus-visible {
+  outline-color: #704929;
+}
+
+#market-dialog.market-dialog {
+  border-color: #89745969;
+  border-radius: 4px 8px 5px 7px;
+  background:
+    radial-gradient(ellipse at 14% 13%,#f9f3e3d1,transparent 67%),
+    linear-gradient(159deg,#f1e9d7,#e8dac1);
+  box-shadow: 0 13px 38px #241c1773;
+}
+#market-dialog .root-dialog__close {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#market-dialog :is(.market-wallet,.market-offer) {
+  border: 0;
+  border-bottom: 1px solid #aa927254;
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse farthest-side at center,#dfcfb075,transparent 100%);
+}
+#market-dialog .market-buy:not(:disabled) {
+  border: 0;
+  color: #2f281e;
+  background:
+    var(--folio-utility-art) center / 100% auto no-repeat,
+    var(--folio-edge-stone);
+  box-shadow: none;
+}
+#market-dialog .market-buy:disabled {
+  border: 0;
+  color: #4d4032;
+  background:
+    radial-gradient(ellipse at center,#d4cab7 0 42%,#d7cebb77 72%,transparent 91%);
+}
+@media (hover: hover) {
+  #market-dialog .market-buy:hover:not(:disabled) {
+    background:
+      var(--folio-utility-art) center / 100% auto no-repeat,
+      var(--folio-edge-stone);
+    filter: brightness(1.04);
+  }
+  #market-dialog .root-dialog__close:hover { background: transparent; }
+}
+
+/* Keep the Hall floor readable without laying a dark cloud over the whole seat. */
+.cultivation-view .hall-back {
+  border: 0;
+  background: none;
+}
+.cultivation-view .hall-practice::before {
+  inset: -6px -1% -5px;
+  background: var(--folio-hud-art) center 57% / 89% auto no-repeat;
+  opacity: .40;
+  mask-image: radial-gradient(ellipse farthest-side at 50% 53%,#000 0 53%,#0008 77%,transparent 100%);
+  pointer-events: none;
+}
+.cultivation-view :is(#hall-realm,#hall-rate,#hall-terms,#hall-result:not(:empty)) {
+  padding-inline: 7px;
+  background:
+    radial-gradient(ellipse farthest-side at center,#29251eeb 0 46%,#29251e99 76%,transparent 100%);
+}
+.cultivation-view :is(#hall-rate,#hall-terms,#hall-result:not(:empty)) {
+  text-shadow: 0 1px 2px #201a14,1px 0 2px #201a14,-1px 0 2px #201a14;
+}
+.cultivation-view #hall-qi {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.cultivation-view #hall-qi::after {
+  border-image: var(--folio-qi-frame-art) 21 39 fill / 5px 11px / 0 stretch;
+  opacity: .82;
+}
+.cultivation-view .qi-track {
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  height: 7px;
+  background: #3e352bd4;
+}
+.cultivation-view #hall-qi-total {
+  padding-inline: 8px;
+  background:
+    radial-gradient(ellipse 50% 54% at center,#292017 0 68%,#29201796 87%,transparent 100%);
+}
+
+.cultivation-view .hall-command {
+  box-shadow: none;
+}
+.cultivation-view .hall-command::before {
+  border: 0;
+  border-radius: 0;
+  background:
+    var(--folio-primary-art) center / 99% auto no-repeat,
+    var(--folio-edge-paper);
+  box-shadow: none;
+  filter: saturate(.88);
+}
+.cultivation-view .hall-command:not(.hall-command--break,:disabled):active::before {
+  background:
+    var(--folio-pressed-label) center / 85% 86% no-repeat,
+    var(--folio-primary-pressed) center / 99% auto no-repeat,
+    var(--folio-edge-paper);
+}
+.cultivation-view .hall-command--break::before {
+  background:
+    var(--folio-break-label) center / 84% 89% no-repeat,
+    var(--folio-break-art) center / 99% auto no-repeat,
+    var(--folio-edge-cinnabar);
+}
+.cultivation-view .hall-command--break:not(:disabled):active::before {
+  background:
+    radial-gradient(ellipse at center,#2d171242 0 48%,transparent 78%),
+    var(--folio-break-pressed) center / 99% auto no-repeat,
+    var(--folio-edge-ember);
+  filter: none;
+}
+.cultivation-view .hall-command:disabled::before {
+  background: var(--folio-edge-ash);
+}
+
+/* A small exposed paper fiber layer under the inked wallet, never over text. */
+.main-game-view .main-game-hud__stones::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2px -12px;
+  background: url("./assets/gemini/xuan-paper-grain.webp?v=xuan-grain-1") 50% 50% / 320px 320px repeat;
+  -webkit-mask-image: radial-gradient(ellipse farthest-side at center,#000 0 48%,#0007 75%,transparent 100%);
+  mask-image: radial-gradient(ellipse farthest-side at center,#000 0 48%,#0007 75%,transparent 100%);
+  mix-blend-mode: soft-light;
+  opacity: .30;
+  pointer-events: none;
+}
+
+/* Feather the first wash of the actual panorama into the header's paper,
+   without changing the map viewport, transform, click plane or keyboard ring. */
+:root[data-game-layout="ios"] .main-game-view .main-game-world {
+  background: #e7e3d5;
+}
+:root[data-game-layout="ios"] .main-game-view .world-landscape {
+  -webkit-mask-image: linear-gradient(to bottom,transparent,#000 clamp(21px,3.4dvh,30px));
+  mask-image: linear-gradient(to bottom,transparent,#000 clamp(21px,3.4dvh,30px));
+}
+#game[data-screen="main"] .main-game-view .market-shortcut {
+  background: var(--folio-utility-art) center / calc(100% + 2px) auto no-repeat,var(--folio-edge-stone);
+}
+#game[data-screen="main"] .main-game-view .market-plaque {
+  background:
+    linear-gradient(90deg,transparent,#b8a18b26 26% 74%,transparent) center / 82% 48% no-repeat,
+    var(--folio-utility-art) center / calc(100% + 2px) auto no-repeat,
+    var(--folio-edge-stone);
+}

@@ -37,6 +37,39 @@ test("cinema has four paced beats, late reveals and no palette promotion on mino
     assert.ok(s.durationMs*(1-s.revealAt)>=1000);
   }
 });
+test("Gemini Hall shock waits for real reveal, then opens in two timed layers", async()=>{
+  const {hallAtmosphereBeat}=await import("../public/hall-atmosphere.js");
+  for (const major of [false,true]) {
+    const timing=breakthroughTiming({major,success:true});
+    const at=ms=>hallAtmosphereBeat(timing.revealAt+ms/timing.durationMs,timing);
+    for (const ms of [-500,-1]) {
+      assert.equal(at(ms).shock,0);
+      assert.equal(at(ms).fold,0);
+    }
+    assert.equal(at(0).phase,"burst");
+    assert.ok(at(0).shock>0);
+    assert.ok(at(130).shock>at(0).shock);
+    assert.equal(at(179).fold,0);
+    assert.ok(at(200).fold>0);
+    assert.ok(at(305).fold>at(200).fold);
+    assert.ok(at(305).spill>at(130).spill);
+    const end=hallAtmosphereBeat(1,timing);
+    assert.deepEqual([end.draw,end.shock,end.fold],[0,0,0]);
+  }
+});
+test("failed Gemini Hall pressure sinks inward without a shock or second fold", async()=>{
+  const {hallAtmosphereBeat}=await import("../public/hall-atmosphere.js");
+  const timing=breakthroughTiming({major:true,success:false});
+  const at=tail=>hallAtmosphereBeat(timing.revealAt+(1-timing.revealAt)*tail,timing);
+  assert.equal(at(0).phase,"disperse");
+  assert.equal(at(0).collapse,0);
+  assert.ok(at(.55).collapse>at(.20).collapse);
+  assert.ok(at(.72).draw<at(.25).draw);
+  for (const tail of [0,.14,.32,.51,.70,.91,1]) {
+    const {shock,fold,spill}=at(tail);
+    assert.deepEqual([shock,fold,spill],[0,0,0]);
+  }
+});
 test("actual engine transitions drive every realm palette without leaking advancement on failure",async()=>{
   await Promise.all([import("../public/cultivation-engine.js"),import("../public/breakthrough-palettes.js")]);
   let now=0,rng=0;

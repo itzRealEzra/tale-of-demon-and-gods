@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Material-only renders for the decoded opaque Rain Ink Hall.
+       Mat, pose, identity colors and sprites retain their original alpha and geometry. -->
+  <defs>
+    <filter id="reed" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <!-- Relight bright ochre weave as muted, damp olive reed, retaining fiber contrast. -->
+      <feColorMatrix type="matrix" values="
+        .3725 .4155 .0420 0 .018
+        .1235 .6645 .0420 0 .023
+        .1235 .4155 .2910 0 .038
+        0     0     0     1 0"/>
+    </filter>
+    <filter id="cloth" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <!-- Soften gloss into the room's paper/stone range, with a cool reflected black. -->
+      <feColorMatrix type="matrix" values="
+        .803 .144 .0145 0 -.010
+        .043 .902 .0145 0 -.002
+        .043 .144 .773  0  .005
+        0    0    0     1  0"/>
+    </filter>
+  </defs>
+</svg>

@@ -1,0 +1,11 @@
+/* Scene-specific material treatment, separate from the camera and art layers.
+   These filters are inactive in the exact legacy fallback room. */
+.cultivation-view[data-hall-art="rain-ink"] .hall-mat {
+  filter: saturate(.56) brightness(.85);
+  filter: url("./assets/gemini/rain-ink-environments/hall-materials.svg?v=hall-materials-1#reed");
+}
+
+.cultivation-view[data-hall-art="rain-ink"] .hall-character {
+  filter: saturate(.87) brightness(.95);
+  filter: url("./assets/gemini/rain-ink-environments/hall-materials.svg?v=hall-materials-1#cloth");
+}

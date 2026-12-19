@@ -48,6 +48,9 @@
 }
 .welcome-view .title-menu { bottom: max(calc(var(--bottom) + 9px),7dvh); }
 .welcome-view .welcome-continue { width: min(76vw,284px); }
+@media (max-width: 360px) {
+  .welcome-view .welcome-continue.welcome-continue--draft { font-size: 15px; letter-spacing: .02em; }
+}
 .welcome-view .welcome-notes { z-index: 4; }
 .welcome-view .notes-leaf {
   padding: 14px 16px;

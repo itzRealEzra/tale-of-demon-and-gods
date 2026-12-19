@@ -1,0 +1,23 @@
+/* The optional Three.js canvas overlays exactly one art box. The original
+   picture remains semantic and is made transparent only after a valid draw. */
+.painted-actor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+  overflow: visible;
+}
+.painted-actor[data-actor-mode="webgl"] { visibility: visible; }
+.painted-actor-source-hidden { opacity: 0; }
+.creation-actor-webgl {
+  z-index: 1;
+  filter: drop-shadow(0 9px 8px #22352d4c);
+}
+.cultivation-view[data-hall-art="rain-ink"] .hall-actor-webgl {
+  filter: saturate(.87) brightness(.95);
+  filter: url("./assets/gemini/rain-ink-environments/hall-materials.svg?v=hall-materials-1#cloth");
+}
+@media (prefers-reduced-motion: reduce) {
+  .painted-actor { visibility: hidden !important; }
+  .painted-actor-source-hidden { opacity: 1; }
+}

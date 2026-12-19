@@ -77,6 +77,14 @@
   cursor: pointer;
   font: 600 clamp(12px, 1.35vw, 15px)/1.25 var(--body-font);
 }
+/* Widescreen keeps the painted Market control. Compact desktops use the
+   existing HUD shortcut instead of a clipped or duplicated world target. */
+:root[data-game-layout="desktop"] .main-game-view .market-shortcut { display: none; }
+@media (orientation: landscape) and (max-aspect-ratio: 4/3) {
+  :root[data-game-layout="desktop"] .main-game-view .market-shortcut { display: inline-flex; }
+  :root[data-game-layout="desktop"] .main-game-view .market-plaque { display: none; }
+}
+
 .main-game-view .market-shortcut::before {
   content: "";
   width: 5px;

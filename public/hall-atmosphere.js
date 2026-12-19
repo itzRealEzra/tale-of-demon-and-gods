@@ -35,19 +35,27 @@ const ease = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
-export function hallAtmosphereBeat(raw, { revealAt = .78, success = true } = {}) {
+export function hallAtmosphereBeat(raw, { revealAt = .78, durationMs = 7800, success = true } = {}) {
   const t = unit(raw);
-  const opening = ease(.015, .25, t);
-  const pressure = ease(.24, revealAt, t);
+  const intake = unit(t / revealAt);
+  const opening = ease(.018, .23, t);
+  const pressure = .25 * ease(.10, .57, intake) + .75 * ease(.39, 1, intake);
   const revealed = t >= revealAt;
   const tail = revealed ? unit((t - revealAt) / (1 - revealAt)) : 0;
-  const dispersal = revealed ? 1 - ease(.1, .96, tail) : 1;
-  return {
-    t, phase: revealed ? (success ? "burst" : "disperse") : t < .26 ? "draw" : "pressure",
+  const afterMs = revealed ? (t - revealAt) * durationMs : 0;
+  const dispersal = revealed ? 1 - ease(.07, success ? .80 : .94, tail) : 1;
+  // One pressure release: the broad edge opens first. The inside fold
+  // peels after 180 ms, independent of a minor or major rite's duration.
+  const shock = revealed && success
+    ? (.23 + .77*ease(0,122,afterMs)) * (1-ease(.39,.98,tail))
+    : 0;
+  const fold = revealed && success ? ease(180,298,afterMs) * (1-ease(.51,.98,tail)) : 0;
+  const spill = shock ? .71*ease(0,260,afterMs) + .29*ease(0,.96,tail) : 0;
+  const collapse = revealed && !success ? ease(0,.92,tail) : 0;
+  return { t, intake, tail, shock, fold, spill, collapse,
+    phase: revealed ? (success ? "burst" : "disperse") : t < .26 ? "draw" : "pressure",
     draw: opening * dispersal,
-    pressure: revealed ? 1 - ease(0, .66, tail) : pressure,
-    shock: revealed && success ? (.25 + .75 * ease(0, .17, tail)) * (1 - ease(.38, .99, tail)) : 0,
-    tail,
+    pressure: revealed ? pressure * (1 - ease(0,.69,tail)) : pressure,
   };
 }
 function plate(ctx, img, x, y, span, turn, opacity, mode = "source-over", squash = 1) {
@@ -75,52 +83,72 @@ function fragment(ctx, img, source, x, y, span, turn, opacity, squash = 1) {
   ctx.restore();
 }
 
-function paintRear(ctx, art, beat, center, size, width, height) {
-  const {x,y} = center;
-  const {t,tail,phase,draw,pressure,shock} = beat;
-  ctx.clearRect(0, 0, width, height);
-  if (draw < .002 && shock < .002) return;
-  const collapse = phase === "disperse" ? ease(0,.95,tail) : 0;
-  const orbit = mix(.22,.012,ease(.02,.70,t)) * (1 - collapse);
-  const radius = size * (phase === "disperse" ? mix(.66,.18,collapse) : mix(1.34,.66,pressure));
-  const wind = t*5.6;
-
-  // Big rear ink banks counter-rotate; the fixed seat occludes this whole pass.
-  plate(ctx,art.vortex,x + size*orbit,y + size*(.13+.09*collapse),radius*1.32,wind*.80-.23,draw*.80,"source-over",1.04);
-  plate(ctx,art.vortex,x - size*orbit,y - size*(.1-.16*collapse),radius, -wind*1.27+.36,draw*.91,"source-over",.88);
-  plate(ctx,art.vortex,x + Math.sin(wind*2)*size*(.18*(1-pressure)),y+Math.sin(wind)*size*.08,radius*.64,wind*1.66,draw*(.38+.18*pressure),"screen");
-  if (!shock) return;
-  const spread = ease(0,.85,tail);
-  plate(ctx,art.burst,x,y,size*mix(.49,1.70,spread),-.12+spread*.40,shock*.96);
-  plate(ctx,art.burst,x,y-size*.10,size*mix(.60,1.46,spread),Math.PI*.54-spread*.44,shock*.70);
-}
-
+// Existing Gemini source crops. The front contains only shallow angled
+// paint folds; drawing these crops never adds a ring, stroke, or flash.
 const LOWERVORTEX = [.05,.50,.90,.46];
 const LOWERWAVE = [.06,.51,.88,.44];
 const FLECK = [.12,.67,.20,.26];
+function paintRear(ctx, art, beat, center, size, width, height) {
+  const {x,y} = center;
+  const {intake,t,tail,phase,draw,pressure,shock,fold,spill,collapse} = beat;
+  ctx.clearRect(0, 0, width, height);
+  if (draw < .002 && shock < .002 && fold < .002) return;
+  const wrapped = ease(.12,.91,intake);
+  const orbit = mix(.31,.026,wrapped) * (1-.9*collapse);
+  const radius = (phase === "disperse"
+    ? mix(.55,.15,collapse) : mix(1.48,.55,pressure + (1-pressure)*ease(0,.26,tail))) * size;
+  const wind = (t*1.35+intake*4.35+wrapped*.65) * (1-.2*collapse);
+  const second = ease(.075,.32,t);
+
+  // Fog is pulled in from both sides, with one bank following the other.
+  // The original dark folds remain visible, under the fixed sitter.
+  plate(ctx,art.vortex,x+size*orbit,y+size*(.16-.075*wrapped+.12*collapse),radius*1.26,
+    wind*.77-.37,draw*.76,"source-over",1.03);
+  plate(ctx,art.vortex,x-size*orbit,y-size*(.14-.083*wrapped-.14*collapse),radius,
+    -wind*1.19+.58,draw*second*.92,"source-over",.89);
+  plate(ctx,art.vortex,x+Math.sin(wind)*size*.10*(1-pressure),y-size*.025,radius*.59,
+    wind*1.52,draw*(.24+.20*pressure)*(1-collapse),"screen");
+
+  // One broad shell takes the first beat. The smaller fold follows, not a
+  // duplicated full ring; both move and fade instead of blinking off.
+  if (shock) plate(ctx,art.burst,x,y-size*mix(.018,.092,spill),size*mix(.62,1.79,spill),
+    -.19+spill*.34,shock*.98,"source-over",.93);
+  if (fold) fragment(ctx,art.burst,LOWERWAVE,x,y-size*mix(.04,.18,spill),size*mix(.67,1.46,spill),
+    -1.12+spill*.31,fold*.72,.82);
+}
+
 function paintFront(ctx, art, beat, center, size, width, height) {
   const {x,y} = center;
-  const {t,tail,phase,draw,pressure,shock} = beat;
+  const {intake,tail,phase,draw,pressure,shock,fold,spill,collapse} = beat;
   ctx.clearRect(0, 0, width, height);
-  if (draw < .002 && shock < .002) return;
+  if (draw < .002 && shock < .002 && fold < .002) return;
 
-  // Only the near, lower folds of the real bitmap cross the seat. The
-  // full rings stay behind the sitter so a shockwave never masks the face.
-  const collapse = phase === "disperse" ? ease(0,.95,tail) : 0;
-  const fan = phase === "disperse" ? mix(.75,.30,collapse) : mix(1.09,.76,pressure);
-  const sway = Math.sin(t*7.2) * (.046 - .024*pressure) * (1-collapse);
-  fragment(ctx,art.vortex,LOWERVORTEX,x+sway*size,y+size*(.047+.015*pressure),size*fan,
-    Math.sin(t*7.2)*.22-.12,draw*(.46+.12*pressure),.49);
+  // One near curl actually travels across the sleeves toward the waist.
+  // A low folded return stays below the navel and doesn't mirror it.
+  const reach = ease(.18,.72,intake);
+  const seat = ease(.65,1,intake);
+  const gather = ease(.09,.37,intake);
+  const drift = (mix(-.40,.21,reach)*(1-seat)+Math.sin(reach*3.1)*.022)*(1-collapse);
+  const wrapped = phase === "disperse" ? mix(.69,.25,collapse)
+    : mix(.82,1.06,gather)*(1-.32*pressure-.18*ease(0,.42,tail));
+  fragment(ctx,art.vortex,LOWERVORTEX,x+size*drift,y+size*(mix(.091,.036,reach)+.13*collapse),
+    size*wrapped,mix(-.29,.16,reach)-seat*.23,draw*gather*(.52+.12*pressure),.52);
+  // Failed pressure folds down into the lap, without using the shock image.
+  const sink = draw * ease(.12,.40,intake) * (phase === "disperse" ? .35*ease(0,.21,tail) : .12);
+  fragment(ctx,art.vortex,FLECK,x+size*(.14-.13*seat)*(1-collapse),y+size*(.15+.13*collapse),
+    size*mix(.60,.25,collapse),.18+collapse*.32,sink,.82);
 
-  if (shock) {
-    const spread = ease(0,.85,tail), flash = 1 - ease(.10,.66,tail);
-    fragment(ctx,art.burst,LOWERWAVE,x,y+size*.058,size*mix(.51,1.30,spread),spread*.30-.12,shock*.79,.55);
-    for (let i=0;i<5;i++) {
+  // The cut foreground fold appears on the delayed inside beat, crossing
+  // the waistline with its own contour; a few painted fringes drift away.
+  if (fold) {
+    fragment(ctx,art.burst,LOWERWAVE,x-size*.047*(1-spill),y+size*mix(.035,.105,spill),
+      size*mix(.49,1.26,spill),-.18+spill*.39,fold*.86,.58);
+    const loose = fold*(1-ease(.39,.92,tail));
+    for (let i=0;i<3;i++) {
       const side = i%2 ? 1 : -1;
-      const reach = size*spread*(.20+i*.067);
-      const lift = size*spread*(.06+(i%3)*.035);
-      fragment(ctx,art.burst,FLECK,x+side*reach,y+size*.09-lift,size*mix(.10,.23,spread),
-        side*(i*.46+spread),shock*flash*(.47-(i%3)*.08),1.18);
+      const spread = spill*(.20+i*.069);
+      fragment(ctx,art.burst,FLECK,x+side*size*spread,y+size*(.075+spill*i*.032),
+        size*mix(.09,.20,spill),side*(i*.36+spill*.92),loose*(.43-i*.07),1.10);
     }
   }
 

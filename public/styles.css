@@ -948,7 +948,7 @@ button { color: inherit; }
    inside the two registered canvases changes; the camera and body never do. */
 .hall-figure {
   position: absolute; left: 50%; top: 50%; width: 80%; aspect-ratio: 576 / 648;
-  translate: -50% -90%; pointer-events: none;
+  translate: -50% calc(-90% + 100% * var(--hall-figure-drop,0)); pointer-events: none;
 }
 .hall-character { display: block; width: 100%; height: 100%; object-fit: contain; }
 .hall-origin {
@@ -960,7 +960,7 @@ button { color: inherit; }
   aspect-ratio: 1; border: 0; outline: 0; box-shadow: none; pointer-events: none;
 }
 .hall-vfx {
-  z-index: 2; width: min(94cqw,94cqh,calc(var(--seat-floor) * 2 + var(--seat-width) * var(--wave-room)),650px);
+  z-index: 2; width: min(94cqw,94cqh,calc(var(--seat-floor) * 2 + var(--seat-width) * (var(--wave-room) - 1.8 * var(--hall-figure-drop,0))),650px);
   height: auto;
 }
 .hall-dantian { display: block; z-index: 1; width: clamp(28px,calc(var(--seat-width) * .18),76px); }
