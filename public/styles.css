@@ -219,7 +219,7 @@ button { color: inherit; }
   :is(.ink-command,.ink-tool,.hall-back):not(:disabled):hover { filter: brightness(1.1) drop-shadow(0 0 10px #f0e3bf7a); scale: 1.03; }
 }
 :is(.ink-command,.ink-tool,.hall-back):not(:disabled):active { scale: .97; }
-.return-control, .root-toolbar [data-action="back-character"] {
+.return-control {
   position: absolute;
   z-index: 2;
   top: var(--top);
@@ -558,129 +558,163 @@ button { color: inherit; }
   .character-view:has(#cultivator-name) .form-submit { grid-area: 4 / 1; width: 186px; font-size: 20px; }
 }
 
-/* Ritual: one altar for dormant, awakening, rolled and sealed states. */
-.root-view {
-  display: grid;
-  grid-template-columns: minmax(0,1fr);
-  grid-template-rows: auto minmax(0,1fr);
-  justify-items: center;
-  padding-bottom: max(var(--bottom),4dvh);
-  --paint: url("./assets/rework/opening/roots.webp?v=chronicle-2");
-  background-color: var(--rice);
-  color: var(--ink);
-  background-image: var(--paint);
-  text-shadow: 0 1px 2px #fff8e4, 0 0 9px #fff8e4a6;
-}
-.root-header p { margin-top: 4px; color: #465953; font-size: clamp(12px,1.75vmin,16px); }
 /* Keep small lettering readable where it crosses roof beams or marble.
    Only the line of type gets a feathered light underpainting, not the scene. */
 .step-track, .medallion > span:last-child, .field-label, #character-name,
-.path-caption, .creation-note, .root-header p {
+.path-caption, .creation-note {
   background: linear-gradient(90deg,transparent,#f9f1dfed 12% 88%,transparent);
   text-shadow: 0 1px 1px #fff9e9,1px 0 2px #fff9e9,-1px 0 2px #fff9e9;
 }
-.step-track, .field-label, #character-name, .root-header p {
+.step-track, .field-label, #character-name {
   width: fit-content; max-width: 100%; margin-inline: auto; padding-inline: .7em;
 }
 .medallion > span:last-child, .path-caption, .creation-note { padding-inline: .34em; }
-.root-header p { color: #34463e; }
-.root-toolbar { display: flex; gap: 8px; }
-.root-toolbar [data-action="root-history"], .root-toolbar [data-action="root-settings"] {
-  position: absolute;
-  top: var(--top);
-  right: var(--right);
-}
-.root-toolbar [data-action="root-history"] { right: calc(var(--right) + 51px); }
-.root-panel, .root-result-slot, .root-reveal {
-  display: grid;
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  grid-template-columns: minmax(0,1fr);
-  grid-template-rows: minmax(0,1fr) auto;
-  justify-items: center;
+
+/* The Gemini sanctuary, game result, and action row never share a layer. */
+.root-view {
+  --root-gap: clamp(8px,1.7dvh,18px);
+  --root-frame-width: min(100%,920px);
+  --paint: url("./assets/rework/opening/roots.webp?v=chronicle-2");
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--root-gap);
+  overflow-y: auto;
+  background-color: #221920;
+  background-image: linear-gradient(#201824a6,#1e1720e8), var(--paint);
+  color: #fff1d8;
   text-align: center;
+  padding-bottom: max(var(--bottom),3dvh);
+  text-shadow: 0 1px 4px #1b1420;
 }
-.root-panel { width: min(100%,840px); gap: clamp(12px,2.8dvh,30px); }
-.root-reveal { grid-row: 1 / -1; }
-.root-result-slot { isolation: isolate; }
-.root-seal :is(.relic,.root-showcase) {
-  display: block;
-  width: min(93cqh,82cqw,56dvh);
-  height: min(93cqh,82cqw,56dvh);
-  object-fit: contain;
-  filter: drop-shadow(0 12px 24px #1d2b3680);
+.root-header {
+  flex: none;
+  display: grid;
+  grid-template-columns: 90px minmax(0,1fr) 90px;
+  align-items: center;
+  column-gap: clamp(4px,1vmin,12px);
+  width: var(--root-frame-width);
 }
-.root-seal .relic { width: min(88cqh,69cqw,44dvh); height: min(88cqh,69cqw,44dvh); }
-.result-plaque { position: relative; min-width: 0; max-width: 100%; }
-.result-plaque::before {
-  content: "";
-  display: block;
-  height: clamp(12px,2.3dvh,22px);
-  margin: 0 auto clamp(4px,1dvh,12px);
-  background: url("./assets/rework/ui/divider.webp?v=chronicle-2") center / contain no-repeat;
+.root-tools { display: flex; align-items: center; gap: 2px; }
+.root-tools--left { justify-content: flex-start; }
+.root-tools--right { justify-content: flex-end; }
+.root-tools .sound-control {
+  position: relative;
+  inset: auto;
+  flex: 0 0 44px;
+  color: #f0daba;
+}
+.root-title-group { min-width: 0; }
+.root-title-group h1 {
+  font: 400 clamp(25px,5.3vmin,55px)/1.03 var(--brush-font);
+  text-wrap: balance;
+}
+.root-title-group p {
+  margin-top: .24em;
+  color: #e6cfb1;
+  font-size: clamp(12px,1.65vmin,16px);
+  font-variant-numeric: tabular-nums;
+}
+.root-rite {
+  flex: none;
+  width: var(--root-frame-width);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  justify-items: center;
+  gap: var(--root-gap);
+  margin-block: auto;
+}
+.root-sanctuary {
+  /* Owns the exact 16:9 painting and canvas box; the game UI stays outside it. */
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  aspect-ratio: 16 / 9;
+  width: min(100%,900px,max(240px,calc((var(--app-viewport-height,100dvh) - 300px) * 1.77778)));
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #1d0d13;
+  box-shadow: 0 0 0 1px #cbb07891,0 9px 28px #120b167a;
+}
+.root-sanctuary > .root-stage, .root-sanctuary > .root-ritual {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.root-sanctuary > .root-stage { object-fit: contain; }
+.root-ritual { z-index: 2; }
+.root-emblem {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: min(82cqh,420px);
+  aspect-ratio: 1;
+}
+.root-emblem img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 21px #201219b0); }
+.root-emblem .root-relic { width: 78%; height: 78%; }
+.root-sanctuary:has(.root-ritual[data-ink-state="painting"]) :is(.root-stage,.root-emblem) { visibility: hidden; }
+.root-reading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: clamp(136px,17dvh,162px);
+  width: min(100%,680px);
+  padding-inline: 4px;
+  line-height: 1.3;
+}
+.root-reading-title {
+  font: 400 clamp(24px,4.9vmin,45px)/1.05 var(--brush-font);
+  text-wrap: balance;
 }
 .root-grade {
   display: flex;
-  gap: 10px;
   align-items: center;
-  justify-content: center;
-  margin-bottom: .22em;
-  color: #664d33;
-  font-size: clamp(12px,1.7vmin,16px);
+  gap: .6em;
+  color: #f0c78b;
+  font-size: clamp(11px,1.65vmin,14px);
   font-weight: 600;
-  letter-spacing: .1em;
+  letter-spacing: .09em;
   text-transform: uppercase;
 }
-.root-grade span { font-family: Georgia,serif; font-size: 1.2em; letter-spacing: .06em; color: #754331; }
-.root-placeholder, .root-name { font: 400 clamp(26px,4.9vmin,54px)/1.05 var(--brush-font); text-wrap: balance; }
-.root-affinity { margin-top: 7px; color: #3d5757; font-size: clamp(13px,1.95vmin,17px); }
-.root-description, .kept-stamp { display: block; margin: 5px auto 0; max-width: 38em; text-wrap: balance; font-size: clamp(12px,1.75vmin,16px); }
-.kept-stamp { color: #375550; letter-spacing: .06em; }
+.root-grade span { font-family: Georgia,serif; font-size: 1.2em; letter-spacing: .05em; }
+.root-affinity,.kept-stamp { color: #c6ddd3; font-size: clamp(12px,1.85vmin,16px); }
+.root-description { max-width: 44ch; color: #f2e4ce; font-size: clamp(13px,1.8vmin,16px); text-wrap: balance; }
+.kept-stamp { letter-spacing: .04em; }
 .root-actions {
   display: flex;
-  min-width: 0;
   justify-content: center;
-  gap: clamp(5px,1.3vmin,20px);
-  width: 100%;
+  gap: clamp(6px,1.7vmin,16px);
+  width: min(100%,560px);
 }
-.root-actions button { min-width: 0; }
-.root-actions button:not(:only-child) {
-  flex: 1 1 0;
-  max-width: clamp(188px,28vmin,270px);
-  font-size: clamp(18px,3vmin,29px);
-}
+.root-actions .ink-command { min-width: 0; min-height: 44px; height: clamp(44px,7.1dvh,64px); aspect-ratio: auto; }
+.root-actions button:not(:only-child) { flex: 1 1 0; max-width: 258px; font-size: clamp(18px,3vmin,28px); }
 .root-actions [data-action="reroll"]:not(:only-child) { filter: brightness(.94); }
 .root-view .root-dialog { text-shadow: none; max-height: calc(100% - var(--top) - var(--bottom)); }
 .root-view .root-dialog::backdrop { background: #141f2b99; }
-.root-view .root-dialog h3 { color: #6f4934; font-size: 20px; }
-.root-view .root-dialog li { border-color: #80694f55; }
-.root-view .root-dialog small, .root-view .root-odds li > :last-child { color: #67513d; }
+.root-view .root-dialog h3 { font-size: 20px; }
 .root-view .root-history { max-height: min(42dvh,340px); }
 .root-view .root-history li { min-height: 38px; }
 .root-setting input { width: 19px; height: 19px; accent-color: #456861; }
 @media (orientation: portrait) {
-  .root-view {
-    --paint: url("./assets/rework/opening/roots-tall.webp?v=chronicle-2");
-    padding-bottom: max(var(--bottom),5dvh);
-  }
-  .root-panel { gap: clamp(14px,3.2dvh,28px); }
-  .root-placeholder, .root-name { font-size: clamp(24px,6.6vw,42px); }
-  .root-actions button:not(:only-child) { font-size: clamp(17px,4.9vw,28px); }
-}
-@media (max-width: 540px) {
-  .root-header { padding-top: 48px; }
-  .root-description { max-width: 28em; }
+  .root-view { --paint: url("./assets/rework/opening/roots-tall.webp?v=chronicle-2"); }
+  .root-reading-title { font-size: clamp(23px,6.3vw,40px); }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .root-view { padding-bottom: var(--bottom); }
-  .root-panel { gap: 6px; }
-  .result-plaque::before { display: none; }
-  .root-grade, .root-affinity, .root-description, .kept-stamp, .root-header p { margin-block: 2px 0; font-size: 12px; }
-  .root-actions .ink-command { min-height: 44px; width: 176px; }
-  .root-placeholder, .root-name { font-size: 23px; }
+  .root-view { --root-gap: 6px; padding-bottom: var(--bottom); }
+  .root-sanctuary { width: min(100%,780px,max(200px,calc((var(--app-viewport-height,100dvh) - 246px) * 1.77778))); }
+  .root-reading { min-height: 101px; gap: 2px; }
+  .root-reading-title { font-size: 23px; }
+  .root-actions .ink-command { max-width: 184px; }
 }
+
 @media (prefers-reduced-motion: no-preference) {
   .title-brush h1, .mountain-chop { animation: brush-title 760ms ease-out both; }
   .welcome-continue { animation: ink-arrive 550ms 250ms ease-out backwards; }
@@ -691,57 +725,6 @@ button { color: inherit; }
   to { opacity: 1; clip-path: inset(-20% -12%); }
 }
 @keyframes ink-arrive { from { opacity: 0; translate: 0 9px; } }
-
-/* The calligraphic bloom and the revealed emblem share one altar center. */
-.root-seal {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  container-type: size;
-}
-.root-seal > .root-stage {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-  user-select: none;
-  transition: filter 240ms ease;
-}
-.root-seal:has(.root-ritual[data-ink-state="painting"]) .root-stage { visibility: hidden; }
-.root-seal > :is(.relic,.root-showcase) { position: relative; z-index: 2; }
-.root-seal > .root-showcase, .root-ritual { grid-area: 1 / 1; }
-.root-ritual {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%,-50%);
-  z-index: 1;
-  width: min(100cqw,177.7778cqh);
-  height: min(56.25cqw,100cqh);
-  pointer-events: none;
-}
-#root-vfx .root-showcase { z-index: 2; }
-#root-vfx .root-showcase, .root-panel[aria-busy="true"] .root-details {
-  opacity: 0;
-  pointer-events: none;
-  user-select: none;
-}
-.roll-status {
-  position: absolute;
-  top: 55%;
-  left: 50%;
-  width: 100%;
-  transform: translate(-50%,-50%);
-  color: var(--cream);
-}
 
 /* Valley: a fixed desktop composition and one shared, pannable iOS plane. */
 #game:is([data-screen="main"],[data-screen="cultivation"]) { max-width: none; min-height: 0; padding: 0; background: var(--lacquer); }
@@ -823,8 +806,7 @@ button { color: inherit; }
   background: currentColor; transform: rotate(45deg); box-shadow: 0 0 0 1px #26393a;
 }
 #game > .sound-control { right: max(8px,env(safe-area-inset-right)); top: max(8px,env(safe-area-inset-top)); }
-#game:is([data-screen="welcome"],[data-screen="root"]) > .sound-control { right: auto; left: max(8px,env(safe-area-inset-left)); }
-#game[data-screen="root"] > .sound-control { left: calc(max(clamp(10px,2.5vmin,30px),env(safe-area-inset-left)) + 49px); }
+#game[data-screen="welcome"] > .sound-control { right: auto; left: max(8px,env(safe-area-inset-left)); }
 .world-cultivation-bar :is(.sound-control,.map-recenter) {
   bottom: max(0px,env(safe-area-inset-bottom)); background: transparent; border-image: none;
 }
@@ -1116,7 +1098,7 @@ button { color: inherit; }
 .ink-command, #game>.sound-control { color:#30271e; text-shadow:0 1px 1px #fff0cc92; }
 :where(.character-view,.root-view,.cultivation-view) button:focus-visible,
 .medallion:has(input:focus-visible) { outline:2px solid #ffe1aa; outline-offset:3px; }
-.character-view .choice-fieldset,.character-view .inscription,.root-view .result-plaque {
+.character-view .choice-fieldset,.character-view .inscription {
   border:8px solid transparent;
   border-image:url("./assets/rework/ui/sheet.webp?v=chronicle-2") 26 38 fill / 8px 11px / 0 stretch;
   color:var(--cream); text-shadow:0 1px 2px #19151c;
@@ -1135,12 +1117,6 @@ button { color: inherit; }
 #cultivator-name,.character-view #name-count { color:#fff2d9; }
 #cultivator-name::placeholder { color:#dbccb5; opacity:1; }
 .character-view .field-error { color:#ffd19b; }
-.root-view .root-header { color:#fff1d8; text-shadow:0 2px 4px #10171d,0 0 12px #1e2632; }
-.root-view .root-header p { color:#f2e3cc; text-shadow:inherit; background:none; }
-.root-view .result-plaque { padding:clamp(2px,.6dvh,8px) clamp(10px,2.2vmin,26px); }
-.root-view .result-plaque::before { display:none; }
-.root-view .root-grade,.root-view .root-grade span { color:#f0c78b; }
-.root-view .root-affinity,.root-view .kept-stamp { color:#bcd9cf; }
 .notes-leaf,.root-view .root-dialog { color:var(--cream); background-color:#302c30; }
 .notes-leaf li::marker,.root-view .root-dialog h3 { color:#f2cb8e; }
 .root-view .root-dialog :is(p,small),.root-view .root-odds li > :last-child { color:#e9dcc4; }

@@ -175,8 +175,13 @@ function render() {
   else if (state.screen === "character") app.innerHTML = renderCharacter();
   else if (state.screen === "main") app.innerHTML = renderMain();
   else if (state.screen === "cultivation") app.innerHTML = renderCultivation();
-  else app.innerHTML = renderRoot();
-  if (state.screen !== "main") app.insertAdjacentHTML("beforeend",soundControl());
+  else {
+    const scroll = app.querySelector(".root-view")?.scrollTop ?? 0;
+    app.innerHTML = renderRoot();
+    // A short or zoomed screen can scroll the root scene; preserve its position on reroll.
+    if (scroll) app.querySelector(".root-view").scrollTop = scroll;
+  }
+  if (state.screen !== "main" && state.screen !== "root") app.insertAdjacentHTML("beforeend",soundControl());
   syncSoundControl();
 }
 
@@ -367,38 +372,10 @@ function rootRank(root) {
   return ROOT_POOL.indexOf(root) + 1;
 }
 
-function renderRootResult() {
-  const root = state.pending?.root ?? state.root;
-  const busy = Boolean(state.pending);
-  if (!root) return `
-    <div class="root-seal"><img class="root-stage" src="${ROOT_STAGE}" alt="" aria-hidden="true" fetchpriority="high"><img class="relic" src="${INK}root-relic.webp?v=chronicle-2" alt="" fetchpriority="high"></div>
-    <div class="result-plaque">
-      <p class="root-placeholder" tabindex="-1">Awaken your spiritual root</p>
-      <p class="root-affinity">Reroll freely until you keep one.</p>
-    </div>`;
-  const rank = rootRank(root);
-  const displayedRoot = busy && state.root ? state.root : root;
-  return `
-    <article class="root-reveal">
-      <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
-        <img class="root-stage" src="${ROOT_STAGE}" alt="" aria-hidden="true" fetchpriority="high">
-        ${busy ? `<canvas class="root-ritual" width="768" height="768"></canvas>` : ""}
-        <img class="root-showcase" src="${rootArt(displayedRoot)}" alt="">
-      </div>
-      <div class="result-plaque">
-        ${busy ? '<p class="root-placeholder roll-status" tabindex="-1" role="status">Gathering qi...</p>' : ""}
-        <div class="root-details" aria-hidden="${busy}">
-          <p class="root-grade">${root.grade} <span aria-label="${rank} of 6 stars">${"★".repeat(rank)}</span></p>
-          <h2 class="root-name" ${busy ? "" : 'id="root-name" tabindex="-1"'}>${root.name}</h2>
-          <p class="root-affinity">${root.affinity} · ${formatChance(root.chance)} odds</p>
-          ${state.kept ? '<strong class="kept-stamp">Kept for this session</strong>' : `<p class="root-description">${root.description}</p>`}
-        </div>
-      </div>
-    </article>`;
-}
-
 function renderRoot() {
   const busy = Boolean(state.pending);
+  const root = state.root;
+  const rank = root ? rootRank(root) : 0;
   const tools = {
     "back-character": '<img src="' + INK + 'back.webp?v=chronicle-2" alt="">',
     "root-history": '<img src="' + INK + 'history.webp?v=chronicle-2" alt="">',
@@ -407,22 +384,44 @@ function renderRoot() {
   const tool = (action, label) => `<button class="ink-tool" type="button" data-action="${action}" aria-label="${label}" title="${label}" ${busy ? "disabled" : ""}>${tools[action]}</button>`;
   const actions = state.kept
     ? '<button class="ink-command root-enter-world" type="button" data-action="enter-cultivation">Enter the Valley</button>'
-    : `<button class="ink-command" type="button" data-action="reroll" ${busy ? "disabled" : ""}>${state.root ? "Reroll Root" : "Roll Root"}</button>
-      ${state.root ? `<button class="ink-command" type="button" data-action="keep" ${busy ? "disabled" : ""}>Keep Root</button>` : ""}`;
+    : `<button class="ink-command" type="button" data-action="reroll" ${busy ? "disabled" : ""}>${root ? "Reroll Root" : "Roll Root"}</button>
+      ${root ? `<button class="ink-command" type="button" data-action="keep" ${busy ? "disabled" : ""}>Keep Root</button>` : ""}`;
+  const reading = busy
+    ? '<p class="root-reading-title roll-status" tabindex="-1" role="status">Gathering qi…</p>'
+    : root
+      ? `<p class="root-grade">${root.grade} <span aria-label="${rank} of 6 stars">${"★".repeat(rank)}</span></p>
+         <h2 class="root-reading-title" id="root-name" tabindex="-1">${root.name}</h2>
+         <p class="root-affinity">${root.affinity} · ${formatChance(root.chance)} odds</p>
+         ${state.kept ? '<strong class="kept-stamp">Kept for this session</strong>' : `<p class="root-description">${root.description}</p>`}`
+      : `<p class="root-reading-title">Awaken your spiritual root</p>
+         <p class="root-description">Reroll freely until you keep one.</p>`;
   return `
     <section class="screen-view root-view" aria-labelledby="root-title">
-      <header class="chapter-heading root-header">
-        <h1 id="root-title" tabindex="-1">Spiritual Roots</h1>
-        <p>${state.rolls} ${state.rolls === 1 ? "roll" : "rolls"}</p>
-        <div class="root-toolbar" role="group" aria-label="Ritual tools">
+      <header class="root-header">
+        <div class="root-tools root-tools--left" role="group" aria-label="Ritual navigation and sound">
           ${state.kept ? "" : tool("back-character", "Edit cultivator")}
+          ${soundControl()}
+        </div>
+        <div class="root-title-group">
+          <h1 id="root-title" tabindex="-1">Spiritual Roots</h1>
+          <p>${state.rolls} ${state.rolls === 1 ? "roll" : "rolls"}</p>
+        </div>
+        <div class="root-tools root-tools--right" role="group" aria-label="Roll tools">
           ${tool("root-history", "Roll history")}
           ${tool("root-settings", "Roll settings")}
         </div>
       </header>
-      <div class="root-panel" aria-busy="${busy}">
-        <div class="root-result-slot">${renderRootResult()}</div>
-        <div class="root-actions">${actions}</div>
+      <div class="root-rite">
+        <div class="root-sanctuary" aria-hidden="true">
+          <img class="root-stage" src="${ROOT_STAGE}" alt="" fetchpriority="high" width="960" height="540">
+          <div class="root-emblem">
+            ${root ? `<img class="root-showcase" src="${rootArt(root)}" alt="" width="420" height="420">`
+              : `<img class="root-relic" src="${INK}root-relic.webp?v=chronicle-2" alt="">`}
+          </div>
+          ${busy ? '<canvas class="root-ritual" width="960" height="540"></canvas>' : ""}
+        </div>
+        <div class="root-reading">${reading}</div>
+        <div class="root-actions" role="group" aria-label="Root actions">${actions}</div>
       </div>
       <dialog class="root-dialog" id="root-dialog" aria-labelledby="root-dialog-title"></dialog>
     </section>`;
@@ -1082,17 +1081,6 @@ function paintRoll(attempt, now) {
   if (document.hidden || app.inert) { attempt.playback.last = null; return; }
   const t = nextInkFrame(attempt.playback,now);
   if (t >= 1 || attempt.playback.state === "fallback") { finishRoll(attempt); return; }
-  if (t < 0) {
-    attempt.frame = requestAnimationFrame(attempt.tick);
-    return;
-  }
-  // The original Gemini painter owns the seal art, including its reveal.
-  const reveal = attempt.timing.revealAt;
-  const phase = Math.min(1, Math.max(0, (t - reveal) / attempt.timing.revealDuration));
-  const open = phase * phase * (3 - 2 * phase);
-  attempt.status.style.opacity = Math.max(0, Math.min(1, (reveal - t) / .06));
-  attempt.details.style.opacity = open;
-
   attempt.frame = requestAnimationFrame(attempt.tick);
 }
 
@@ -1121,13 +1109,9 @@ function beginRoll() {
     ...attempt.timing,
     previousId: state.root?.id,
     dpr: pixelRatio,
-    artPixels: app.querySelector(".root-showcase").getBoundingClientRect().width,
+    artPixels: app.querySelector(".root-emblem").getBoundingClientRect().width,
   },ctx);
-  attempt.status = app.querySelector(".roll-status");
-  attempt.details = app.querySelector(".root-details");
-  attempt.status.textContent = root.id === "heaven" ? "Five currents answer..." :
-    root.id === "star" ? "A distant star awakens..." : "Gathering qi...";
-  attempt.status.focus({ preventScroll: true });
+  app.querySelector(".roll-status").focus({ preventScroll: true });
   attempt.tick = (now) => paintRoll(attempt, now);
   syncRootPlayback();
 }
