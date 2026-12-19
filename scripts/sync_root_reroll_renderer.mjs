@@ -1,23 +1,54 @@
-// Copy the original Gemini preview's animation functions into the game painter.
-// Only the host bindings are changed: the game owns its roll, DOM, audio, and clock.
+// Copy the original Gemini Studio animation and sound into the game painter.
+// The game owns the roll, DOM, shared sound bus, and frame clock.
 import { readFileSync, writeFileSync } from "node:fs";
 
-const template = readFileSync(new URL("../gemini/root-reroll-animation/root-reroll-vfx.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const studio = readFileSync(new URL("../gemini/root-reroll-animation/reroll_vfx_studio.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 function between(source, start, end) {
   const first = source.indexOf(start);
   const last = source.indexOf(end, first + start.length);
-  if (first < 0 || last < 0) throw Error("Gemini template changed: " + start);
+  if (first < 0 || last < 0) throw Error("Gemini studio changed: " + start);
   return source.slice(first, last).trimEnd();
 }
 function replaceOnce(source, previous, next) {
-  if (!source.includes(previous) || source.indexOf(previous) !== source.lastIndexOf(previous)) throw Error("Gemini template changed: " + previous);
+  if (!source.includes(previous) || source.indexOf(previous) !== source.lastIndexOf(previous)) throw Error("Gemini studio changed: " + previous);
   return source.replace(previous, next);
 }
-const moves = between(template, "  const TL = {", "  class AudioFX").trimEnd().replace(/\n\s*\/\* [\s\S]*$/, "");
-const assets = between(template, "  const VFX_ASSETS = {", "  // Preload all 10 painted images");
-const particles = between(template, "  function initEmbers() {", "  function rollWeighted()");
-const cover = between(template, "  function drawCover(", "  /* ==========================================================================\n     UPDATE & RENDER");
-const update = between(template, "  function update(rawDt) {", "  function render() {");
+const moves = between(studio, "  const TL = {", "  class AudioFX").trimEnd().replace(/\n\s*\/\* [\s\S]*$/, "");
+const mirrorPaths = [
+  "vfx/sanctuary_stage.jpg", "vfx/cloud_vortex.jpg", "vfx/ink_burst.jpg",
+  "roots/azure_cloud.webp", "roots/vermilion_flame.webp", "roots/frost_moon.webp",
+  "roots/golden_mountain.webp", "roots/fivefold_heaven.webp", "roots/primordial_star.webp",
+];
+let mirrored = 0;
+const assets = between(studio, "  const VFX_ASSETS = {", "  // Preload all 10 painted images")
+  .replace(/src: 'data:image\/(?:jpeg|webp);base64,([A-Za-z0-9+/=]+)'/g, (_, data) => {
+    const path = mirrorPaths[mirrored++];
+    if (!path) throw Error("Unexpected embedded Studio art");
+    const bytes = Buffer.from(data, "base64");
+    for (const folder of [
+      "../gemini/root-reroll-animation/assets/", "../public/assets/root-reroll/",
+    ]) {
+      if (!bytes.equals(readFileSync(new URL(folder + path, import.meta.url)))) {
+        throw Error("Studio art and mirror differ: " + path);
+      }
+    }
+    return "src: './assets/" + path + "'";
+  });
+if (mirrored !== mirrorPaths.length) throw Error("Studio art manifest is incomplete");
+let audioFX = between(studio, "  class AudioFX {", "  /* ==========================================================================\n     STATE & CANVAS");
+const localAudioHost = between(audioFX, "    constructor()", "    playVortexSwell");
+audioFX = replaceOnce(audioFX, localAudioHost,
+  "    constructor(channel) { this.channel = channel; }\n" +
+  "    ensure() { return this.channel?.ready() ? this.channel.context : null; }");
+audioFX = replaceOnce(audioFX, "src.connect(bp); bp.connect(g); g.connect(ctx.destination);",
+  "src.connect(bp); bp.connect(g); g.connect(this.channel.output); this.channel.track(src, bp, g);");
+const oscillatorOutput = "osc.connect(g); g.connect(ctx.destination);";
+if (audioFX.split(oscillatorOutput).length !== 3) throw Error("Studio oscillator routing changed");
+audioFX = audioFX.replaceAll(oscillatorOutput,
+  "osc.connect(g); g.connect(this.channel.output); this.channel.track(osc, g);");
+const particles = between(studio, "  function initEmbers() {", "  function rollWeighted()");
+const cover = between(studio, "  function drawCover(", "  /* ==========================================================================\n     UPDATE & RENDER");
+const update = between(studio, "  function update(rawDt) {", "  function render() {");
 let advance = [
   "  function update(rawDt) {",
   between(update, "    const dt =", "    state.fpsFrames++"),
@@ -25,18 +56,16 @@ let advance = [
   "  }",
 ].join("\n");
 for (const studioLine of [
-  "        if (!state.swellPlayed) { audio.playVortexSwell(1.5 / Math.max(0.4, state.speed)); state.swellPlayed = true; }\n",
-  "          audio.playReveal(state.currentRoot);\n",
   "          updatePlaque(state.currentRoot);\n",
   "          recordHistory(state.currentRoot);\n",
   "        rollBtn.disabled = false;\n",
   "        keepBtn.disabled = false;\n",
 ]) advance = replaceOnce(advance, studioLine, "");
-let paint = between(template, "  function render() {", "  /* ==========================================================================\n     UI SETUP");
+let paint = between(studio, "  function render() {", "  /* ==========================================================================\n     UI SETUP");
 paint = replaceOnce(paint, "ctx.clearRect(0, 0, w, h);", "ctx.clearRect(0, 0, w, h);\n    // Keep the screen-blended black sprite corners neutral even when the stage shakes.\n    ctx.fillStyle = '#1d0d13';\n    ctx.fillRect(0, 0, w, h);");
 paint = replaceOnce(paint, "drawCover(ctx, vfxImgs.sanctuary, w, h);", "drawStage(vfxImgs.sanctuary, w, h);");
 paint = replaceOnce(paint, "const rImg = rootImgs[root.id];", "const rImg = root && rootImgs[root.id];");
-const header = `// Generated from gemini/root-reroll-animation/root-reroll-vfx.html.
+const header = `// Generated from gemini/root-reroll-animation/reroll_vfx_studio.html.
  // Run node scripts/sync_root_reroll_renderer.mjs after changing the original.\n`.replace("\n ", "\n");
 const wrapper = `
 const vfxImgs = {}, rootImgs = {};
@@ -75,12 +104,27 @@ export function warm(subject) {
     ...ROOTS.filter(root => visible.has(root.id)).map(async root => {rootImgs[root.id] = await load(root.src);}),
   ]);
 }
+function studioAudio(channel) {
+  const audio = new AudioFX(channel);
+  const cue = (method, value) => {
+    try { audio[method](value); } catch { channel?.stop(); }
+  };
+  return {
+    playVortexSwell: duration => cue("playVortexSwell", duration),
+    playReveal: root => cue("playReveal", root),
+  };
+}
+export function revealNow(channel, id) {
+  const root = ROOTS.find(item => item.id === ids[id]) || ROOTS[0];
+  studioAudio(channel).playReveal(root);
+}
 function makeRoll(ctx, subject) {
+  const audio = studioAudio(subject.sound);
   const state = {
     w:0, h:0, dpr:1, cx:0, cy:0, idleTime:0, playing:true, t:0,
     currentRoot:ROOTS.find(root => root.id === ids[subject.previousId]) || null,
     nextRoot:ROOTS.find(root => root.id === ids[subject.id]) || ROOTS[0],
-    phase:"VORTEX", burstPlayed:false,
+    phase:"VORTEX", swellPlayed:false, burstPlayed:false,
     embers:[], sparks:[], flashAlpha:0, shakeMag:0, shakeX:0, shakeY:0,
     speed:1, glow:1, artScale:1,
     shakeScale:1, showCloud:true, showBurst:true,
@@ -143,9 +187,9 @@ export function draw(ctx, progress, subject) {
   }
   roll.paintAt(ease.clamp01(progress) * TL.TOTAL);
 }
-globalThis.RootInkVfx = Object.freeze({draw, warm});
+globalThis.RootInkVfx = Object.freeze({draw, warm, revealNow});
 `.replace("__GEMINI_PARTICLES__", particles).replace("__GEMINI_UPDATE__", advance).replace("__GEMINI_PAINT__", paint);
-export const renderer = [header, assets, moves, cover, wrapper].join("\n\n");
+export const renderer = [header, assets, moves, audioFX, cover, wrapper].join("\n\n");
 const output = new URL("../public/root-ink-vfx.js", import.meta.url);
 if (process.argv.includes("--stdout")) {
   process.stdout.write(renderer);

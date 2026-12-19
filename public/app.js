@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-2";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-fullbleed-2";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-studio-audio-1";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -1064,6 +1064,7 @@ function syncRootPlayback() {
   if (reducedMotion.matches || state.skipReveal) {
     finishRoll(attempt);
   } else if (document.hidden || app.inert) {
+    attempt.sound?.stop();
     cancelAnimationFrame(attempt.frame);
     attempt.frame = null;
     attempt.playback.last = null;
@@ -1072,7 +1073,10 @@ function syncRootPlayback() {
   }
 }
 
-function syncVisibleEffects() { syncRootPlayback(); syncHallVisibility(); syncValleyReady(); }
+function syncVisibleEffects() {
+  if (reducedMotion.matches) gameAudio?.stopRootRitualSound();
+  syncRootPlayback(); syncHallVisibility(); syncValleyReady();
+}
 document.addEventListener("visibilitychange", syncVisibleEffects);
 window.addEventListener("pageshow", syncVisibleEffects);
 if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", syncVisibleEffects);
@@ -1100,21 +1104,30 @@ function paintRoll(attempt, now) {
   if (document.hidden || app.inert) { attempt.playback.last = null; return; }
   syncRootCanvas(attempt);
   const t = nextInkFrame(attempt.playback,now);
-  if (t >= 1 || attempt.playback.state === "fallback") { finishRoll(attempt); return; }
+  if (t >= 1 || attempt.playback.state === "fallback") { finishRoll(attempt, attempt.playback.state === "painting"); return; }
   attempt.frame = requestAnimationFrame(attempt.tick);
 }
 
-function beginRoll() {
+function beginRoll(trustedInput = false) {
   if (state.screen !== "root" || state.kept || state.pending) return;
   const root = rollRoot();
   state.rolls += 1;
   const attempt = { root, timing: rootRitualTiming(root), frame: null };
   state.pending = attempt;
-  gameAudio?.cue("roll",attempt);
+  gameAudio?.stopRootRitualSound();
   if (state.skipReveal || reducedMotion.matches) {
+    // Explicit Skip follows the Studio: reveal immediately, with no vortex.
+    if (trustedInput && state.skipReveal && !reducedMotion.matches && globalThis.RootInkVfx?.revealNow) {
+      const sound = gameAudio?.rootRitualSound();
+      if (sound) {
+        globalThis.RootInkVfx.revealNow(sound,root.id);
+        sound.finish();
+      }
+    }
     finishRoll(attempt);
     return;
   }
+  attempt.sound = trustedInput ? gameAudio?.rootRitualSound() : null;
   render();
   const canvas = attempt.canvas = app.querySelector(".root-ritual");
   attempt.emblem = app.querySelector(".root-emblem");
@@ -1128,6 +1141,7 @@ function beginRoll() {
     ...attempt.timing,
     previousId: state.root?.id,
     layout: attempt.layout,
+    sound: attempt.sound,
     // Give the full-bleed scene a bounded cold fetch without changing other rituals.
     assetWaitMs: 3000,
   },ctx);
@@ -1136,9 +1150,11 @@ function beginRoll() {
   syncRootPlayback();
 }
 
-function finishRoll(attempt) {
+function finishRoll(attempt, complete = false) {
   if (state.pending !== attempt) return;
   state.pending = null;
+  if (complete) attempt.sound?.finish();
+  else attempt.sound?.stop();
   if (attempt.frame !== null) cancelAnimationFrame(attempt.frame);
   const root = attempt.root;
   state.history.unshift({ root, number: state.rolls });
@@ -1312,7 +1328,7 @@ document.addEventListener("click", (event) => {
       focusCreationControl(document.querySelector('input[name="path"]:checked'));
       break;
     case "reroll":
-      beginRoll();
+      beginRoll(event.isTrusted);
       break;
     case "root-history":
       openRootDialog("history", button);
@@ -1427,7 +1443,9 @@ app.addEventListener("touchend", event => {
       app.inert || hold.target.disabled || !hold.target.isConnected ||
       !hold.target.contains(document.elementFromPoint(touch.clientX, touch.clientY))) return;
   hold.target.focus({preventScroll:true});
-  hold.target.click();
+  // Only the originating physical tap can authorize this ritual sound.
+  if (hold.target.dataset.action === "reroll") beginRoll(event.isTrusted);
+  else hold.target.click();
 }, { passive: false });
 
 // If the browser delivers a screen-edge gesture on the painted game surface,
@@ -1512,7 +1530,7 @@ app.addEventListener("error", event => {
 render();
 preloadRuntimeArtwork();
 syncGameOrientation();
-import("./game-audio.js?v=soundscape-2").then(module=>{
+import("./game-audio.js?v=soundscape-3").then(module=>{
   gameAudio=module.gameAudio;
   audioUnavailable=!gameAudio.supported;
   gameAudio.observe(syncSoundControl);

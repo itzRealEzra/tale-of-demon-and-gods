@@ -1,4 +1,4 @@
-// Generated from gemini/root-reroll-animation/root-reroll-vfx.html.
+// Generated from gemini/root-reroll-animation/reroll_vfx_studio.html.
 // Run node scripts/sync_root_reroll_renderer.mjs after changing the original.
 
 
@@ -54,7 +54,7 @@
   ];
 
   const TL = {
-    CHARGE_END: 1.05,   // Stage dims, painted cloud vortex surges in
+    CHARGE_END: 1.05,   // Stage dims, painted cloud vortex & gold mountains surge in
     PINCH_END: 1.56,    // Vortex compresses tight at core, screen trembles
     BURST_START: 1.56,  // Painted ink-burst shockwave detonates + root artifact blooms!
     BURST_END: 2.45,
@@ -70,6 +70,58 @@
     clamp01: v => Math.max(0, Math.min(1, v)),
     lerp: (a, b, t) => a + (b - a) * t
   };
+
+  class AudioFX {
+    constructor(channel) { this.channel = channel; }
+    ensure() { return this.channel?.ready() ? this.channel.context : null; }
+    playVortexSwell(dur = 1.45) {
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.8;
+      bp.frequency.setValueAtTime(220, now);
+      bp.frequency.exponentialRampToValueAtTime(1180, now + dur * 0.85);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.085, now + dur * 0.72);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(bp); bp.connect(g); g.connect(this.channel.output); this.channel.track(src, bp, g);
+      src.start(now);
+    }
+    playReveal(root) {
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime;
+      const base = root.stars >= 5 ? 104 : 138.6;
+      [1, 1.503, 2.02].forEach((m, idx) => {
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(base * m, now);
+        const dur = (root.stars >= 4 ? 1.9 : 1.15) / (1 + idx * 0.28);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime((0.12 / (idx + 1)) * (0.7 + root.stars * 0.08), now + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(g); g.connect(this.channel.output); this.channel.track(osc, g);
+        osc.start(now); osc.stop(now + dur + 0.05);
+      });
+      root.scale.forEach((f, i) => {
+        const t0 = now + i * 0.056;
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t0);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.005, t0 + 0.03);
+        osc.frequency.exponentialRampToValueAtTime(f, t0 + 0.14);
+        const dur = root.stars >= 4 ? 1.2 : 0.78;
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(0.075, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+        osc.connect(g); g.connect(this.channel.output); this.channel.track(osc, g);
+        osc.start(t0); osc.stop(t0 + dur + 0.05);
+      });
+    }
+  }
 
   function drawCover(c, img, w, h) {
     if (!img || !img.complete || !img.naturalWidth) return;
@@ -118,12 +170,27 @@ export function warm(subject) {
     ...ROOTS.filter(root => visible.has(root.id)).map(async root => {rootImgs[root.id] = await load(root.src);}),
   ]);
 }
+function studioAudio(channel) {
+  const audio = new AudioFX(channel);
+  const cue = (method, value) => {
+    try { audio[method](value); } catch { channel?.stop(); }
+  };
+  return {
+    playVortexSwell: duration => cue("playVortexSwell", duration),
+    playReveal: root => cue("playReveal", root),
+  };
+}
+export function revealNow(channel, id) {
+  const root = ROOTS.find(item => item.id === ids[id]) || ROOTS[0];
+  studioAudio(channel).playReveal(root);
+}
 function makeRoll(ctx, subject) {
+  const audio = studioAudio(subject.sound);
   const state = {
     w:0, h:0, dpr:1, cx:0, cy:0, idleTime:0, playing:true, t:0,
     currentRoot:ROOTS.find(root => root.id === ids[subject.previousId]) || null,
     nextRoot:ROOTS.find(root => root.id === ids[subject.id]) || ROOTS[0],
-    phase:"VORTEX", burstPlayed:false,
+    phase:"VORTEX", swellPlayed:false, burstPlayed:false,
     embers:[], sparks:[], flashAlpha:0, shakeMag:0, shakeX:0, shakeY:0,
     speed:1, glow:1, artScale:1,
     shakeScale:1, showCloud:true, showBurst:true,
@@ -212,6 +279,7 @@ function makeRoll(ctx, subject) {
       state.t += dt * state.speed;
       if (state.t < TL.CHARGE_END) {
         state.phase = 'VORTEX';
+        if (!state.swellPlayed) { audio.playVortexSwell(1.5 / Math.max(0.4, state.speed)); state.swellPlayed = true; }
       } else if (state.t < TL.PINCH_END) {
         state.phase = 'CONVERGE';
         state.shakeMag = Math.max(state.shakeMag, 3.2 * state.shakeScale);
@@ -221,6 +289,7 @@ function makeRoll(ctx, subject) {
           state.burstPlayed = true;
           state.currentRoot = state.nextRoot;
           spawnSparks(state.currentRoot);
+          audio.playReveal(state.currentRoot);
         }
       } else if (state.t < TL.TOTAL) {
         state.phase = 'SETTLE';
@@ -437,4 +506,4 @@ export function draw(ctx, progress, subject) {
   }
   roll.paintAt(ease.clamp01(progress) * TL.TOTAL);
 }
-globalThis.RootInkVfx = Object.freeze({draw, warm});
+globalThis.RootInkVfx = Object.freeze({draw, warm, revealNow});

@@ -23,7 +23,7 @@ export function createGameAudio(host = globalThis) {
   const bufferLoads = new Map(), retryAfter = new Map(), loops = new Map(), active = new Set(), recent = new Map();
   const eventCues = new WeakMap();
   let room = "welcome", muted = false, gated = false, pageAway = false, unlocked = false, dead = false;
-  let ctx = null, bus = null, resumePending = null, generation = 0, visibilityEpoch = 0;
+  let ctx = null, bus = null, rootSound = null, resumePending = null, generation = 0, visibilityEpoch = 0;
   try { muted = host.localStorage?.getItem(MUTE_KEY) === "1"; } catch { /* Storage can be disabled. */ }
   const mayPlay = () => unlocked && !dead && !muted && !gated && !pageAway && !doc?.hidden;
   const apple=/iPad|iPod|iPhone/i.test(host.navigator?.userAgent ?? "") || (/Mac/.test(host.navigator?.platform ?? "") && host.navigator?.maxTouchPoints>1);
@@ -49,6 +49,7 @@ export function createGameAudio(host = globalThis) {
   function switchToMedia(trusted=false) {
     if (!media.possible || dead) { if (mayPlay()) setStatus("retry"); return false; }
     onlyMedia=true; useMediaBed=true;
+    stopRootRitualSound();
     for (const v of active) stop(v,0);
     for (const v of loops.values()) stop(v,0);
     active.clear(); loops.clear();
@@ -119,8 +120,7 @@ export function createGameAudio(host = globalThis) {
   }
   function warmRoom() {
     if (!ready()) return;
-    const ids = room === "roots" ? ["button","roll"]
-      : room === "hall" ? ["button","openHall","breakStart","breakFinish","realmAdvance"]
+    const ids = room === "hall" ? ["button","openHall","breakStart","breakFinish","realmAdvance"]
       : room === "valley" ? ["button","openHall"] : ["button"];
     ids.forEach(load);
   }
@@ -150,6 +150,7 @@ export function createGameAudio(host = globalThis) {
   }
   function silence() {
     visibilityEpoch++;
+    stopRootRitualSound();
     if(watch!==null) host.clearTimeout?.(watch); watch=null;
     media.stop();
     for (const v of active) stop(v,0);
@@ -163,6 +164,7 @@ export function createGameAudio(host = globalThis) {
   function scene(value) {
     const next = Object.hasOwn(SCENES,value) ? SCENES[value] : "welcome";
     if (next === room) return;
+    if (room === "roots") stopRootRitualSound();
     room = next; generation++; media.scene(room);
     for (const voice of active) if (voice.id !== "button") stop(voice,.07);
     maintainLoops(); warmRoom();
@@ -174,6 +176,44 @@ export function createGameAudio(host = globalThis) {
     // with the game, and only while sound is enabled. Never write device volume.
     if (mayPlay() && apple) { try { if(host.navigator.audioSession && host.navigator.audioSession.type!=="playback") host.navigator.audioSession.type="playback"; } catch {} }
     return begin(true);
+  }
+  function stopRootRitualSound() { rootSound?.stop(); }
+  function rootRitualSound() {
+    stopRootRitualSound();
+    // Only the existing capture listener may unlock on a trusted gesture.
+    if (room !== "roots" || !mayPlay() || !ctx || !bus || onlyMedia) return null;
+    try {
+      const context = ctx, output = context.createGain(), voices = new Set();
+      output.connect(bus);
+      let ended = false, draining = false;
+      const route = {
+        context, output,
+        ready: () => !ended && rootSound === route && room === "roots" && Boolean(ready()),
+        track(source, ...nodes) {
+          if (ended) return;
+          voices.add(source);
+          source.addEventListener("ended", () => {
+            for (const node of [source,...nodes]) { try { node.disconnect(); } catch {} }
+            voices.delete(source);
+            if (draining && !voices.size) route.stop();
+          }, {once:true});
+        },
+        finish() {
+          draining = true;
+          if (!voices.size) route.stop();
+        },
+        stop() {
+          if (ended) return;
+          ended = true;
+          if (rootSound === route) rootSound = null;
+          try { output.disconnect(); } catch {}
+          for (const source of voices) { try { source.stop(); } catch {} }
+          voices.clear();
+        },
+      };
+      rootSound = route;
+      return route;
+    } catch { return null; }
   }
   function cue(name, token) {
     const id = name === "breakFail" ? "breakFinish" : name;
@@ -220,7 +260,7 @@ export function createGameAudio(host = globalThis) {
   doc?.addEventListener?.("visibilitychange",refresh);
   host.addEventListener?.("pagehide",hide);
   host.addEventListener?.("pageshow",show);
-  return Object.freeze({ scene, cue, mute, toggle:() => mute(!muted), blocked, unlock,
+  return Object.freeze({ scene, cue, mute, toggle:() => mute(!muted), blocked, unlock, rootRitualSound, stopRootRitualSound,
     get muted() { return muted; },
     get status() { return status; },
     get supported() { return Boolean(AudioCtor || media.possible); },
