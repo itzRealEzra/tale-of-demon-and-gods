@@ -715,14 +715,17 @@ button { color: inherit; }
   user-select: none;
   transition: filter 240ms ease;
 }
-.root-panel[aria-busy="true"] .root-stage { filter: brightness(.52) saturate(.88); }
+.root-seal:has(.root-ritual[data-ink-state="painting"]) .root-stage { visibility: hidden; }
 .root-seal > :is(.relic,.root-showcase) { position: relative; z-index: 2; }
 .root-seal > .root-showcase, .root-ritual { grid-area: 1 / 1; }
 .root-ritual {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
   z-index: 1;
-  width: min(100cqh,98cqw,66dvh);
-  height: auto;
-  aspect-ratio: 1;
+  width: min(100cqw,177.7778cqh);
+  height: min(56.25cqw,100cqh);
   pointer-events: none;
 }
 #root-vfx .root-showcase { z-index: 2; }

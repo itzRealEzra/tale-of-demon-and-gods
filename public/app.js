@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-2";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-gemini-pack-2";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-gemini-original-1";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -1086,19 +1086,10 @@ function paintRoll(attempt, now) {
     attempt.frame = requestAnimationFrame(attempt.tick);
     return;
   }
-  // Rerolls clear the old seal during charge, then swap in the new one at burst.
+  // The original Gemini painter owns the seal art, including its reveal.
   const reveal = attempt.timing.revealAt;
-  const charge = Math.min(1, t / attempt.timing.chargeEndAt);
-  if (attempt.previousRoot && !attempt.revealed) {
-    attempt.emblem.style.opacity = String(1 - charge * charge * (3 - 2 * charge));
-  }
-  if (t >= reveal && !attempt.revealed) {
-    attempt.emblem.src = rootArt(attempt.root);
-    attempt.revealed = true;
-  }
   const phase = Math.min(1, Math.max(0, (t - reveal) / attempt.timing.revealDuration));
   const open = phase * phase * (3 - 2 * phase);
-  if (attempt.revealed) attempt.emblem.style.opacity = open;
   attempt.status.style.opacity = Math.max(0, Math.min(1, (reveal - t) / .06));
   attempt.details.style.opacity = open;
 
@@ -1109,7 +1100,7 @@ function beginRoll() {
   if (state.screen !== "root" || state.kept || state.pending) return;
   const root = rollRoot();
   state.rolls += 1;
-  const attempt = { root, previousRoot: state.root, timing: rootRitualTiming(root), frame: null, revealed: false };
+  const attempt = { root, timing: rootRitualTiming(root), frame: null };
   state.pending = attempt;
   gameAudio?.cue("roll",attempt);
   if (state.skipReveal || reducedMotion.matches) {
@@ -1126,8 +1117,12 @@ function beginRoll() {
   let ctx = null;
   try { ctx = canvas.getContext("2d"); } catch { /* The real emblem remains available. */ }
   if (!ctx) canvas.hidden = true;
-  attempt.playback = newInkPlayback(attempt.timing,ctx);
-  attempt.emblem = app.querySelector(".root-showcase");
+  attempt.playback = newInkPlayback({
+    ...attempt.timing,
+    previousId: state.root?.id,
+    dpr: pixelRatio,
+    artPixels: app.querySelector(".root-showcase").getBoundingClientRect().width,
+  },ctx);
   attempt.status = app.querySelector(".roll-status");
   attempt.details = app.querySelector(".root-details");
   attempt.status.textContent = root.id === "heaven" ? "Five currents answer..." :
