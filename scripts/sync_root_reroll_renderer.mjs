@@ -42,20 +42,38 @@ const wrapper = `
 const vfxImgs = {}, rootImgs = {};
 const ids = {cloud:"azure_cloud",flame:"vermilion_flame",frost:"frost_moon",mountain:"golden_mountain",heaven:"fivefold_heaven",star:"primordial_star"};
 const rolls = new WeakMap();
-let loaded = null;
-let ready = false;
-const load = src => new Promise((resolve, reject) => {
+const imageJobs = new Map();
+
+function load(src) {
+  const cached = imageJobs.get(src);
+  if (cached) return cached.ready;
   const image = new Image();
   image.decoding = "async";
-  image.onload = () => resolve(image);
-  image.onerror = () => reject(Error("Gemini root VFX asset failed to load: " + src));
+  image.fetchPriority = "high";
+  const ready = new Promise((resolve, reject) => {
+    image.onload = () => resolve(image);
+    image.onerror = () => {
+      imageJobs.delete(src);
+      reject(Error("Gemini root VFX asset failed to load: " + src));
+    };
+  });
+  // Own the Image until its load callback runs; retries never reuse a failed request.
+  imageJobs.set(src, {image, ready});
   image.src = new URL(src.replace("./assets/", "./assets/root-reroll/") + "?v=root-gemini-pack-2", import.meta.url).href;
-});
-export function warm() {
-  return loaded ??= Promise.all([
+  return ready;
+}
+
+function visibleRoots(subject) {
+  if (!subject) return [];
+  return [...new Set([ids[subject.previousId], ids[subject.id] || ROOTS[0].id].filter(Boolean))];
+}
+
+export function warm(subject) {
+  const visible = new Set(visibleRoots(subject));
+  return Promise.all([
     ...Object.entries(VFX_ASSETS).map(async ([id, item]) => {vfxImgs[id] = await load(item.src);}),
-    ...ROOTS.map(async root => {rootImgs[root.id] = await load(root.src);}),
-  ]).then(() => {ready = true;}, error => {loaded = null; throw error;});
+    ...ROOTS.filter(root => visible.has(root.id)).map(async root => {rootImgs[root.id] = await load(root.src);}),
+  ]);
 }
 function makeRoll(ctx, subject) {
   const state = {
@@ -115,7 +133,9 @@ __GEMINI_PAINT__
   }};
 }
 export function draw(ctx, progress, subject) {
-  if (!ready) throw Error("Gemini root VFX assets are not ready");
+  if (Object.keys(VFX_ASSETS).some(id => !vfxImgs[id]) || visibleRoots(subject).some(id => !rootImgs[id])) {
+    throw Error("Gemini root VFX assets are not ready");
+  }
   let roll = rolls.get(ctx.canvas);
   if (!roll) {
     roll = makeRoll(ctx, subject);

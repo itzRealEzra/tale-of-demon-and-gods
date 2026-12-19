@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-2";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-fullbleed-1";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-fullbleed-2";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -898,10 +898,10 @@ function preloadRuntimeArtwork() {
     ...["pearl-petals","prism-glint","silk-current","suspended-facets"].map(name=>"./assets/rework/effects/"+name+".webp"),
     ...sequences.map(name=>"./assets/rework/effects/cel-sequences/"+name+".webp")
   ];
-  void warmArt(paths);
   void warmInk("root").ready
     .then(()=>globalThis.RootInkVfx?.warm())
     .catch(error=>console.error("Root reroll art failed to preload.",error));
+  void warmArt(paths);
   void warmInk("breakthrough").ready.then(()=>globalThis.BreakthroughSolar?.warm());
   void warmInk("dantian").ready;
 }
@@ -1129,7 +1129,7 @@ function beginRoll() {
     previousId: state.root?.id,
     layout: attempt.layout,
     // Give the full-bleed scene a bounded cold fetch without changing other rituals.
-    assetWaitMs: 1800,
+    assetWaitMs: 3000,
   },ctx);
   app.querySelector(".roll-status").focus({ preventScroll: true });
   attempt.tick = (now) => paintRoll(attempt, now);
