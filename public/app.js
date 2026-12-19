@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-2";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-gemini-original-1";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-fullbleed-1";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -128,11 +128,10 @@ window.addEventListener("resize", syncGameOrientation, { passive: true });
 function prepareRollArt() {
   if (preparedRollArt) return;
   preparedRollArt = true;
-  warmArt([sceneArt("roots"), INK + "root-relic.webp?v=chronicle-2"]);
-  if (!reducedMotion.matches && !state.skipReveal) warmInk("root");
-  for (const root of ROOT_POOL) {
-    const showcase = new Image();
-    showcase.src = rootArt(root);
+  void warmArt([ROOT_STAGE, INK + "root-relic.webp?v=chronicle-2", ...ROOT_POOL.map(rootArt)]);
+  if (!reducedMotion.matches && !state.skipReveal) {
+    void warmInk("root").ready.then(() => globalThis.RootInkVfx?.warm())
+      .catch(error => console.error("Root reroll art failed to preload.",error));
   }
 }
 
@@ -176,10 +175,10 @@ function render() {
   else if (state.screen === "main") app.innerHTML = renderMain();
   else if (state.screen === "cultivation") app.innerHTML = renderCultivation();
   else {
-    const scroll = app.querySelector(".root-view")?.scrollTop ?? 0;
+    const scroll = app.querySelector(".root-content")?.scrollTop ?? 0;
     app.innerHTML = renderRoot();
-    // A short or zoomed screen can scroll the root scene; preserve its position on reroll.
-    if (scroll) app.querySelector(".root-view").scrollTop = scroll;
+    // Foreground controls can scroll in zoomed views; the sanctuary always fills the screen.
+    if (scroll) app.querySelector(".root-content").scrollTop = scroll;
   }
   if (state.screen !== "main" && state.screen !== "root") app.insertAdjacentHTML("beforeend",soundControl());
   syncSoundControl();
@@ -397,31 +396,35 @@ function renderRoot() {
          <p class="root-description">Reroll freely until you keep one.</p>`;
   return `
     <section class="screen-view root-view" aria-labelledby="root-title">
-      <header class="root-header">
-        <div class="root-tools root-tools--left" role="group" aria-label="Ritual navigation and sound">
-          ${state.kept ? "" : tool("back-character", "Edit cultivator")}
-          ${soundControl()}
-        </div>
-        <div class="root-title-group">
-          <h1 id="root-title" tabindex="-1">Spiritual Roots</h1>
-          <p>${state.rolls} ${state.rolls === 1 ? "roll" : "rolls"}</p>
-        </div>
-        <div class="root-tools root-tools--right" role="group" aria-label="Roll tools">
-          ${tool("root-history", "Roll history")}
-          ${tool("root-settings", "Roll settings")}
-        </div>
-      </header>
-      <div class="root-rite">
-        <div class="root-sanctuary" aria-hidden="true">
-          <img class="root-stage" src="${ROOT_STAGE}" alt="" fetchpriority="high" width="960" height="540">
-          <div class="root-emblem">
-            ${root ? `<img class="root-showcase" src="${rootArt(root)}" alt="" width="420" height="420">`
-              : `<img class="root-relic" src="${INK}root-relic.webp?v=chronicle-2" alt="">`}
+      <div class="root-world" aria-hidden="true">
+        <img class="root-stage" src="${ROOT_STAGE}" alt="" fetchpriority="high" width="960" height="540">
+        ${busy ? '<canvas class="root-ritual" width="960" height="540"></canvas>' : ""}
+      </div>
+      <div class="root-content">
+        <header class="root-header">
+          <div class="root-tools root-tools--left" role="group" aria-label="Ritual navigation and sound">
+            ${state.kept ? "" : tool("back-character", "Edit cultivator")}
+            ${soundControl()}
           </div>
-          ${busy ? '<canvas class="root-ritual" width="960" height="540"></canvas>' : ""}
+          <div class="root-title-group">
+            <h1 id="root-title" tabindex="-1">Spiritual Roots</h1>
+            <p>${state.rolls} ${state.rolls === 1 ? "roll" : "rolls"}</p>
+          </div>
+          <div class="root-tools root-tools--right" role="group" aria-label="Roll tools">
+            ${tool("root-history", "Roll history")}
+            ${tool("root-settings", "Roll settings")}
+          </div>
+        </header>
+        <div class="root-rite">
+          <div class="root-focus" aria-hidden="true">
+            <div class="root-emblem">
+              ${root ? `<img class="root-showcase" src="${rootArt(root)}" alt="" width="420" height="420">`
+                : `<img class="root-relic" src="${INK}root-relic.webp?v=chronicle-2" alt="">`}
+            </div>
+          </div>
+          <div class="root-reading">${reading}</div>
+          <div class="root-actions" role="group" aria-label="Root actions">${actions}</div>
         </div>
-        <div class="root-reading">${reading}</div>
-        <div class="root-actions" role="group" aria-label="Root actions">${actions}</div>
       </div>
       <dialog class="root-dialog" id="root-dialog" aria-labelledby="root-dialog-title"></dialog>
     </section>`;
@@ -871,7 +874,7 @@ function preloadRuntimeArtwork() {
   const worldAssets=["breakthrough-button","cultivate-button","far-peaks","hall-back","hall-seal","market-plaque","qi-fill","qi-frame","rush-mat"];
   const sequences=["failure-foundation","failure-mortal","failure-refinement","major-foundation","major-mortal","major-refinement","minor-foundation","minor-mortal","minor-refinement","root-cloud","root-flame","root-frost","root-heaven","root-mountain","root-star"];
   const paths=[
-    ...["welcome","character","roots"].flatMap(scene=>[
+    ...["welcome","character"].flatMap(scene=>[
       SCENES+scene+".webp?v=chronicle-2",SCENES+scene+"-tall.webp?v=chronicle-2"
     ]),
     ...pathIds.flatMap(path=>genders.flatMap(gender=>[
@@ -1075,10 +1078,27 @@ window.addEventListener("pageshow", syncVisibleEffects);
 if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", syncVisibleEffects);
 else reducedMotion.addListener(syncVisibleEffects);
 
+function syncRootCanvas(attempt) {
+  const {canvas, emblem, layout} = attempt;
+  const bounds = canvas.getBoundingClientRect();
+  const art = emblem.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const width = Math.max(1, Math.round(bounds.width * dpr));
+  const height = Math.max(1, Math.round(bounds.height * dpr));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  Object.assign(layout, {
+    dpr, artPixels: art.width,
+    centerX: art.left + art.width / 2 - bounds.left,
+    centerY: art.top + art.height / 2 - bounds.top,
+  });
+}
+
 function paintRoll(attempt, now) {
   if (state.pending !== attempt) return;
   attempt.frame = null;
   if (document.hidden || app.inert) { attempt.playback.last = null; return; }
+  syncRootCanvas(attempt);
   const t = nextInkFrame(attempt.playback,now);
   if (t >= 1 || attempt.playback.state === "fallback") { finishRoll(attempt); return; }
   attempt.frame = requestAnimationFrame(attempt.tick);
@@ -1096,20 +1116,20 @@ function beginRoll() {
     return;
   }
   render();
-  const canvas = app.querySelector(".root-ritual");
+  const canvas = attempt.canvas = app.querySelector(".root-ritual");
+  attempt.emblem = app.querySelector(".root-emblem");
+  attempt.layout = {};
   canvas.dataset.root = root.id;
-  const bounds = canvas.getBoundingClientRect();
-  const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.max(1, Math.round(bounds.width * pixelRatio));
-  canvas.height = Math.max(1, Math.round(bounds.height * pixelRatio));
+  syncRootCanvas(attempt);
   let ctx = null;
   try { ctx = canvas.getContext("2d"); } catch { /* The real emblem remains available. */ }
   if (!ctx) canvas.hidden = true;
   attempt.playback = newInkPlayback({
     ...attempt.timing,
     previousId: state.root?.id,
-    dpr: pixelRatio,
-    artPixels: app.querySelector(".root-emblem").getBoundingClientRect().width,
+    layout: attempt.layout,
+    // Give the full-bleed scene a bounded cold fetch without changing other rituals.
+    assetWaitMs: 1800,
   },ctx);
   app.querySelector(".roll-status").focus({ preventScroll: true });
   attempt.tick = (now) => paintRoll(attempt, now);
@@ -1266,6 +1286,7 @@ document.addEventListener("click", (event) => {
       app.querySelector("[data-action=continue-game]").focus({ preventScroll: true });
       break;
     case "continue-game":
+      prepareRollArt();
       state.screen = "character";
       state.characterStep = "identity";
       render();

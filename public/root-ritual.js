@@ -39,7 +39,7 @@ export function breakthroughPhase(t) {
 // when approaching its scene; dynamic import is memoized and never fetches art
 // from another origin. A broken drawing cannot hold the underlying game hostage.
 const artists=Object.freeze({
-  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=root-gemini-original-1")],
+  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=root-fullbleed-1")],
   breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=divine-qi-24fps-1")],
   dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-3")]
 });
@@ -84,7 +84,7 @@ function enter(p,state) {
 export function newInkPlayback(timing,ctx) {
   const {type}=timing;
   const subject=type==="root" ? {
-    id:timing.id, previousId:timing.previousId, dpr:timing.dpr, artPixels:timing.artPixels,
+    id:timing.id, previousId:timing.previousId, layout:timing.layout,
   } : {
     kind:timing.kind,realm:timing.realm,major:timing.major,success:timing.success,
     fromRealm:timing.fromRealm,toRealm:timing.toRealm,durationMs:timing.durationMs,
@@ -101,7 +101,8 @@ export function nextInkFrame(p,now) {
   if (p.state==="fallback") return 1;
   if (p.state==="waiting") {
     p.waited+=dt;
-    if (!p.ctx || p.entry.failed || (!p.warmStarted && p.waited>=1250)) {enter(p,"fallback");return 1;}
+    const assetWaitMs = p.timing.assetWaitMs;
+    if (!p.ctx || p.entry.failed || (!p.warmStarted && p.waited >= (assetWaitMs ?? 1250))) {enter(p,"fallback");return 1;}
     p.artist=painter(p.timing.type);
     if (!p.artist) return -1;
     // Do not spend the first beat playing an empty canvas while local VFX
@@ -114,7 +115,7 @@ export function nextInkFrame(p,now) {
         else p.warmDone=true;
       } catch {p.warmDone=true;}
     } else p.warmWait+=dt;
-    if (!p.warmDone && p.warmWait<500) return -1;
+    if (!p.warmDone && p.warmWait < (assetWaitMs ?? 500)) return -1;
     enter(p,"painting");
   } else {
     p.elapsed+=dt;

@@ -101,24 +101,42 @@ export function warm() {
   ]).then(() => {ready = true;}, error => {loaded = null; throw error;});
 }
 function makeRoll(ctx, subject) {
-  const dpr = subject.dpr || 1;
-  const w = ctx.canvas.width / dpr, h = ctx.canvas.height / dpr;
-  const baseSize = Math.min(350, Math.min(w, h) * 0.6);
   const state = {
-    w, h, dpr, cx:w / 2, cy:h / 2, idleTime:0, playing:true, t:0,
+    w:0, h:0, dpr:1, cx:0, cy:0, idleTime:0, playing:true, t:0,
     currentRoot:ROOTS.find(root => root.id === ids[subject.previousId]) || null,
     nextRoot:ROOTS.find(root => root.id === ids[subject.id]) || ROOTS[0],
     phase:"VORTEX", burstPlayed:false,
     embers:[], sparks:[], flashAlpha:0, shakeMag:0, shakeX:0, shakeY:0,
-    speed:1, glow:1, artScale:subject.artPixels ? Math.min(subject.artPixels, h) / baseSize : 1,
+    speed:1, glow:1, artScale:1,
     shakeScale:1, showCloud:true, showBurst:true,
   };
+  function syncLayout() {
+    const layout = subject.layout ?? {};
+    const dpr = layout.dpr || 1;
+    const w = ctx.canvas.width / dpr, h = ctx.canvas.height / dpr;
+    const cx = layout.centerX ?? w / 2, cy = layout.centerY ?? h / 2;
+    if (state.w && state.h && (w !== state.w || h !== state.h)) {
+      for (const ember of state.embers) {
+        ember.x *= w / state.w;
+        ember.y *= h / state.h;
+      }
+    }
+    if (cx !== state.cx || cy !== state.cy) {
+      for (const spark of state.sparks) {
+        spark.x += cx - state.cx;
+        spark.y += cy - state.cy;
+      }
+    }
+    const baseSize = Math.min(350, Math.min(w, h) * 0.6);
+    const artScale = layout.artPixels ? Math.min(layout.artPixels, w, h) / baseSize : 1;
+    Object.assign(state,{w,h,dpr,cx,cy,artScale});
+  }
   function drawStage(image, w, h) {
-    // Contain the original 16:9 stage in the game's responsive seal slot.
-    const width = Math.min(w, h * 16 / 9), height = width * 9 / 16;
+    // Match CSS object-fit: cover, with just enough edge bleed for the original shake.
+    const pad = Math.ceil(Math.max(Math.abs(state.shakeX), Math.abs(state.shakeY)));
     ctx.save();
-    ctx.translate((w - width) / 2, (h - height) / 2);
-    drawCover(ctx, image, width, height);
+    ctx.translate(-pad, -pad);
+    drawCover(ctx, image, w + pad * 2, h + pad * 2);
     ctx.restore();
   }
 
@@ -379,8 +397,10 @@ function makeRoll(ctx, subject) {
     ctx.restore();
   }
 
+  syncLayout();
   initEmbers();
   return {paintAt(time) {
+    syncLayout();
     while (state.t + 0.000001 < time) {
       update(Math.min(0.05, time - state.t));
       if (!state.playing) break;
