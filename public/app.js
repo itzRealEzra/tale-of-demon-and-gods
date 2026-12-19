@@ -1,5 +1,5 @@
 import "./cultivation-engine.js?v=meridian-2";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-anime-canvas-1";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-gemini-pack-2";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -346,11 +346,21 @@ function renderPathPanel() {
     </section>`;
 }
 
+const ROOT_REROLL = "./assets/root-reroll/";
+const ROOT_ART_FILES = Object.freeze({
+  cloud: "azure_cloud",
+  flame: "vermilion_flame",
+  frost: "frost_moon",
+  mountain: "golden_mountain",
+  heaven: "fivefold_heaven",
+  star: "primordial_star",
+});
+const ROOT_STAGE = ROOT_REROLL + "vfx/sanctuary_stage.jpg?v=root-gemini-pack-2";
 function rootArt(root) {
-  return "./assets/roots/" + root.id + "-showcase.webp?v=roots-front-art-1";
+  return ROOT_REROLL + "roots/" + ROOT_ART_FILES[root.id] + ".webp?v=root-gemini-pack-2";
 }
 function rootThumb(root) {
-  return "./assets/roots/" + root.id + "-icon.webp?v=roots-front-art-1";
+  return rootArt(root);
 }
 
 function rootRank(root) {
@@ -361,17 +371,19 @@ function renderRootResult() {
   const root = state.pending?.root ?? state.root;
   const busy = Boolean(state.pending);
   if (!root) return `
-    <div class="root-seal"><img class="relic" src="${INK}root-relic.webp?v=chronicle-2" alt="" fetchpriority="high"></div>
+    <div class="root-seal"><img class="root-stage" src="${ROOT_STAGE}" alt="" aria-hidden="true" fetchpriority="high"><img class="relic" src="${INK}root-relic.webp?v=chronicle-2" alt="" fetchpriority="high"></div>
     <div class="result-plaque">
       <p class="root-placeholder" tabindex="-1">Awaken your spiritual root</p>
       <p class="root-affinity">Reroll freely until you keep one.</p>
     </div>`;
   const rank = rootRank(root);
+  const displayedRoot = busy && state.root ? state.root : root;
   return `
     <article class="root-reveal">
       <div class="root-seal" ${busy ? 'id="root-vfx" aria-hidden="true"' : ""}>
+        <img class="root-stage" src="${ROOT_STAGE}" alt="" aria-hidden="true" fetchpriority="high">
         ${busy ? `<canvas class="root-ritual" width="768" height="768"></canvas>` : ""}
-        <img class="root-showcase" src="${rootArt(root)}" alt="">
+        <img class="root-showcase" src="${rootArt(displayedRoot)}" alt="">
       </div>
       <div class="result-plaque">
         ${busy ? '<p class="root-placeholder roll-status" tabindex="-1" role="status">Gathering qi...</p>' : ""}
@@ -867,9 +879,10 @@ function preloadRuntimeArtwork() {
       portraitPath(path,gender),MEDITATION_CHARACTERS+path+"-"+gender+"-sit.webp?v=front-facing-r4"
     ])),
     ...pathIds.map(path=>EMBLEMS+"path-"+path+".webp?v=chronicle-2"),
-    ...ROOT_POOL.flatMap(root=>[
-      rootArt(root),rootThumb(root),"./assets/roots/"+root.id+"-chip.webp?v=roots-front-art-1"
-    ]),
+    ...ROOT_POOL.map(root=>rootArt(root)),
+    ROOT_STAGE,
+    ROOT_REROLL+"vfx/cloud_vortex.jpg?v=root-gemini-pack-2",
+    ROOT_REROLL+"vfx/ink_burst.jpg?v=root-gemini-pack-2",
     ...uiAssets.map(name=>INK+name+".webp?v=chronicle-2"),
     ...worldAssets.map(name=>WORLD+name+".webp?v="+(name==="market-plaque"?"market-1":"chronicle-2")),
     overview,valleyArchitecture,...Object.values(valleyRidges),valleyRail,hallSeal,marketPlaqueArt,
@@ -884,7 +897,9 @@ function preloadRuntimeArtwork() {
     ...sequences.map(name=>"./assets/rework/effects/cel-sequences/"+name+".webp")
   ];
   void warmArt(paths);
-  void warmInk("root").ready.then(()=>globalThis.RootInkVfx?.warm());
+  void warmInk("root").ready
+    .then(()=>globalThis.RootInkVfx?.warm())
+    .catch(error=>console.error("Root reroll art failed to preload.",error));
   void warmInk("breakthrough").ready.then(()=>globalThis.BreakthroughSolar?.warm());
   void warmInk("dantian").ready;
 }
@@ -1071,14 +1086,20 @@ function paintRoll(attempt, now) {
     attempt.frame = requestAnimationFrame(attempt.tick);
     return;
   }
-  // The revealed emblem stays registered with the painting as it opens.
-  // An unavailable renderer settles the already-rolled result above.
+  // Rerolls clear the old seal during charge, then swap in the new one at burst.
   const reveal = attempt.timing.revealAt;
-  const phase = Math.min(1, Math.max(0, (t - reveal) / .17));
+  const charge = Math.min(1, t / attempt.timing.chargeEndAt);
+  if (attempt.previousRoot && !attempt.revealed) {
+    attempt.emblem.style.opacity = String(1 - charge * charge * (3 - 2 * charge));
+  }
+  if (t >= reveal && !attempt.revealed) {
+    attempt.emblem.src = rootArt(attempt.root);
+    attempt.revealed = true;
+  }
+  const phase = Math.min(1, Math.max(0, (t - reveal) / attempt.timing.revealDuration));
   const open = phase * phase * (3 - 2 * phase);
-  attempt.emblem.style.opacity = open;
-  // Opacity alone uncovers the emblem. Its bounds and the altar never move.
-  attempt.status.style.opacity = Math.max(0, Math.min(1, (reveal - t) / .10));
+  if (attempt.revealed) attempt.emblem.style.opacity = open;
+  attempt.status.style.opacity = Math.max(0, Math.min(1, (reveal - t) / .06));
   attempt.details.style.opacity = open;
 
   attempt.frame = requestAnimationFrame(attempt.tick);
@@ -1087,7 +1108,8 @@ function paintRoll(attempt, now) {
 function beginRoll() {
   if (state.screen !== "root" || state.kept || state.pending) return;
   const root = rollRoot();
-  const attempt = { root, timing: rootRitualTiming(root), frame: null };
+  state.rolls += 1;
+  const attempt = { root, previousRoot: state.root, timing: rootRitualTiming(root), frame: null, revealed: false };
   state.pending = attempt;
   gameAudio?.cue("roll",attempt);
   if (state.skipReveal || reducedMotion.matches) {
@@ -1097,6 +1119,10 @@ function beginRoll() {
   render();
   const canvas = app.querySelector(".root-ritual");
   canvas.dataset.root = root.id;
+  const bounds = canvas.getBoundingClientRect();
+  const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.max(1, Math.round(bounds.width * pixelRatio));
+  canvas.height = Math.max(1, Math.round(bounds.height * pixelRatio));
   let ctx = null;
   try { ctx = canvas.getContext("2d"); } catch { /* The real emblem remains available. */ }
   if (!ctx) canvas.hidden = true;
@@ -1116,7 +1142,6 @@ function finishRoll(attempt) {
   state.pending = null;
   if (attempt.frame !== null) cancelAnimationFrame(attempt.frame);
   const root = attempt.root;
-  state.rolls += 1;
   state.history.unshift({ root, number: state.rolls });
   if (state.history.length > 30) state.history.pop();
   state.root = root;

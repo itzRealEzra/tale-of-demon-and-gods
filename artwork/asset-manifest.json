@@ -272,15 +272,15 @@
       "style_reference": ["../art-style", "../tmpcmcq81qu.png"]
     },
     {
-      "id": "root-reroll-anime-canvas-r1",
-      "source": "../public/root-ink-vfx.js",
-      "web": "../public/root-ink-vfx.js",
-      "dimensions": "responsive transparent Canvas; authored at runtime",
-      "format": "Canvas 2D paths and gradients; no image, texture, or sprite-sheet assets",
-      "animation": "24fps gathering pearl, coiling ink currents, anime speed-line release, then root reveal",
-      "usage": "first spiritual-root roll and every reroll",
-      "source_kind": "original procedural drawing code",
-      "style_reference": ["../art-style", "anime speed lines and halftone shading"]
+      "id": "root-reroll-shadow-puppet-r1",
+      "source": "../gemini/root-reroll-animation/",
+      "web": "../public/assets/root-reroll/",
+      "dimensions": "960x540 sanctuary; 600x600 RGB VFX overlays; six 420x420 RGBA root artworks",
+      "format": "Local JPEG sanctuary and black-corner VFX overlays; transparent WebP roots; Canvas 2D compositing",
+      "animation": "24fps; 2.85s charge (1.05s), pinch (0.51s), burst (0.89s), and settle (0.40s); root artwork reveals at 1.56s",
+      "usage": "Spiritual Roots stage, every free reroll, root result, odds, and roll history",
+      "source_kind": "Gemini-created asset pack with game-owned Canvas 2D timeline integration",
+      "style_reference": ["../gemini/manifest.json", "ink-wash brush and backlit Chinese shadow-puppetry sanctuary"]
     },
     {
       "id": "divine-qi-loop-24-cel",

@@ -14,6 +14,7 @@
     "build:main-game-assets": "python scripts/build_art.py --main-game-only",
     "build:market-plaque": "python scripts/build_art.py --market-plaque-only",
     "build:root-art": "python scripts/build_root_art.py",
+    "build:root-reroll-assets": "python scripts/sync_root_reroll_assets.py",
     "build:character-atlases": "python scripts/build_character_atlases.py",
     "build:breakthrough-vfx": "python scripts/build_divine_breakthrough.py",
     "check": "node --check public/app.js"

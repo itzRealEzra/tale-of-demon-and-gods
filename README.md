@@ -22,7 +22,7 @@ The playable journey continues from root selection to the Valley and Inner Hall.
 
 ## Earlier art builds
 
-The following tools rebuild archived source families, not the current gameplay paintings. Run `python -m pip install -r requirements-art.txt` before `npm run build:art` to rebuild the character, path, and shared UI assets. Run `npm run build:root-art` to export the detailed spiritual-root emblems as showcase, icon, and chip variants. Root-reroll effects are drawn directly with Canvas 2D in `public/root-ink-vfx.js`; they use no image or sprite-sheet assets.
+The following tools rebuild archived source families, not the current gameplay paintings. Install Pillow with `python -m pip install -r requirements-art.txt` before running the Python art commands. Run `npm run build:art` to rebuild character, path, and shared UI source families; `npm run build:root-art` exports the earlier spiritual-root showcase, icon, and chip variants. Run `npm run build:root-reroll-assets` to validate and mirror the Gemini pack in `gemini/root-reroll-animation/` to `public/assets/root-reroll/`. The live root screen keeps the transparent root WebPs fully opaque when revealed, while the black-corner VFX JPEGs are composited with `screen` by `public/root-ink-vfx.js` at 24 fps over the 2.85-second ritual.
 
 Run `npm run build:market-plaque` to rebuild the Valley Market plaque from `artwork/source/main-game/market-plaque.png`.
 

@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "Tale of Demon and Gods",
+  "sourceUrl": "https://itzrealezra.github.io/tale-of-demon-and-gods/",
+  "updatedAt": "2026-12-19",
+  "theme": {
+    "genre": "Murim / Cultivation / Xianxia",
+    "style": "Ink-wash brush & backlit Chinese shadow-puppetry sanctuary",
+    "palette": {
+      "background": "#1d0d13",
+      "accentGold": "#e6c17a",
+      "inkCore": "#0d060a",
+      "paperWarm": "#fae6b6"
+    }
+  },
+  "modules": {
+    "rootRerollAnimation": {
+      "folder": "gemini/root-reroll-animation",
+      "standalonePreview": "gemini/root-reroll-animation/reroll_vfx_studio.html",
+      "integrationTemplate": "gemini/root-reroll-animation/root-reroll-vfx.html",
+      "readme": "gemini/root-reroll-animation/README.md",
+      "totalDurationSeconds": 2.85,
+      "timeline": {
+        "CHARGE": {
+          "start": 0.0,
+          "end": 1.05,
+          "description": "Stage dims; twin cloud-scroll vortex surges inward; current root fades out."
+        },
+        "PINCH": {
+          "start": 1.05,
+          "end": 1.56,
+          "description": "Vortex compresses tight at core; micro screen shake builds tension."
+        },
+        "BURST": {
+          "start": 1.56,
+          "end": 2.45,
+          "description": "Dual staggered ink-burst shockwaves detonate; reveal flash triggers; new root blooms in at 100% solid opacity."
+        },
+        "SETTLE": {
+          "start": 2.45,
+          "end": 2.85,
+          "description": "Vortex returns to calm ambient idle; new Spirit Root holds at 100% opacity."
+        }
+      },
+      "renderingRules": {
+        "spiritRoots": "Draw transparent RGBA WebP assets with source-over compositing at 100% solid opacity (alpha 1.0 when revealed/idle) and a soft drop shadow.",
+        "vfxOverlays": "Use black-level crushed (0,0,0 corners), radially feathered JPEG sprites with screen blending to prevent rectangular smoke squares.",
+        "mountainLayer": "Intentionally excluded per design direction."
+      },
+      "assets": {
+        "vfx": [
+          {
+            "path": "gemini/root-reroll-animation/assets/vfx/sanctuary_stage.jpg",
+            "mimeType": "image/jpeg",
+            "width": 960,
+            "height": 540,
+            "colorMode": "RGB",
+            "sizeBytes": 104947,
+            "compositeMode": "source-over",
+            "role": "16:9 backlit sanctuary stage background"
+          },
+          {
+            "path": "gemini/root-reroll-animation/assets/vfx/cloud_vortex.jpg",
+            "mimeType": "image/jpeg",
+            "width": 600,
+            "height": 600,
+            "colorMode": "RGB",
+            "sizeBytes": 52689,
+            "compositeMode": "screen",
+            "role": "Counter-rotating golden cloud-scroll vortex sprite (crushed black + radial feather)"
+          },
+          {
+            "path": "gemini/root-reroll-animation/assets/vfx/ink_burst.jpg",
+            "mimeType": "image/jpeg",
+            "width": 600,
+            "height": 600,
+            "colorMode": "RGB",
+            "sizeBytes": 63393,
+            "compositeMode": "screen",
+            "role": "Dual staggered ink-burst shockwave sprite (crushed black + radial feather)"
+          }
+        ],
+        "roots": [
+          {
+            "path": "gemini/root-reroll-animation/assets/roots/azure_cloud.webp",
+            "mimeType": "image/webp",
+            "width": 420,
+            "height": 420,
+            "colorMode": "RGBA",
+            "sizeBytes": 25134,
+            "compositeMode": "source-over",
+            "role": "Azure Cloud Root artwork (RGBA transparent)"
+          },
+          {
+            "path": "gemini/root-reroll-animation/assets/roots/vermilion_flame.webp",
+            "mimeType": "image/webp",
+            "width": 420,
+            "height": 420,
+            "colorMode": "RGBA",
+            "sizeBytes": 27430,
+            "compositeMode": "source-over",
+            "role": "Vermilion Flame Root artwork (RGBA transparent)"
+          },
+          {
+            "path": "gemini/root-reroll-animation/assets/roots/frost_moon.webp",
+            "mimeType": "image/webp",
+            "width": 420,
+            "height": 420,
+            "colorMode": "RGBA",
+            "sizeBytes": 29504,
+            "compositeMode": "source-over",
+            "role": "Frost Moon Root artwork (RGBA transparent)"
+          },
+          {
+            "path": "gemini/root-reroll-animation/assets/roots/golden_mountain.webp",
+            "mimeType": "image/webp",
+            "width": 420,
+            "height": 420,
+            "colorMode": "RGBA",
+            "sizeBytes": 25896,
+            "compositeMode": "source-over",
+            "role": "Golden Mountain Root artwork (RGBA transparent)"
+          },
+          {
+            "path": "gemini/root-reroll-animation/assets/roots/fivefold_heaven.webp",
+            "mimeType": "image/webp",
+            "width": 420,
+            "height": 420,
+            "colorMode": "RGBA",
+            "sizeBytes": 30764,
+            "compositeMode": "source-over",
+            "role": "Fivefold Heaven Root artwork (RGBA transparent)"
+          },
+          {
+            "path": "gemini/root-reroll-animation/assets/roots/primordial_star.webp",
+            "mimeType": "image/webp",
+            "width": 420,
+            "height": 420,
+            "colorMode": "RGBA",
+            "sizeBytes": 31570,
+            "compositeMode": "source-over",
+            "role": "Primordial Star Root artwork (RGBA transparent)"
+          }
+        ]
+      },
+      "excludedAssets": [
+        {
+          "id": "gold_mountains",
+          "reason": "Removed per user instruction; do not re-add to the roll animation."
+        }
+      ]
+    }
+  },
+  "roots": [
+    {
+      "id": "azure_cloud",
+      "name": "Azure Cloud Root",
+      "labelCn": "青云灵根",
+      "oddsPercent": 40,
+      "rarity": "COMMON",
+      "stars": 1,
+      "elements": "Wind · Water",
+      "quote": "A quiet current gathers where others see only empty air.",
+      "verifiedInLiveGame": true
+    },
+    {
+      "id": "vermilion_flame",
+      "name": "Vermilion Flame Root",
+      "labelCn": "朱雀炎根",
+      "oddsPercent": 30,
+      "rarity": "UNCOMMON",
+      "stars": 2,
+      "elements": "Fire · Yang",
+      "quote": "A restless spark kindles inside the dantian with every breath.",
+      "verifiedInLiveGame": false,
+      "note": "Name and 30% odds observed in Shared Pool Odds; rarity, elements, and quote are placeholders until confirmed in-game."
+    },
+    {
+      "id": "frost_moon",
+      "name": "Frost Moon Root",
+      "labelCn": "寒月冰根",
+      "oddsPercent": 18,
+      "rarity": "RARE",
+      "stars": 3,
+      "elements": "Ice · Yin",
+      "quote": "Cold light settles into the meridians with patient precision.",
+      "verifiedInLiveGame": true
+    },
+    {
+      "id": "golden_mountain",
+      "name": "Golden Mountain Root",
+      "labelCn": "金岳灵根",
+      "oddsPercent": 9,
+      "rarity": "EPIC",
+      "stars": 4,
+      "elements": "Earth · Metal",
+      "quote": "Unshaken stone and burnished vein anchor the soul against thunder.",
+      "verifiedInLiveGame": false,
+      "note": "Name and 9% odds observed in Shared Pool Odds; rarity, elements, and quote are placeholders until confirmed in-game."
+    },
+    {
+      "id": "fivefold_heaven",
+      "name": "Fivefold Heaven Root",
+      "labelCn": "五行天根",
+      "oddsPercent": 2.5,
+      "rarity": "LEGENDARY",
+      "stars": 5,
+      "elements": "Wood · Fire · Earth · Metal · Water",
+      "quote": "Five currents turn as one unbroken wheel beneath the dome of heaven.",
+      "verifiedInLiveGame": false,
+      "note": "Name and 2.5% odds observed in Shared Pool Odds; rarity, elements, and quote are placeholders until confirmed in-game."
+    },
+    {
+      "id": "primordial_star",
+      "name": "Primordial Star Root",
+      "labelCn": "太初星根",
+      "oddsPercent": 0.5,
+      "rarity": "MYTHIC",
+      "stars": 6,
+      "elements": "Astral · Void",
+      "quote": "Before the first lantern was lit, starlight already knew your name.",
+      "verifiedInLiveGame": false,
+      "note": "Name and 0.5% odds observed in Shared Pool Odds; rarity, elements, and quote are placeholders until confirmed in-game."
+    }
+  ]
+}

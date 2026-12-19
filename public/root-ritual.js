@@ -1,16 +1,23 @@
 // Presentation only. Results, costs, focus and announcements belong to app.js.
 const ROOTS = Object.freeze({
-  cloud:["Common",3450,.83], flame:["Uncommon",3650,.83], frost:["Rare",3750,.84],
-  mountain:["Epic",3900,.84], heaven:["Heavenly",4200,.85], star:["Mythic",4450,.86]
+  cloud:"Common", flame:"Uncommon", frost:"Rare",
+  mountain:"Epic", heaven:"Heavenly", star:"Mythic"
 });
 const ROOT_FRAME_RATE = 24;
+const ROOT_DURATION_MS = 2850;
+const ROOT_CHARGE_END_MS = 1050;
+const ROOT_REVEAL_MS = 1560;
+const ROOT_REVEAL_FADE_MS = 180;
 const realmNames = {mortal:"Mortal",refinement:"Qi Refinement",foundation:"Foundation Establishment",core:"Core Formation",nascent:"Nascent Soul"};
 
 export function rootRitualTiming(root) {
   const key=String(root?.id || root?.grade || root || "").toLowerCase();
-  const id=Object.keys(ROOTS).find(id=>id===key || ROOTS[id][0].toLowerCase()===key) || "cloud";
-  const [,durationMs,revealAt]=ROOTS[id];
-  return {type:"root",id,durationMs,revealAt,frameRate:ROOT_FRAME_RATE};
+  const id=Object.keys(ROOTS).find(id=>id===key || ROOTS[id].toLowerCase()===key) || "cloud";
+  return {type:"root",id,durationMs:ROOT_DURATION_MS,
+    chargeEndAt:ROOT_CHARGE_END_MS/ROOT_DURATION_MS,
+    revealAt:ROOT_REVEAL_MS/ROOT_DURATION_MS,
+    revealDuration:ROOT_REVEAL_FADE_MS/ROOT_DURATION_MS,
+    frameRate:ROOT_FRAME_RATE};
 }
 export function realmBand(index) {return index<0?"mortal":index===0?"refinement":index===1?"foundation":index===2?"core":"nascent";}
 export function breakthroughTiming({major=false,success=true,realmIndex=-1,toRealmIndex=realmIndex}={}) {
@@ -23,7 +30,7 @@ export function breakthroughTiming({major=false,success=true,realmIndex=-1,toRea
     revealAt:major && success ? .78 : .75,frameRate:ROOT_FRAME_RATE};
 }
 
-// The painted ritual, Hall lighting and intertitles share the visible clock.
+// Root VFX assets, Hall lighting and intertitles share the visible clock.
 export function breakthroughPhase(t) {
   return t < .26 ? "gather" : t < .63 ? "pressure" : t < .84 ? "release" : "settle";
 }
@@ -32,7 +39,7 @@ export function breakthroughPhase(t) {
 // when approaching its scene; dynamic import is memoized and never fetches art
 // from another origin. A broken drawing cannot hold the underlying game hostage.
 const artists=Object.freeze({
-  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=root-anime-canvas-1")],
+  root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=root-gemini-pack-2")],
   breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=divine-qi-24fps-1")],
   dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-3")]
 });
@@ -95,9 +102,8 @@ export function nextInkFrame(p,now) {
     if (!p.ctx || p.entry.failed || (!p.warmStarted && p.waited>=1250)) {enter(p,"fallback");return 1;}
     p.artist=painter(p.timing.type);
     if (!p.artist) return -1;
-    // Do not spend the first beat playing an empty canvas while a new
-    // tier's painted cels decode. Warm only this performance; the artist's
-    // native placeholder is allowed after a bounded period on slow devices.
+    // Do not spend the first beat playing an empty canvas while local VFX
+    // images decode. Warm this performance and allow a bounded slow-device wait.
     if (!p.warmStarted) {
       p.warmStarted=true; p.warmWait=0; p.warmDone=false;
       try {
