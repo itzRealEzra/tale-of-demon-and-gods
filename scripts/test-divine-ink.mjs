@@ -88,7 +88,7 @@ function surface() {
 }
 test("root rolls keep their phase through pauses and restart identical rolls",()=>{
   const samples=[];
-  globalThis.RootInkVfx={draw:(ctx,p,id)=>samples.push([p,id])};
+  globalThis.RootInkVfx={draw:(ctx,p,subject)=>samples.push([p,subject.id])};
   try {
     const ctx=surface(),score=rootRitualTiming("Heavenly"),roll=newInkPlayback(score,ctx);
     assert.equal(nextInkFrame(roll,90),0);
@@ -122,7 +122,7 @@ test("major, minor and failure dispatch to the exact same registered canvas orig
     for(const [major,success,realmIndex] of [[true,true,-1],[false,true,0],[true,false,-1]]) {
       const ctx=surface(),s=breakthroughTiming({major,success,realmIndex});
       const fx=newInkPlayback(s,ctx);nextInkFrame(fx,1);nextInkFrame(fx,2);
-      assert.deepEqual(events.at(-1),{x:192,y:160,kind:s.kind,realm:s.realm,major,success,fromRealm:realmIndex,toRealm:realmIndex});
+      assert.deepEqual(events.at(-1),{x:192,y:160,kind:s.kind,realm:s.realm,major,success,fromRealm:realmIndex,toRealm:realmIndex,durationMs:s.durationMs});
     }
   } finally {delete globalThis.BreakthroughSolar;}
 });
@@ -176,7 +176,7 @@ test("no legacy atlas requests, global artist on the Welcome critical path, or m
 
 test("a cold tier receives its own bounded decode pre-roll and no invisible ceremony time",async()=>{
   let ready;const phases=[],warm=[];
-  globalThis.RootInkVfx={warm(id){warm.push(id);return new Promise(ok=>{ready=ok;});},draw(_,t){phases.push(t);}};
+  globalThis.RootInkVfx={warm(subject){warm.push(subject.id);return new Promise(ok=>{ready=ok;});},draw(_,t){phases.push(t);}};
   try{
     const a=newInkPlayback(rootRitualTiming("heaven"),surface());
     assert.equal(nextInkFrame(a,100),-1);assert.equal(nextInkFrame(a,350),-1);ready();await Promise.resolve();

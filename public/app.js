@@ -4,17 +4,25 @@ import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newIn
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
 let audioUnavailable = false;
-function soundControl() {
-  return '<button class="sound-control" type="button" data-action="toggle-sound" aria-label="Game sound"></button>';
+function gameSettingsButton() {
+  return `<button class="ink-tool game-settings-trigger" type="button" data-action="game-settings" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="game-settings-dialog"><img src="${INK}settings.webp?v=chronicle-2" alt=""></button>`;
+}
+function soundSetting() {
+  return `<div class="settings-sound-row">
+    <button class="settings-sound-button" type="button" data-action="toggle-sound" aria-pressed="false" aria-describedby="settings-sound-state" disabled>Game sound</button>
+    <span class="settings-sound-state" id="settings-sound-state" aria-live="polite">Loading audio</span>
+  </div>`;
 }
 function syncSoundControl() {
   const b=app.querySelector("[data-action='toggle-sound']");
   if (!b) return;
   const on=!audioUnavailable && !(gameAudio?.muted ?? false) && gameAudio?.status==="playing";
   const label=audioUnavailable ? "Audio unavailable" : on ? "Mute game sound" : gameAudio?.muted ? "Unmute game sound" : gameAudio?.status==="retry" ? "Retry game sound" : "Enable game sound";
-  b.textContent="";
-  b.dataset.audioState=audioUnavailable ? "unavailable" : on ? "on" : gameAudio?.muted ? "off" : gameAudio?.status==="retry" ? "retry" : "ready";
-  b.setAttribute("aria-label",label);
+  const status=app.querySelector("#settings-sound-state");
+  const state=audioUnavailable ? "unavailable" : on ? "on" : gameAudio?.muted ? "off" : gameAudio?.status==="retry" ? "retry" : !gameAudio ? "loading" : "ready";
+  const text={ unavailable:"Unavailable", on:"On", off:"Muted", retry:"Retry to enable", loading:"Loading audio", ready:"Ready to enable" }[state];
+  if (status && status.textContent!==text) status.textContent=text;
+  b.dataset.audioState=state;
   b.setAttribute("aria-pressed",String(on));
   b.title=label;
   b.disabled=audioUnavailable || !gameAudio;
@@ -143,11 +151,16 @@ function escapeHtml(value) {
 }
 
 const CHARACTERS = "./assets/cultivators/";
+const INK_CHARACTERS = "./assets/gemini/ink-characters/";
+const INK_CHARACTER_VERSION = "?v=rain-characters-1";
 const MEDITATION_CHARACTERS = "./assets/rework/characters/";
 function portraitKey() {
   return state.path + "-" + state.gender;
 }
 function portraitPath(path = state.path, gender = state.gender) {
+  return INK_CHARACTERS + path + "-" + gender + "-stand.webp" + INK_CHARACTER_VERSION;
+}
+function legacyPortraitPath(path = state.path, gender = state.gender) {
   return CHARACTERS + path + "-" + gender + ".webp?v=front-facing-r4";
 }
 
@@ -180,14 +193,19 @@ function render() {
     // Foreground controls can scroll in zoomed views; the sanctuary always fills the screen.
     if (scroll) app.querySelector(".root-content").scrollTop = scroll;
   }
-  if (state.screen !== "main" && state.screen !== "root") app.insertAdjacentHTML("beforeend",soundControl());
+  if (state.screen !== "root") {
+    if (state.screen !== "main") app.insertAdjacentHTML("beforeend",gameSettingsButton());
+    app.insertAdjacentHTML("beforeend",'<dialog class="root-dialog game-settings-dialog" id="game-settings-dialog" aria-labelledby="game-settings-title"></dialog>');
+  }
   syncSoundControl();
 }
 
 const INK = "./assets/rework/ui/";
 const SCENES = "./assets/rework/opening/";
+const RAIN_GATE_WELCOME = "./assets/gemini/rain-gate-welcome.webp?v=rain-ink-1";
 const EMBLEMS = "./assets/rework/sigils/";
 function sceneArt(scene) {
+  if (scene === "welcome" && iosGame) return RAIN_GATE_WELCOME;
   return SCENES + scene + (iosGame ? "-tall" : "") + ".webp?v=chronicle-2";
 }
 
@@ -225,7 +243,7 @@ function warmArt(paths) {
 
 function renderWelcome() {
   return `
-    <section class="screen-view welcome-view" aria-labelledby="welcome-title">
+    <section class="screen-view welcome-view" aria-labelledby="welcome-title" style="--opening-art:url('${sceneArt("welcome")}')">
       <header class="title-brush">
         <h1 id="welcome-title" tabindex="-1">
           <span>Tale of</span> Demon <em>and</em> Gods
@@ -242,7 +260,7 @@ function renderWelcome() {
         <div class="notes-leaf" tabindex="0" role="region" aria-labelledby="notes-title">
           <h2 id="notes-title">Patch Notes</h2>
           <ul>
-            <li>The opening journey, six Path characters, spiritual roots, Valley and Inner Hall have new original painted artwork.</li>
+            <li>The rain-gate painting and the opening, character, Root, Valley, Market and Inner Hall interfaces now share a weathered ink-and-jade palette.</li>
             <li>The Valley and Inner Hall are painted in separate image layers. On iOS, swipe to explore the map and tap Center to return.</li>
             <li>Sound on/off remembers your choice. Music, room ambience and action cues begin after you interact.</li>
             <li>Reroll freely until you keep a root. Each of the six roots now has its own reveal.</li>
@@ -273,7 +291,7 @@ function renderCharacter() {
       </header>
       <aside class="cultivator-display" aria-label="Cultivator preview">
         <div class="portrait-stage">
-          <img id="character-portrait" src="${portraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" width="1024" height="1536" fetchpriority="high" draggable="false">
+          <img id="character-portrait" src="${portraitPath()}" data-paint-fallback="${legacyPortraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" width="512" height="768" fetchpriority="high" draggable="false">
         </div>
       </aside>
       ${identity ? renderIdentityPanel() : renderPathPanel()}
@@ -308,7 +326,7 @@ function renderIdentityPanel() {
           ${["female", "male"].map((gender) => `
             <label class="medallion choice-card">
               <input class="visually-hidden" type="radio" name="gender" value="${gender}" ${gender === state.gender ? "checked" : ""}>
-              <span class="medallion-art"><img src="${portraitPath(state.path, gender)}" alt=""></span>
+              <span class="medallion-art"><img src="${portraitPath(state.path, gender)}" data-paint-fallback="${legacyPortraitPath(state.path, gender)}" alt=""></span>
               <span>${gender === "female" ? "Female" : "Male"}</span>
             </label>`).join("")}
         </div>
@@ -402,9 +420,8 @@ function renderRoot() {
       </div>
       <div class="root-content">
         <header class="root-header">
-          <div class="root-tools root-tools--left" role="group" aria-label="Ritual navigation and sound">
+          <div class="root-tools root-tools--left">
             ${state.kept ? "" : tool("back-character", "Edit cultivator")}
-            ${soundControl()}
           </div>
           <div class="root-title-group">
             <h1 id="root-title" tabindex="-1">Spiritual Roots</h1>
@@ -412,7 +429,7 @@ function renderRoot() {
           </div>
           <div class="root-tools root-tools--right" role="group" aria-label="Roll tools">
             ${tool("root-history", "Roll history")}
-            ${tool("root-settings", "Roll settings")}
+            ${tool("root-settings", "Settings")}
           </div>
         </header>
         <div class="root-rite">
@@ -466,30 +483,53 @@ let hallResult = "";
 let hallDeferredOutcome = "";
 let hallEligible = false;
 let hallPaintKey = "";
+let hallAtmosphereModule = null;
+function warmPaintedHall() {
+  if (!hallAtmosphereModule) {
+    hallAtmosphereModule = import("./hall-atmosphere.js?v=hall-painted-depth-1").catch(() => {
+      hallAtmosphereModule = null;
+      return null;
+    });
+  }
+  return hallAtmosphereModule.then(module => {
+    if (module) void module.warmHallAtmosphere();
+    return module;
+  });
+}
 
-function meditationPose() {
+function meditationPose(path = state.path, gender = state.gender) {
+  return INK_CHARACTERS + path + "-" + gender + "-sit.webp" + INK_CHARACTER_VERSION;
+}
+function legacyMeditationPose() {
   return MEDITATION_CHARACTERS + portraitKey() + "-sit.webp?v=front-facing-r4";
 }
 
-// Measured on each original 576 x 648 seated painting, not the viewport.
-const lowerBelly = Object.freeze({
+// Preserve the legacy coordinates; they only apply if the new image cannot load.
+const legacyLowerBelly = Object.freeze({
   "orthodox-female":[288,374], "orthodox-male":[288,363],
   "demonic-female":[288,378], "demonic-male":[288,373],
   "unorthodox-female":[288,371], "unorthodox-male":[288,365]
 });
+// Waist and lower-belly landmarks measured on the supplied Gemini cutouts.
+const lowerBelly = Object.freeze({
+  "orthodox-female":[288,442], "orthodox-male":[288,454],
+  "demonic-female":[288,464], "demonic-male":[288,446],
+  "unorthodox-female":[288,464], "unorthodox-male":[288,470]
+});
+function hallSeatRegistration([x,y]) {
+  // Fit the effect buffer between the abdomen and the stage boundary.
+  const floorSpan = 2 * (150/768 + .8*(612-y)/576);
+  return { "--dantian-x": `${100*x/576}%`, "--dantian-y": `${100*y/648}%`, "--wave-room": floorSpan };
+}
 function renderCultivation() {
   hallPaintKey = "";
-  const [x,y] = lowerBelly[portraitKey()];
   const band = realmBand(cultivation.snapshot().realmIndex);
-  // The buffer fits between the actual abdomen and the stage boundary. No
-  // viewport-dependent repositioning of a crop or animation of the sitter.
-  const floorSpan = 2 * (150/768 + .8*(612-y)/576);
-  const registration = `--dantian-x:${100*x/576}%;--dantian-y:${100*y/648}%;--wave-room:${floorSpan}`;
+  const registration = Object.entries(hallSeatRegistration(lowerBelly[portraitKey()])).map(([key,value]) => `${key}:${value}`).join(";");
   return `
     <section class="cultivation-view" data-realm="${band}" aria-labelledby="hall-title">
       <img class="hall-background hall-mountains" src="${hallBackdrop}" alt="" draggable="false">
       <img class="hall-background hall-chamber" src="${hallBackground}" alt="" draggable="false">
-      <div class="breakthrough-atmosphere" aria-hidden="true"></div>
+      <div class="breakthrough-atmosphere" data-hall-vfx-layer="rear" aria-hidden="true" hidden><canvas width="480" height="720"></canvas></div>
       <div class="breakthrough-caption" aria-hidden="true" hidden>
         <span class="breakthrough-kicker"></span>
         <span class="breakthrough-beat"></span>
@@ -508,7 +548,7 @@ function renderCultivation() {
         <div class="hall-seat">
           <img class="hall-mat" src="${hallMat}" width="768" height="300" alt="" draggable="false">
           <div class="hall-figure" style="${registration}">
-            <img class="hall-character" src="${meditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
+            <img class="hall-character" src="${meditationPose()}" data-paint-fallback="${legacyMeditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
               alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating on the mat">
             <div class="hall-origin" aria-hidden="true">
               <span class="hall-dantian" data-mode="fallback" data-realm="${band}">
@@ -519,6 +559,7 @@ function renderCultivation() {
           </div>
         </div>
       </div>
+      <div class="breakthrough-atmosphere" data-hall-vfx-layer="front" aria-hidden="true" hidden><canvas width="480" height="720"></canvas></div>
       <section class="hall-practice" aria-labelledby="hall-realm">
         <h2 id="hall-realm" tabindex="-1"></h2>
         <div class="qi-gauge" id="hall-qi" role="progressbar" aria-label="Qi toward next breakthrough">
@@ -549,7 +590,7 @@ function syncHallPanel(quiet = false) {
   // painted ceremony reaches its release. Timers never change the outcome.
   const concealed = Boolean(hallFx && !hallFx.revealed);
   const snap = concealed ? { ...hallFx.before, pending:live.pending, canBreakthrough:false } : live;
-  const displayedResult = concealed ? "Gathering qi..." : hallResult;
+  const displayedResult = concealed ? "Gathering qi..." : (hallFx?.ledgerOutcome ?? hallResult);
   const { qi, rate, required, failureLoss, realmLabel, started, chance, pending, canBreakthrough } = snap;
   const panel = app.querySelector(".hall-practice");
   if (!panel) return;
@@ -633,9 +674,11 @@ function showValley(returning = false) {
   restoreScreenFocus(target);
   if (!returning) {
     warmInk("dantian");
-    if (!reducedMotion.matches) warmInk("breakthrough");
+    if (!reducedMotion.matches) {
+      warmInk("breakthrough");
+      void warmPaintedHall();
+    }
     warmArt([meditationPose(), hallBackdrop, hallBackground, hallMat, WORLD+"hall-back.webp?v=chronicle-2",
-      ...(!reducedMotion.matches ? ["./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1"] : []),
       ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>WORLD+id+".webp?v=chronicle-2")]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
@@ -680,16 +723,25 @@ function revealHallOutcome(fx, leaving = false) {
 
 // Paint captions and room lighting only on a dramatic beat. They never enter
 // the live region, select a realm, or charge qi. The real outcome is announced once.
-const sharedBeats = { gather:"The breath draws inward", pressure:"The meridians tighten", release:"At the threshold" };
+const sharedBeats = { gather:"Qi draws inward", pressure:"The sanctuary closes in", release:"At the threshold" };
 function setHallCinema(fx,t) {
   const score=fx.playback.timing;
   const phase=breakthroughPhase(t), known=t>=score.revealAt;
   const kind=known ? score.kind : score.major ? "major" : "minor";
   if (!fx.soundStarted) { fx.soundStarted=true; gameAudio?.cue("breakStart",fx.event); }
-  if (fx.lastPhase===phase && fx.known===known) return;
-  fx.lastPhase=phase; fx.known=known;
   const {view,caption}=fx;
   if (!view || !caption) return;
+  if (fx.paintedHall) {
+    try {
+      if (fx.paintedHall.paint(t, score)) view.dataset.paintedRite = "active";
+    } catch {
+      fx.paintedHall.destroy();
+      fx.paintedHall = null;
+      delete view.dataset.paintedRite;
+    }
+  }
+  if (fx.lastPhase===phase && fx.known===known) return;
+  fx.lastPhase=phase; fx.known=known;
   const colors=globalThis.BreakthroughPalettes?.transition(score.fromRealm,score.toRealm,score.kind,score.success);
   if (colors) {
     const setColor=(key,tone)=>view.style.setProperty(key,tone.split(",").join(" "));
@@ -699,17 +751,28 @@ function setHallCinema(fx,t) {
   view.dataset.cinema=kind;
   view.dataset.phase=phase;
   caption.hidden=false;
-  fx.kicker.textContent=score.major ? "Major breakthrough" : "Minor breakthrough";
-  fx.beat.textContent=!known ? sharedBeats[phase] :
-    kind==="failure" ? (phase==="settle"?"The pulse returns":"The current breaks") :
-    phase==="settle" ? (score.major?"A new realm settles":"The flow steadies") :
-    score.major ? "The threshold opens" : "The channels open";
+  if (known && fx.event.success && fx.event.kind === "major") {
+    caption.dataset.outcome = "realm-advanced";
+    fx.kicker.textContent = "Realm Advanced";
+    fx.beat.textContent = fx.event.to;
+  } else {
+    delete caption.dataset.outcome;
+    fx.kicker.textContent = score.major ? "Major breakthrough" : "Minor breakthrough";
+    fx.beat.textContent = !known ? sharedBeats[phase] :
+      kind === "failure" ? (phase === "settle" ? "The hall falls still" : "The ink folds inward") :
+      phase === "settle" ? "The flow steadies" : "The channels open";
+  }
 }
 function clearHallCinema(fx) {
   if (!fx.view) return;
   delete fx.view.dataset.cinema; delete fx.view.dataset.phase;
   fx.view.style.removeProperty("--cinema-from"); fx.view.style.removeProperty("--cinema-to");
-  if (fx.caption) fx.caption.hidden=true;
+  fx.paintedHall?.destroy();
+  delete fx.view.dataset.paintedRite;
+  if (fx.caption) {
+    fx.caption.hidden = true;
+    delete fx.caption.dataset.outcome;
+  }
 }
 
 function finishHallFx(fx, leaving = false) {
@@ -789,8 +852,9 @@ function attemptBreakthrough() {
   }
   const options = { major:event.kind === "major", success:event.success, realmIndex:before.realmIndex,
     toRealmIndex:cultivation.snapshot().realmIndex };
-  const outcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent. One Spirit Stone earned." :
+  const ledgerOutcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent. One Spirit Stone earned." :
     "Breakthrough failed. " + countQi(event.loss) + " Qi lost (20% of the cost).";
+  const outcome = options.major && options.success ? "Realm Advanced. " + ledgerOutcome : ledgerOutcome;
   const canvas = app.querySelector(".hall-vfx");
   let ctx = null;
   if (!reducedMotion.matches) {
@@ -803,9 +867,16 @@ function attemptBreakthrough() {
     canvas.dataset.originRealm = realmBand(before.realmIndex);
     const view=canvas.closest(".cultivation-view");
     const caption=view.querySelector(".breakthrough-caption");
-    hallFx = { owner: cultivation, event, canvas, before, outcome, revealed:false,view,caption,
+    const fx = hallFx = { owner: cultivation, event, canvas, before, outcome, ledgerOutcome, revealed:false,view,caption,
       kicker:caption.querySelector(".breakthrough-kicker"),beat:caption.querySelector(".breakthrough-beat"),
       playback: newInkPlayback(breakthroughTiming(options),ctx), frame: null };
+    void warmPaintedHall().then(module => {
+      if (!module || hallFx !== fx || reducedMotion.matches) return;
+      fx.paintedHall = module.mountHallAtmosphere(
+        view.querySelector('[data-hall-vfx-layer="rear"]'), view.querySelector('[data-hall-vfx-layer="front"]'),
+        view.querySelector(".hall-origin")
+      );
+    });
     announce("Gathering qi.");
   } else {
     // Reduced motion or a missing canvas: no artificial suspense.
@@ -834,6 +905,7 @@ function renderMain() {
           <span class="main-game-hud__label">Spirit Stones</span>
           <strong class="main-game-hud__balance" data-hud-stones>${state.spiritStones}</strong>
         </div>
+        ${iosGame ? '<button class="market-shortcut" type="button" data-action="open-market-shortcut" aria-label="Market shortcut" aria-haspopup="dialog" aria-controls="market-dialog">Market</button>' : ""}
       </header>
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
         aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore. Home and End jump to the edges; C recenters." : "Mountain valley"}">
@@ -856,7 +928,7 @@ function renderMain() {
       </div>
       ${iosGame && !state.valleyHintSeen ? '<p class="valley-hint" aria-hidden="true">Drag the map to explore</p>' : ""}
       <footer class="world-cultivation-bar">
-        ${soundControl()}
+        ${gameSettingsButton()}
         ${iosGame ? '<button type="button" class="map-recenter" data-action="recenter-valley" title="Recenter the Valley" aria-label="Recenter the Valley map">Center</button>' : ""}
         <button class="hall-entry" type="button" data-action="enter-hall" aria-label="Inner Hall" aria-describedby="hall-entry-status" title="Enter Inner Hall">
           <img src="${hallSeal}" width="64" height="64" alt="" draggable="false">
@@ -875,10 +947,10 @@ function preloadRuntimeArtwork() {
   const sequences=["failure-foundation","failure-mortal","failure-refinement","major-foundation","major-mortal","major-refinement","minor-foundation","minor-mortal","minor-refinement","root-cloud","root-flame","root-frost","root-heaven","root-mountain","root-star"];
   const paths=[
     ...["welcome","character"].flatMap(scene=>[
-      SCENES+scene+".webp?v=chronicle-2",SCENES+scene+"-tall.webp?v=chronicle-2"
+      SCENES+scene+".webp?v=chronicle-2",scene==="welcome"?RAIN_GATE_WELCOME:SCENES+scene+"-tall.webp?v=chronicle-2"
     ]),
     ...pathIds.flatMap(path=>genders.flatMap(gender=>[
-      portraitPath(path,gender),MEDITATION_CHARACTERS+path+"-"+gender+"-sit.webp?v=front-facing-r4"
+      portraitPath(path,gender),meditationPose(path,gender)
     ])),
     ...pathIds.map(path=>EMBLEMS+"path-"+path+".webp?v=chronicle-2"),
     ...ROOT_POOL.map(root=>rootArt(root)),
@@ -913,6 +985,17 @@ function showGameDialog(dialog, trigger) {
     if (trigger?.isConnected && !app.inert) trigger.focus({ preventScroll: true });
   }, { once: true });
   dialog.showModal();
+}
+
+function openGameSettings(trigger) {
+  const dialog = app.querySelector("#game-settings-dialog");
+  dialog.innerHTML = `<form method="dialog">
+    <button class="ink-tool root-dialog__close" value="close" aria-label="Close Settings"><img src="${INK}close.webp?v=chronicle-2" alt=""></button>
+  </form>
+  <h2 id="game-settings-title">Settings</h2>
+  ${soundSetting()}`;
+  syncSoundControl();
+  showGameDialog(dialog, trigger);
 }
 
 function syncSpiritStoneBalance() {
@@ -969,7 +1052,7 @@ function openMarketDialog(trigger) {
 
 // Keep Tab inside the modal, even when Close is its only control.
 app.addEventListener("keydown", (event) => {
-  if (state.screen === "welcome" && event.key === "Escape") {
+  if (state.screen === "welcome" && event.key === "Escape" && !app.querySelector("dialog[open]")) {
     const notes = app.querySelector(".welcome-notes[open]");
     if (notes) {
       notes.open = false;
@@ -1045,12 +1128,16 @@ function openRootDialog(kind, trigger) {
       ${state.history.length ? `<ol class="root-history" tabindex="0" aria-label="Previous rolls">${state.history.map(({ root, number }) => `
         <li><img src="${rootThumb(root)}" alt=""><span>${root.name}<small>${root.grade}</small></span><span>#${number}</span></li>`).join("")}</ol>`
         : "<p>Your rolls will appear here.</p>"}`,
-    settings: () => `<h2 id="root-dialog-title">Roll Settings</h2>
+    settings: () => `<h2 id="root-dialog-title">Settings</h2>
+      ${soundSetting()}
+      <h3>Roll settings</h3>
       <label class="root-setting"><input type="checkbox" name="skip-root-reveal" ${state.skipReveal ? "checked" : ""}> Skip roll animation</label>
       <h3>Shared pool odds</h3>
       <ul class="root-history root-odds" tabindex="0" aria-label="Root odds">${ROOT_POOL.map((root) => `<li><img src="${rootThumb(root)}" alt=""><span>${root.name}</span><span>${formatChance(root.chance)}</span></li>`).join("")}</ul>`,
   };
+  dialog.classList.toggle("game-settings-dialog", kind === "settings");
   dialog.innerHTML = `<form method="dialog"><button class="ink-tool root-dialog__close" value="close" aria-label="Close dialog"><img src="${INK}close.webp?v=chronicle-2" alt=""></button></form>${contents[kind]()}`;
+  if (kind === "settings") syncSoundControl();
   showGameDialog(dialog, trigger);
 }
 
@@ -1197,6 +1284,7 @@ function updateCharacterPreview() {
   const portrait = document.querySelector("#character-portrait");
   if (!portrait) return;
   const path = PATHS[state.path];
+  portrait.dataset.paintFallback = legacyPortraitPath();
   portrait.src = portraitPath();
   portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes";
   app.dataset.gender = state.gender;
@@ -1270,6 +1358,9 @@ document.addEventListener("click", (event) => {
   if (!button.hasAttribute("data-action")) { gameAudio?.cue("button"); return; }
   const action = button.dataset.action;
   switch (action) {
+    case "game-settings":
+      openGameSettings(button);
+      break;
     case "toggle-sound":
       if (gameAudio?.muted) { gameAudio.mute(false); gameAudio.unlock(); }
       else if (gameAudio?.status!=="playing") gameAudio?.unlock();
@@ -1281,6 +1372,7 @@ document.addEventListener("click", (event) => {
       setValleyCamera(valleyVantage(app.querySelector(".main-game-world")),true);
       announce("Valley centered.");
       break;
+    case "open-market-shortcut":
     case "open-market":
       if (state.screen !== "main") return;
       openMarketDialog(button);
@@ -1522,6 +1614,12 @@ app.addEventListener("error", event => {
   if (!(img instanceof HTMLImageElement)) return;
   if (img.dataset.paintFallback) {
     const src=img.dataset.paintFallback; delete img.dataset.paintFallback;
+    if (img.classList.contains("hall-character")) {
+      const figure=img.closest(".hall-figure");
+      if (figure) for (const [key,value] of Object.entries(hallSeatRegistration(legacyLowerBelly[portraitKey()]))) {
+        figure.style.setProperty(key,value);
+      }
+    }
     img.src=src;
   } else if (img.matches(".world-structures,.world-ridge,.hall-chamber,.hall-mountains,.hall-mat,.hall-entry img")) {
     img.style.visibility="hidden";

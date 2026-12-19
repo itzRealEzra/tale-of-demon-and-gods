@@ -1,0 +1,91 @@
+/* Keep audio under a named settings dialog, not on the game surface. */
+#game > .game-settings-trigger {
+  position: absolute;
+  z-index: 5;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+}
+#game[data-screen="welcome"] > .game-settings-trigger {
+  left: max(8px, env(safe-area-inset-left));
+  right: auto;
+}
+#game .game-settings-trigger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px;
+  color: var(--ink-paper, #eff1e9);
+  background: #263831f5;
+  border: 1px solid #a6bcb07a;
+  border-radius: 3px 5px 3px 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#game .game-settings-trigger img { width: 100%; height: 100%; object-fit: contain; }
+#game .game-settings-trigger:focus-visible,
+.game-settings-dialog button:focus-visible {
+  outline: 2px solid #f4c990;
+  outline-offset: 2px;
+}
+.main-game-view .world-cultivation-bar .game-settings-trigger {
+  position: relative;
+  z-index: 4;
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  pointer-events: auto;
+}
+#game .game-settings-dialog {
+  color: var(--ink-paper, #eff1e9);
+  background: #23332e;
+  border: 1px solid #a6bcb07a;
+  border-radius: 5px 8px 5px 8px;
+  box-shadow: 0 13px 38px #101c1cb8;
+  max-height: calc(var(--app-viewport-height, 100dvh) - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.game-settings-dialog::backdrop { background: #121f1bbb; }
+.game-settings-dialog .root-dialog__close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px;
+}
+.settings-sound-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  margin-block: 8px 14px;
+  border: 1px solid #a6bcb066;
+  border-radius: 3px;
+  background: #14221dc2;
+  font: 600 14px/1.25 var(--body-font);
+}
+.settings-sound-button {
+  appearance: none;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 1px solid #a6bcb080;
+  border-radius: 3px;
+  background: #30483e;
+  color: #eef2e8;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.settings-sound-button[aria-pressed="true"] { background: #466659; }
+.settings-sound-button:disabled { cursor: default; }
+.settings-sound-state {
+  padding-inline-end: 3px;
+  color: #cdd8d4;
+  font-size: 12px;
+  text-align: end;
+}

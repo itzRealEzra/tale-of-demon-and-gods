@@ -1,0 +1,160 @@
+/* Shared rain-ink UI: paper, wet ash-jade, and one restrained lantern note. */
+:root {
+  --ink-paper: #eff1e9;
+  --ink-charcoal: #192321;
+  --ink-deep: #121b1a;
+  --ink-mist: #cdd8d4;
+  --ink-jade: #a6bcb0;
+  --ink-amber: #d3a66b;
+  --ink-line: rgba(166,188,176,.4);
+  --ink-panel: #1c2927f2;
+  --ink-focus: #d5ebdf;
+  --ink-shadow: #080e0d;
+  --ink-button-fill: linear-gradient(168deg,#445650 0%,#2d3c37 51%,#202d2a 100%);
+  --ink-button-accent: linear-gradient(168deg,#63786a 0%,#3c5148 46%,#283934 100%);
+  --rain-gate-art: url("./assets/gemini/rain-gate-welcome.webp?v=rain-ink-1");
+  --accent: var(--ink-jade);
+  --cream: var(--ink-paper);
+  --honey: var(--ink-amber);
+  --lamp: var(--ink-deep);
+  --lacquer: #24332f;
+}
+#game[data-screen="welcome"] { --lacquer: #293834; }
+#game[data-screen="character"] { --lacquer: #303d39; }
+#game[data-screen="root"] { --lacquer: #242c29; }
+#game[data-screen="main"] { --lacquer: #25312d; }
+#game[data-screen="cultivation"] { --lacquer: #252e2a; }
+
+/* Native button geometry remains the game's; only the printed wash is replaced. */
+.ink-command {
+  --command-wash: var(--ink-button-fill);
+  --command-rim: rgba(187,204,192,.46);
+  color: var(--ink-paper);
+  font-weight: 400;
+  letter-spacing: .015em;
+  text-shadow: 0 1px 1px var(--ink-shadow),0 1px 4px #0b12118a;
+  filter: none;
+}
+.ink-command::before {
+  inset: 1px 0;
+  border: 1px solid var(--command-rim);
+  border-image: none;
+  border-radius: 3px 6px 3px 6px;
+  background-image:
+    repeating-linear-gradient(176deg,#e3eee113 0,transparent 1px,transparent 5px,#080e0b2c 8px,transparent 11px),
+    var(--command-wash);
+  box-shadow: inset 0 1px #d1ded229,inset 0 -6px 10px #121b1a57,0 3px 8px #121a1952;
+}
+.ink-command:is(.welcome-continue,.form-submit,.root-enter-world,[data-action="keep"]) {
+  --command-wash: var(--ink-button-accent);
+  --command-rim: rgba(208,178,129,.54);
+}
+.ink-command:is(.welcome-continue,.form-submit,.root-enter-world,[data-action="keep"])::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto clamp(13px,3.7vw,38px) 3px;
+  height: 1px;
+  background: linear-gradient(90deg,transparent,#cdae7880,transparent);
+  pointer-events: none;
+}
+.ink-command:not(:disabled):active::before { background-color: #1c2623; filter: brightness(.92); }
+.ink-command:disabled { opacity: .58; }
+.ink-tool {
+  color: var(--ink-paper);
+  border: 1px solid #d4e4da4d;
+  border-radius: 46% 52% 45% 51%;
+  background: radial-gradient(ellipse at 48% 42%,#506158e6 0%,#273733f5 68%,#1b2926 100%);
+  box-shadow: inset 0 1px #eef3eb21,0 3px 8px #0b15154a;
+}
+.ink-tool img { filter: grayscale(.82) saturate(.62) brightness(1.14) contrast(.96); }
+#game > .sound-control,
+.root-content .sound-control {
+  width: 44px;
+  min-width: 44px;
+  color: var(--ink-paper);
+  border: 1px solid #d4e4da4d;
+  border-radius: 47% 51% 47% 51%;
+  background: radial-gradient(ellipse at 48% 42%,#506158e6 0%,#273733f5 68%,#1b2926 100%);
+  text-shadow: none;
+  box-shadow: inset 0 1px #eef3eb20,0 3px 8px #0b15154a;
+}
+@media (hover:hover) {
+  :is(.ink-command,.ink-tool):not(:disabled):hover {
+    filter: brightness(1.12);
+    scale: 1;
+  }
+}
+.screen-view :is(button,summary):focus-visible,
+:where(.main-game-view,.cultivation-view) button:focus-visible,
+.medallion:has(input:focus-visible) {
+  outline: 2px solid var(--ink-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #14211f;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.ink-command,.ink-tool):not(:disabled):active { scale: 1; }
+}
+
+/* Spiritual Roots: style the foreground only; the original Studio art and
+   canvas get the exact same viewport and stacking order as before. */
+.root-view {
+  color: var(--ink-paper);
+  background: var(--ink-deep);
+  text-shadow: 0 1px 3px #111a17,0 1px 8px #101815c9;
+}
+.root-content .root-title-group h1 {
+  color: var(--ink-paper);
+  letter-spacing: .02em;
+  text-shadow: 0 1px 1px #101715,0 0 8px #172420aa;
+}
+.root-content .root-title-group p {
+  color: var(--ink-mist);
+  letter-spacing: .09em;
+  font-size: clamp(11px,1.7vmin,14px);
+}
+.root-world::after {
+  background: linear-gradient(180deg,#152220ec 0%,#17231f50 13%,transparent 31%,transparent 58%,#151f1d75 75%,#121c19ee 100%);
+}
+.root-content .root-reading-title {
+  color: var(--ink-paper);
+  text-shadow: 0 1px 2px #0e1b17,0 0 8px #172620c6;
+}
+.root-content .root-grade { color: var(--ink-jade); letter-spacing: .13em; }
+.root-content .root-grade span { color: var(--ink-amber); }
+.root-content :is(.root-affinity,.kept-stamp) { color: var(--ink-mist); }
+.root-content .root-description { color: var(--ink-paper); }
+.root-content .kept-stamp { letter-spacing: .06em; color: var(--ink-jade); }
+.root-content .roll-status { color: var(--ink-mist); }
+.root-content .root-actions [data-action="reroll"]:not(:only-child) {
+  --command-wash: linear-gradient(165deg,#344742,#243531 63%,#1d2b28);
+  --command-rim: #a6bcb066;
+  filter: none;
+}
+.root-view .root-dialog {
+  color: var(--ink-paper);
+  background: linear-gradient(145deg,#384b44,#1a2926 42%,#1a2724);
+  border: 1px solid var(--ink-line);
+  border-image: none;
+  border-radius: 3px 6px 3px 6px;
+  padding: 14px 14px 16px;
+  box-shadow: 0 13px 30px #091210a6,inset 0 0 0 3px #0d151545;
+}
+.root-view .root-dialog::backdrop { background: #0c1513af; }
+.root-view .root-dialog h3,
+.root-view .root-dialog :is(p,small),
+.root-view .root-odds li > :last-child { color: var(--ink-mist); }
+.root-view .root-dialog li { border-color: #a6bcb036; }
+.root-view .root-history img { filter: drop-shadow(0 1px 3px #0c1312); }
+.root-view .root-setting input { accent-color: #809f8d; }
+
+/* The existing orientation sign keeps its safe-area and display rules. */
+.orientation-required:not([hidden]) {
+  background: linear-gradient(#263630cb,#16231ef3),var(--rain-gate-art) center 40% / cover no-repeat;
+}
+.orientation-required__sigil {
+  border-color: var(--ink-line);
+  color: var(--ink-jade);
+  background: #23332f8c;
+}
+.orientation-required :is(h2,p) { color: var(--ink-paper); text-shadow: 0 1px 3px #15211c; }

@@ -1,0 +1,485 @@
+/* Inner Hall presentation only. The painted sitter, mat, and VFX registration are unchanged. */
+.cultivation-view {
+  --ink-hall-paper: var(--ink-paper, #eff1e9);
+  --ink-hall-mist: var(--ink-mist, #cdd8d4);
+  --ink-hall-jade: var(--ink-jade, #a6bcb0);
+  --ink-hall-amber: var(--ink-amber, #d3a66b);
+  --ink-hall-rim: var(--ink-line, #a6bcb066);
+  --ink-hall-night: var(--ink-charcoal, #192321);
+  --ink-hall-focus: #f5deaa;
+  --ink-hall-gutter: clamp(10px, 3vw, 28px);
+  container-name: ink-hall;
+  grid-template-rows: auto minmax(148px, 1fr) auto;
+  row-gap: clamp(4px, 1vh, 12px);
+  padding:
+    max(10px, calc(env(safe-area-inset-top, 0px) + 5px))
+    max(var(--ink-hall-gutter), env(safe-area-inset-right, 0px))
+    max(12px, calc(env(safe-area-inset-bottom, 0px) + 6px))
+    max(var(--ink-hall-gutter), env(safe-area-inset-left, 0px));
+  color: var(--ink-hall-paper);
+  background: var(--ink-hall-night);
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+}
+
+.cultivation-view:not([data-cinema])::after,
+.cultivation-view[data-cinema]::after {
+  background:
+    radial-gradient(ellipse at 51% 62%, transparent 15%, #263c371f 82%),
+    linear-gradient(180deg, #18272285 0%, #34474113 28%, transparent 61%, #1a28222c 78%, #172421b5 100%);
+}
+
+.cultivation-view .hall-heading {
+  grid-template-columns: minmax(58px, 1fr) minmax(0, 14rem) minmax(58px, 1fr);
+  justify-self: center;
+  align-items: start;
+  width: min(100%, 50rem);
+  padding-block: 2px 0;
+  column-gap: clamp(4px, 1.3vw, 12px);
+}
+
+.cultivation-view .hall-titles {
+  padding: 3px clamp(4px, 2cqw, 12px) 7px;
+  border-bottom: 1px solid var(--ink-hall-rim);
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #172622ed, #1b2c27dd 62%, #1e2e297a);
+  text-shadow: 0 1px 2px #101c19;
+}
+
+.cultivation-view .hall-heading h1 {
+  color: var(--ink-hall-paper);
+  font: 400 clamp(1.53rem, 5.8cqmin, 2.6rem)/1.07 var(--brush-font);
+}
+
+.cultivation-view .hall-name {
+  margin: 2px auto 0;
+  color: var(--ink-hall-mist);
+  font: 550 clamp(.8125rem, 2.3cqmin, 1rem)/1.28 var(--body-font);
+}
+
+.cultivation-view .hall-back {
+  display: grid;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--ink-hall-rim);
+  border-radius: 8px 4px 8px 4px;
+  color: var(--ink-hall-paper);
+  background: linear-gradient(145deg, #283d36f5, #182722f7 78%);
+  box-shadow: inset 0 0 0 2px #192a248c, 0 2px 6px #101c194d;
+  touch-action: manipulation;
+}
+
+.cultivation-view .hall-back img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.cultivation-view :is(.hall-currencies, .hall-currency) {
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink-hall-paper);
+  font: 650 .8125rem/1.2 var(--body-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.cultivation-view .hall-currencies { display: grid; gap: 4px; }
+
+.cultivation-view .hall-currency {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px 5px;
+  padding: 5px 7px;
+  border: 1px solid var(--ink-hall-rim);
+  border-radius: 6px;
+  background: #1c2c27f0;
+}
+
+.cultivation-view .hall-currency img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.cultivation-view .hall-practice {
+  width: min(100%, 34rem);
+  margin: 0 auto;
+  padding: clamp(9px, 1.7cqh, 15px) clamp(10px, 3.2cqw, 20px) clamp(7px, 1.4cqh, 13px);
+  display: grid;
+  grid-template:
+    "realm realm" auto
+    "gauge gauge" auto
+    "rate terms" auto
+    "actions actions" auto
+    "result result" auto / minmax(0, max-content) minmax(0, 1fr);
+  justify-items: stretch;
+  align-items: center;
+  gap: clamp(4px, 1.05cqh, 8px) 12px;
+  border: 1px solid var(--ink-hall-rim);
+  border-top-color: #aecaadbd;
+  border-radius: 5px 16px 5px 16px;
+  color: var(--ink-hall-paper);
+  background:
+    radial-gradient(ellipse at 50% -26%, #8ea69b30, transparent 65%),
+    linear-gradient(#243833f7, #192824fa 76%);
+  box-shadow: 0 5px 22px #111c196e, inset 0 0 0 2px #9eb4a420;
+  text-align: start;
+  text-shadow: none;
+}
+
+.cultivation-view .hall-practice::before { content: none; }
+
+.cultivation-view #hall-realm {
+  grid-area: realm;
+  justify-self: stretch;
+  margin: 0;
+  font: 400 clamp(1.31rem, 4.7cqmin, 2rem)/1.12 var(--brush-font);
+  color: var(--ink-hall-paper);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.cultivation-view[data-realm="refinement"] #hall-realm { color: #d0ebd1; }
+.cultivation-view[data-realm="foundation"] #hall-realm { color: #d0e7ed; }
+.cultivation-view[data-realm="core"] #hall-realm { color: #e3daf2; }
+.cultivation-view[data-realm="nascent"] #hall-realm { color: #f2d9ba; }
+
+.cultivation-view #hall-qi {
+  grid-area: gauge;
+  display: grid;
+  grid-template-rows: auto 5px;
+  width: 100%;
+  height: auto;
+  gap: 4px;
+  padding: 4px 7px 5px;
+  border: 1px solid #a6bcb05c;
+  border-radius: 4px;
+  background: #14241ff2;
+}
+
+.cultivation-view #hall-qi::after { content: none; }
+
+.cultivation-view .qi-track {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 5px;
+  grid-row: 2;
+  border-radius: 2px;
+  background: #4a6157;
+}
+
+.cultivation-view .qi-fill {
+  background: linear-gradient(90deg, #8fb298, #d5e6bb);
+}
+
+.cultivation-view #hall-qi-total {
+  grid-row: 1;
+  justify-self: center;
+  color: var(--ink-hall-paper);
+  font: 700 clamp(.875rem, 2.6cqmin, 1rem)/1.24 var(--body-font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.cultivation-view #hall-rate {
+  grid-area: rate;
+  margin: 0;
+  color: #c1dec6;
+  font: 650 .8125rem/1.3 var(--body-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cultivation-view #hall-terms {
+  grid-area: terms;
+  margin: 0;
+  color: var(--ink-hall-mist);
+  font: 500 .8125rem/1.35 var(--body-font);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  text-wrap: pretty;
+}
+
+.cultivation-view .hall-actions {
+  grid-area: actions;
+  min-height: 48px;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.cultivation-view .hall-command {
+  width: min(100%, 22rem);
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 1px solid #d8e4d3;
+  border-radius: 5px 9px 5px 9px;
+  color: #14231e;
+  background: linear-gradient(145deg, #e0e9dd, #adc7b5);
+  box-shadow: inset 0 0 0 2px #405d4e3b, 0 2px 5px #14221d70;
+  font: 400 clamp(1.2rem, 3.8cqmin, 1.5rem)/1.15 var(--brush-font);
+  text-shadow: none;
+  touch-action: manipulation;
+}
+
+.cultivation-view .hall-command::before { content: none; }
+
+.cultivation-view .hall-command--break {
+  border-color: #e7ca9a;
+  color: #342516;
+  background: linear-gradient(145deg, #efd5a6, var(--ink-hall-amber));
+  box-shadow: inset 0 0 0 2px #755b3a4d, 0 2px 5px #14221d70;
+}
+
+.cultivation-view .hall-command:disabled {
+  border-color: #a1a48f;
+  color: #f0ead6;
+  background: #474e40;
+  box-shadow: none;
+  filter: none;
+}
+
+.cultivation-view #hall-passive {
+  color: #dcebdd;
+  font: 650 .9rem/1.28 var(--body-font);
+  text-align: center;
+}
+
+.cultivation-view #hall-passive::before {
+  content: "";
+  display: inline-block;
+  width: .48em;
+  height: .48em;
+  margin-inline-end: .55em;
+  border-radius: 50%;
+  background: #bbd6b7;
+  vertical-align: .13em;
+}
+
+.cultivation-view #hall-result {
+  grid-area: result;
+  min-height: 2.9rem;
+  max-width: none;
+  margin: 0;
+  padding: 4px 8px;
+  border-inline-start: 2px solid var(--ink-hall-jade);
+  border-radius: 2px 4px 4px 2px;
+  color: var(--ink-hall-paper);
+  background: #adc9b413;
+  font: 550 .875rem/1.32 var(--body-font);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.cultivation-view #hall-result:empty {
+  border-color: transparent;
+  background: transparent;
+}
+
+.cultivation-view :is(.hall-back, .hall-command, #hall-realm):focus-visible {
+  outline: 2px solid var(--ink-hall-focus);
+  outline-offset: 3px;
+}
+
+.cultivation-view .breakthrough-caption {
+  inset-inline: max(65px, calc(env(safe-area-inset-left, 0px) + 55px))
+    max(65px, calc(env(safe-area-inset-right, 0px) + 55px));
+  top: max(12px, calc(env(safe-area-inset-top, 0px) + 7px));
+}
+
+.cultivation-view .breakthrough-kicker {
+  font-size: clamp(.75rem, 2.1cqmin, .9rem);
+}
+
+.cultivation-view .breakthrough-beat {
+  font-size: clamp(1.15rem, 4.2cqmin, 2.05rem);
+  color: var(--ink-hall-paper);
+}
+
+@media (hover: hover) {
+  .cultivation-view .hall-back:hover { border-color: var(--ink-hall-jade); }
+  .cultivation-view .hall-command:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+@container ink-hall (max-width: 335px), ink-hall (max-height: 630px) {
+  .cultivation-view .hall-practice {
+    padding-block: 8px 6px;
+    gap: 4px 8px;
+  }
+  .cultivation-view .hall-titles { padding-block: 2px 5px; }
+  .cultivation-view #hall-result { min-height: 2.72rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cultivation-view .qi-fill { transition: none; }
+}
+
+/* Dantian: a paper-soft waist light behind the registered living-ink canvas.
+   The inset is relative to the existing effect box, never the figure or viewport. */
+.cultivation-view .hall-dantian {
+  --dantian-wash: 149 181 171;
+  --dantian-paper: 239 240 219;
+  --dantian-wick: 211 168 102;
+  --dantian-canvas-alpha: .52;
+  --dantian-aura-alpha: .24;
+  isolation: isolate;
+}
+.cultivation-view .hall-dantian[data-realm="refinement"] {
+  --dantian-wash: 143 193 157;
+  --dantian-paper: 222 240 208;
+  --dantian-wick: 179 204 127;
+}
+.cultivation-view .hall-dantian[data-realm="foundation"] {
+  --dantian-wash: 123 173 198;
+  --dantian-paper: 224 239 242;
+  --dantian-wick: 168 205 222;
+}
+.cultivation-view .hall-dantian[data-realm="core"] {
+  --dantian-wash: 166 152 194;
+  --dantian-paper: 235 224 245;
+  --dantian-wick: 203 180 217;
+}
+.cultivation-view .hall-dantian[data-realm="nascent"] {
+  --dantian-wash: 193 144 131;
+  --dantian-paper: 249 227 208;
+  --dantian-wick: 228 177 130;
+}
+.cultivation-view:has([data-action="start-cultivation"][hidden]) .hall-dantian {
+  --dantian-canvas-alpha: .96;
+  --dantian-aura-alpha: .74;
+}
+.cultivation-view:has(.hall-command--break:not([hidden], :disabled)) .hall-dantian {
+  --dantian-aura-alpha: .94;
+}
+.cultivation-view .hall-dantian > .dantian-loop {
+  position: absolute;
+  z-index: 1;
+  opacity: var(--dantian-canvas-alpha);
+}
+.cultivation-view .hall-dantian::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -15% -24%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: var(--dantian-aura-alpha);
+  background:
+    radial-gradient(ellipse at 50% 51%, rgb(var(--dantian-paper) / .26) 0 7%, rgb(var(--dantian-wash) / .36) 14%, rgb(var(--dantian-wash) / .15) 31%, transparent 61%),
+    radial-gradient(ellipse at 50% 55%, transparent 18%, rgb(var(--dantian-wash) / .12) 32%, rgb(var(--dantian-wash) / .26) 39%, transparent 52%),
+    radial-gradient(circle, rgb(var(--dantian-wick) / .75) 0 3%, rgb(var(--dantian-wick) / .25) 6%, transparent 13%),
+    radial-gradient(circle, rgb(var(--dantian-paper) / .68) 0 3%, rgb(var(--dantian-paper) / .22) 6%, transparent 12%);
+  background-size: 100% 100%, 100% 100%, 45% 45%, 40% 40%;
+  background-repeat: no-repeat;
+  background-position: center, center, 24% 76%, 74% 25%;
+}
+.cultivation-view .hall-dantian[data-mode="fallback"]::before {
+  z-index: 1;
+  opacity: var(--dantian-canvas-alpha);
+  background: radial-gradient(circle, rgb(var(--dantian-paper) / .98) 0 3%, rgb(var(--dantian-wick) / .94) 7%, rgb(var(--dantian-wash) / .66) 17%, rgb(var(--dantian-wash) / .23) 32%, transparent 62%);
+}
+/* The breakthrough canvas keeps the foreground when it takes the same anchor. */
+.cultivation-view:is([data-cinema], :has(.hall-vfx:not([hidden]))) .hall-dantian::after {
+  animation: none;
+  opacity: .13;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cultivation-view .hall-dantian::after { transition: opacity .35s ease; }
+  .cultivation-view:not([data-cinema], :has(.hall-vfx:not([hidden]))):has([data-action="start-cultivation"][hidden])
+    .hall-dantian[data-mode="painting"]::after {
+    animation: ink-dantian-breath 3.2s ease-in-out infinite;
+  }
+}
+@keyframes ink-dantian-breath {
+  0%, 100% {
+    transform: scale(1.13,1.02);
+    background-position: center, center, 8% 92%, 91% 9%;
+    opacity: calc(var(--dantian-aura-alpha) * .69);
+  }
+  58% {
+    transform: scale(.90,.94);
+    background-position: center, center, 49% 53%, 54% 47%;
+    opacity: var(--dantian-aura-alpha);
+  }
+  78% {
+    transform: scale(1.01,.98);
+    background-position: center, center, 40% 62%, 62% 40%;
+    opacity: calc(var(--dantian-aura-alpha) * .87);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cultivation-view .hall-dantian::after {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}
+
+.cultivation-view .breakthrough-caption[data-outcome="realm-advanced"] {
+  row-gap: 4px;
+  justify-items: center;
+  padding: 7px 10px 9px;
+  border: 1px solid #edf1df9e;
+  border-radius: 5px 13px 5px 13px;
+  color: #172b25;
+  background: linear-gradient(143deg, #edf0e6f5 10%, #c3d3c6f5 85%);
+  box-shadow: inset 0 -2px #c298634f, 0 3px 12px #14241f3d;
+}
+
+.cultivation-view .breakthrough-caption[data-outcome="realm-advanced"] .breakthrough-kicker {
+  font-size: clamp(.75rem, 2.4cqmin, .95rem);
+  color: #4f412c;
+  letter-spacing: .11em;
+  text-shadow: none;
+}
+
+.cultivation-view .breakthrough-caption[data-outcome="realm-advanced"] .breakthrough-kicker::before,
+.cultivation-view .breakthrough-caption[data-outcome="realm-advanced"] .breakthrough-kicker::after {
+  background: linear-gradient(90deg, #a47b4e00, #a47b4ec0);
+}
+
+.cultivation-view .breakthrough-caption[data-outcome="realm-advanced"] .breakthrough-kicker::after {
+  transform: scaleX(-1);
+}
+
+.cultivation-view .breakthrough-caption[data-outcome="realm-advanced"] .breakthrough-beat {
+  color: #172b25;
+  font: 600 clamp(.96rem, 4.2cqmin, 1.55rem)/1.16 var(--body-font);
+  text-shadow: none;
+}
+
+.cultivation-view .breakthrough-caption[data-outcome="realm-advanced"] .breakthrough-beat::before {
+  content: none;
+}
+
+/* One full-bleed art surface, behind the registered sitter and every control. */
+.cultivation-view .breakthrough-atmosphere:not([hidden]) {
+  display: block;
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* The near wash follows the equal-z Hall stage in DOM paint order; the
+   caption, controls and ledger retain their existing higher stacking. */
+.cultivation-view .breakthrough-atmosphere[data-hall-vfx-layer="front"]:not([hidden]) { z-index: 1; }
+.cultivation-view .breakthrough-atmosphere canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cultivation-view .hall-stage { z-index: 1; }
+.cultivation-view .hall-practice { z-index: 2; }
+.cultivation-view[data-painted-rite] .hall-vfx { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .cultivation-view .breakthrough-atmosphere:not([hidden]) { display: none; }
+}
