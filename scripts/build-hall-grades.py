@@ -105,6 +105,6 @@ def build(destination):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    default = Path(__file__).resolve().parents[1] / "public/assets/vfx/hall-breakthrough-grades.webp"
+    default = Path(__file__).resolve().parents[1] / "artwork/archive/legacy-public/assets/vfx/hall-breakthrough-grades.webp"
     parser.add_argument("--output", default=default, type=Path)
     build(parser.parse_args().output)

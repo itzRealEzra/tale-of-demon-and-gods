@@ -1,4 +1,4 @@
-"""Verify the shipped raster atlas and local style/preload URLs; requires Pillow."""
+"""Verify live and historical raster artwork and local style URLs; requires Pillow."""
 from __future__ import annotations
 
 import re
@@ -11,25 +11,36 @@ from PIL import Image
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
 ART = PUBLIC / "assets" / "rework"
+ARCHIVE = PUBLIC.parent / "artwork" / "archive" / "legacy-public"
 ROOTS = "cloud flame frost mountain heaven star".split()
 PATHS = "orthodox demonic unorthodox".split()
+# Measured last visible row for the shipped seated fallbacks, which are
+# registered per variant by the Hall rather than sharing one turntable row.
+LEGACY_SEATED_HEMS = {
+    ("orthodox", "female"): 608, ("orthodox", "male"): 597,
+    ("demonic", "female"): 603, ("demonic", "male"): 598,
+    ("unorthodox", "female"): 605, ("unorthodox", "male"): 600,
+}
 WORLD = "valley-basin valley-structures valley-shoulder valley-threshold valley-rail far-peaks chamber-wide chamber-tall rush-mat hall-back hall-seal qi-frame qi-fill cultivate-button breakthrough-button".split()
 UI = "sheet command back close history settings notes turn-left turn-right divider plinth root-relic title-seal spirit-stone".split()
 
 
-def case_path(path: Path) -> Path:
-    """Reject case-only spelling errors even on a case-insensitive filesystem."""
+def case_path(path: Path, *, allow_archive: bool = False) -> Path:
+    """Reject case-only spelling errors, and archive only historical inputs."""
     relative = path.relative_to(PUBLIC)
-    here = PUBLIC
-    for part in relative.parts:
-        if part not in {child.name for child in here.iterdir()}:
-            raise AssertionError(f"Missing or incorrectly cased: {relative}")
-        here /= part
-    return here
+    for root in (PUBLIC, ARCHIVE) if allow_archive else (PUBLIC,):
+        here = root
+        for part in relative.parts:
+            if not here.is_dir() or part not in {child.name for child in here.iterdir()}:
+                break
+            here /= part
+        else:
+            return here
+    raise AssertionError(f"Missing or incorrectly cased: {relative}")
 
 
 def verify(name: str, size=None, alpha=False):
-    path = case_path(ART / (name + ".webp"))
+    path = case_path(ART / (name + ".webp"), allow_archive=True)
     with Image.open(path) as im:
         im.load()
         assert im.format == "WEBP", name
@@ -55,10 +66,11 @@ def main():
         name = f"characters/{path}-{gender}-{pose}"
         _, digest = verify(name, (576, 648) if pose == "sit" else (512, 768), alpha=True)
         members.append((name, digest))
-        with Image.open(ART / (name+".webp")) as im:
+        with Image.open(case_path(ART / (name+".webp"), allow_archive=True)) as im:
             left,top,right,bottom=im.getchannel("A").point(lambda alpha: 255 if alpha>=64 else 0).getbbox()
             assert left>0 and right<im.width, (name,"cropped silhouette")
-            assert abs(bottom-1 - (612 if pose=="sit" else 751))<=2, (name,"lost ground contact",bottom)
+            hem = LEGACY_SEATED_HEMS[path, gender] if pose == "sit" else 751
+            assert abs(bottom-1 - hem)<=2, (name,"lost ground contact",bottom,hem)
             if pose!="sit": standing_heights.append(bottom-top)
     assert max(standing_heights)-min(standing_heights)<=4, "Turntable changes character scale between frames"
     for name in (*("root-" + r for r in ROOTS), *("path-" + p for p in PATHS)):
@@ -92,7 +104,7 @@ def main():
         ident = "effects/cel-sequences/" + series
         _, digest = verify(ident, (cols*cell, (count+cols-1)//cols*cell), alpha=True)
         members.append((ident,digest))
-        with Image.open(ART / (ident+".webp")) as im:
+        with Image.open(case_path(ART / (ident+".webp"), allow_archive=True)) as im:
             alpha=im.getchannel("A"); frames=set()
             for i in range(count):
                 x,y=(i%cols)*cell,(i//cols)*cell
@@ -100,14 +112,14 @@ def main():
                 assert a.getpixel((0,0))<12 and a.getpixel((cell-1,cell-1))<12, (series,i,"opaque cel corner")
                 frames.add(sha256(a.tobytes()).digest())
             assert len(frames)>=int(count*.8), (series,"static or duplicate animation",len(frames),count)
-    assert case_path(ART / "effects" / "ritual-cels.js").is_file()
+    assert case_path(ART / "effects" / "ritual-cels.js", allow_archive=True).is_file()
     hashes = Counter(d for _, d in members)
     assert not [(n, d) for n, d in members if hashes[d] > 1], "Unexpected identical runtime artwork"
     for doc in ("index.html", "styles.css", "manifest.webmanifest"):
         text = (PUBLIC / doc).read_text(encoding="utf-8")
         for name in re.findall(r'["\'](?:\./)?(assets/[^"\'?#)]+)', text):
             assert case_path(PUBLIC / name).is_file(), (doc, name)
-    print(f"Verified {len(members)} unique, decodable runtime paintings; static asset URLs passed.")
+    print(f"Verified {len(members)} unique, decodable live or archived paintings; static asset URLs passed.")
 
 
 if __name__ == "__main__":

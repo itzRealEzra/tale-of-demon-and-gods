@@ -38,7 +38,7 @@ test("cinema has four paced beats, late reveals and no palette promotion on mino
   }
 });
 test("Gemini Hall shock waits for real reveal, then opens in two timed layers", async()=>{
-  const {hallAtmosphereBeat}=await import("../public/hall-atmosphere.js");
+  const {hallAtmosphereBeat}=await import("../artwork/archive/legacy-public/hall-atmosphere.js");
   for (const major of [false,true]) {
     const timing=breakthroughTiming({major,success:true});
     const at=ms=>hallAtmosphereBeat(timing.revealAt+ms/timing.durationMs,timing);
@@ -58,7 +58,7 @@ test("Gemini Hall shock waits for real reveal, then opens in two timed layers", 
   }
 });
 test("failed Gemini Hall pressure sinks inward without a shock or second fold", async()=>{
-  const {hallAtmosphereBeat}=await import("../public/hall-atmosphere.js");
+  const {hallAtmosphereBeat}=await import("../artwork/archive/legacy-public/hall-atmosphere.js");
   const timing=breakthroughTiming({major:true,success:false});
   const at=tail=>hallAtmosphereBeat(timing.revealAt+(1-timing.revealAt)*tail,timing);
   assert.equal(at(0).phase,"disperse");
@@ -148,14 +148,16 @@ test("root VFX paints 24 frames per second on a 120 Hz timeline",()=>{
     assert.ok(phases.every((phase,index)=>index===0||phase>phases[index-1]));
   } finally {delete globalThis.RootInkVfx;}
 });
-test("major, minor and failure dispatch to the exact same registered canvas origin",()=>{
-  const events=[];
-  globalThis.BreakthroughSolar={draw:(ctx,p,opts)=>events.push(opts)};
+test("the legacy Hall atlas is never selected as a breakthrough fallback",()=>{
+  globalThis.BreakthroughSolar={draw(){assert.fail("retired atlas was invoked");}};
   try {
     for(const [major,success,realmIndex] of [[true,true,-1],[false,true,0],[true,false,-1]]) {
       const ctx=surface(),s=breakthroughTiming({major,success,realmIndex});
-      const fx=newInkPlayback(s,ctx);nextInkFrame(fx,1);nextInkFrame(fx,2);
-      assert.deepEqual(events.at(-1),{x:192,y:160,kind:s.kind,realm:s.realm,major,success,fromRealm:realmIndex,toRealm:realmIndex,durationMs:s.durationMs});
+      const fx=newInkPlayback(s,ctx);
+      assert.equal(nextInkFrame(fx,1),1);
+      assert.equal(nextInkFrame(fx,2),1);
+      assert.equal(fx.state,"fallback");
+      assert.deepEqual(ctx.calls,[]);
     }
   } finally {delete globalThis.BreakthroughSolar;}
 });
@@ -200,9 +202,9 @@ test("Dantian has one clock, loops continuously, pauses without catch-up, and pa
     ctl.destroy();ctl.sync("mortal",true,false);assert.equal(q.size,0);
   } finally {delete globalThis.DantianInkVfx;delete globalThis.requestAnimationFrame;delete globalThis.cancelAnimationFrame;}
 });
-test("no legacy atlas requests, global artist on the Welcome critical path, or moving sitter",()=>{
+test("no legacy atlas requests or moving sitter",()=>{
   const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
-  assert.doesNotMatch(read("index.html"),/root-ink-vfx|dantian-ink-vfx|breakthrough-solar|solar-ink\//);
+  assert.doesNotMatch(read("index.html")+read("app.js")+read("root-ritual.js"),/breakthrough-solar|hall-atmosphere|solar-ink\//);
   assert.doesNotMatch(read("app.js")+read("root-ritual.js"),/assets\/solar-ink|warmRitual|ritualArtUrl/);
   assert.doesNotMatch(read("styles.css"),/meditation-breath|\.hall-seat[^{}]*{[^{}]*\bscale\s*:|\.root-ritual\[data-root=/);
 });

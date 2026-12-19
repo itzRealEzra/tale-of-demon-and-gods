@@ -1,6 +1,6 @@
 # Spiritual root illustrations
 
-These are original illustrations authored for this project. `build.py` draws the original artwork and exports transparent WebP files to `public/assets/roots/`. Run `python artwork/source/spiritual-roots/build.py` from the project root with Pillow installed.
+These are original illustrations authored for this project. `build.py` draws the original artwork and exports transparent WebP files to `artwork/archive/legacy-public/assets/roots/`. Run `python artwork/source/spiritual-roots/build.py` from the project root with Pillow installed.
 
 Each stem exports the same illustration at three sizes. Showcase art is 384 × 384, result icons are 128 × 128, and HUD chips are 48 × 48. All artworks use a centered pivot, a transparent margin, and the same set of fine orbital and particle details.
 

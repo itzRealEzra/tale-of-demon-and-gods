@@ -35,12 +35,11 @@ export function breakthroughPhase(t) {
   return t < .26 ? "gather" : t < .63 ? "pressure" : t < .84 ? "release" : "settle";
 }
 
-// Welcome does not download a VFX library. Load a small, local drawing module
-// when approaching its scene; dynamic import is memoized and never fetches art
-// from another origin. A broken drawing cannot hold the underlying game hostage.
+// The Root and Dantian presentation modules load from this origin only.
+// A broken drawing cannot hold the underlying game hostage. Inner Hall
+// breakthroughs use their own frame graphics renderer.
 const artists=Object.freeze({
   root:["RootInkVfx",()=>import("./root-ink-vfx.js?v=root-studio-audio-1")],
-  breakthrough:["BreakthroughSolar",()=>import("./breakthrough-solar.js?v=divine-qi-24fps-1")],
   dantian:["DantianInkVfx",()=>import("./dantian-ink-vfx.js?v=mountain-chronicle-3")]
 });
 const loading=new Map();
@@ -52,6 +51,7 @@ export function warmInk(type) {
   let entry=loading.get(type);
   if (!entry) {
     const recipe=artists[type];
+    if (!recipe) return {failed:true,ready:Promise.resolve()};
     entry={failed:false,ready:null};
     entry.ready=painter(type)?Promise.resolve():recipe[1]().then(()=>{
       entry.failed=!painter(type);

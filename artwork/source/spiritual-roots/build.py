@@ -10,7 +10,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter
 SIZE = 720
 SOURCE = Path(__file__).resolve().parent
 PROJECT = SOURCE.parents[2]
-OUTPUT = PROJECT / "public" / "assets" / "roots"
+OUTPUT = PROJECT / "artwork" / "archive" / "legacy-public" / "assets" / "roots"
 VARIANTS = {"showcase": 384, "icon": 128, "chip": 48}
 ROOTS = {
     "cloud": ("#264368", "#5798be", "#c2eef4"),

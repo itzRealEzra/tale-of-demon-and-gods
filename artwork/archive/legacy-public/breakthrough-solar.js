@@ -1,4 +1,4 @@
-import "./breakthrough-palettes.js?v=realm-cinema-2";
+import "../../../public/breakthrough-palettes.js?v=realm-cinema-2";
 import {getPlate,warmPlate,plate,light,ease} from "./assets/rework/effects/ritual-cels.js";
 const DIVINE_LOOP_URL = "./assets/rework/effects/divine-qi-loop.webp?v=divine-loop-1";
 const DIVINE_CELL = 256;

@@ -10,15 +10,18 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "artwork" / "source"
+LEGACY_ASSET_DIR = ROOT / "artwork" / "archive" / "legacy-public" / "assets"
 REFRESH_DIR = SOURCE_DIR / "visual-refresh"
 PORTRAIT_SOURCE_DIR = REFRESH_DIR / "characters"
 PORTRAIT_DIR = ROOT / "public" / "assets" / "cultivators"
-PATH_CARD_SOURCE_DIR = ROOT / "artwork" / "source" / "path-cards"
-PATH_CARD_DIR = ROOT / "public" / "assets" / "paths"
+PATH_CARD_SOURCE_DIR = ROOT / "artwork" / "source"
+LEGACY_ASSET_DIR = ROOT / "artwork" / "archive" / "legacy-public" / "assets" / "path-cards"
+PATH_CARD_DIR = LEGACY_ASSET_DIR / "paths"
 PATH_BANNER_SOURCE_DIR = REFRESH_DIR / "path-banners"
-PATH_BANNER_DIR = ROOT / "public" / "assets" / "paths"
+PATH_BANNER_DIR = LEGACY_ASSET_DIR / "paths"
 UI_SOURCE_DIR = REFRESH_DIR / "ui"
 UI_ASSET_DIR = ROOT / "public" / "assets" / "ui"
+LEGACY_UI_ASSET_DIR = LEGACY_ASSET_DIR / "ui"
 MAIN_GAME_SOURCE_DIR = ROOT / "art-style"
 MARKET_PLAQUE_SOURCE_DIR = SOURCE_DIR / "main-game"
 MARKET_PLAQUE_DIR = ROOT / "public" / "assets" / "rework" / "world"
@@ -110,7 +113,7 @@ def export_path_banners() -> None:
 
 
 def export_ui_assets() -> None:
-    UI_ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    LEGACY_UI_ASSET_DIR.mkdir(parents=True, exist_ok=True)
     for stem, (source_size, output_size) in UI_ASSETS.items():
         source_path = UI_SOURCE_DIR / f"{stem}.png"
         if not source_path.is_file():
@@ -124,11 +127,11 @@ def export_ui_assets() -> None:
             if alpha.getextrema()[0] != 0 or alpha.getextrema()[1] < 200:
                 raise ValueError(f"{source_path.name} must contain visible art and transparent exterior")
         optimized = asset.resize(output_size, Image.Resampling.LANCZOS)
-        optimized.save(UI_ASSET_DIR / f"{stem}.webp", "WEBP", quality=88, method=6)
+        optimized.save(LEGACY_UI_ASSET_DIR / f"{stem}.webp", "WEBP", quality=88, method=6)
 
 
 def export_main_game_assets() -> None:
-    UI_ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    LEGACY_UI_ASSET_DIR.mkdir(parents=True, exist_ok=True)
     for stem, (filename, expected_size, output_size) in MAIN_GAME_ASSETS.items():
         source_path = MAIN_GAME_SOURCE_DIR / filename
         if not source_path.is_file():
@@ -142,7 +145,7 @@ def export_main_game_assets() -> None:
             if alpha.getextrema()[0] != 0 or alpha.getextrema()[1] < 200:
                 raise ValueError(f"{source_path.name} must keep its transparent exterior")
         optimized = asset.resize(output_size, Image.Resampling.LANCZOS)
-        output_path = UI_ASSET_DIR / f"{stem}.webp"
+        output_path = LEGACY_UI_ASSET_DIR / f"{stem}.webp"
         if stem == "world-plaque":
             optimized.save(output_path, "WEBP", lossless=True, method=6, exact=True)
         else:
@@ -210,7 +213,9 @@ def export_generated_hud_assets() -> None:
             fitted = cropped.copy()
             fitted.thumbnail((432, 432), Image.Resampling.LANCZOS)
             output.alpha_composite(fitted, ((512 - fitted.width) // 2, (512 - fitted.height) // 2))
-        output.save(UI_ASSET_DIR / f"{stem}.webp", "WEBP", lossless=True, method=6, exact=True)
+        destination = UI_ASSET_DIR if kind == "bar" else LEGACY_UI_ASSET_DIR
+        destination.mkdir(parents=True, exist_ok=True)
+        output.save(destination / f"{stem}.webp", "WEBP", lossless=True, method=6, exact=True)
 
 
 def build_contact_sheet(images: list[tuple[str, Image.Image]]) -> None:

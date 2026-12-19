@@ -10,11 +10,9 @@
     <link rel="manifest" href="./manifest.webmanifest?v=mountain-chronicle-2">
     <link rel="preload" href="./assets/fonts/ma-shan-zheng-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="./assets/fonts/noto-serif-kr-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="./assets/rework/opening/welcome.webp?v=chronicle-2" as="image" type="image/webp" media="(orientation: landscape)">
-    <link rel="preload" href="./assets/gemini/rain-gate-welcome.webp?v=rain-ink-1" as="image" type="image/webp" media="(orientation: portrait)">
     <title>Tale of Demon and Gods</title>
     <link rel="modulepreload" href="./game-audio.js?v=soundscape-3">
-    <link rel="stylesheet" href="./styles.css?v=root-fullbleed-1-hall-ground-1">
+    <link rel="stylesheet" href="./styles.css?v=root-fullbleed-1-hall-ground-1-graphics-1-boot-1">
     <link rel="stylesheet" href="./ink-shared.css?v=rain-ink-1">
     <link rel="stylesheet" href="./ink-opening.css?v=rain-ink-qol-1">
     <link rel="stylesheet" href="./ink-world.css?v=rain-ink-qol-1">
@@ -28,16 +26,31 @@
     <link rel="stylesheet" href="./ink-hub-folio.css?v=welcome-folio-4">
     <link rel="stylesheet" href="./ink-scene-blend.css?v=rain-ink-grounding-1">
     <link rel="stylesheet" href="./ink-painted-actor.css?v=ink-recast-1">
-    <script type="module" src="./app.js?v=hall-painted-depth-2-qol-1-rain-ink-scene-2-actor-2-stone-floor-2"></script>
+    <script type="module" src="./app.js?v=hall-painted-depth-2-qol-1-rain-ink-scene-2-actor-2-stone-floor-2-hall-graphics-2-boot-1" onerror="const failed=()=>{const status=document.querySelector('[data-boot-status]');if(!status)return;status.textContent='The game could not start.';document.getElementById('startup-fatal').hidden=false;document.querySelector('.startup-view progress').hidden=true};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',failed,{once:true}):failed()"></script>
   </head>
   <body>
-    <main id="game" class="game-shell" data-screen="welcome" data-path="orthodox"></main>
+    <main id="game" class="game-shell" data-screen="loading" data-path="orthodox">
+      <section class="startup-view" aria-labelledby="startup-title">
+        <div class="startup-card">
+          <p class="startup-label">Tale of Demon and Gods</p>
+          <h1 id="startup-title">Preparing the chronicle</h1>
+          <p data-boot-status role="status">Loading game assets.</p>
+          <progress aria-label="Game assets loaded"></progress>
+          <p class="startup-tally" data-boot-tally aria-hidden="true"></p>
+          <div class="startup-actions" data-boot-actions hidden>
+            <button type="button" data-boot-retry>Retry</button>
+            <button type="button" data-boot-continue>Continue with available assets</button>
+          </div>
+          <p id="startup-fatal" hidden><a href="./">Reload the game</a></p>
+        </div>
+      </section>
+    </main>
     <section id="orientation-required" class="orientation-required" tabindex="-1" aria-labelledby="orientation-title" hidden>
       <span class="orientation-required__sigil" aria-hidden="true">&#8635;</span>
       <h2 id="orientation-title">Turn your screen sideways</h2>
       <p>Tale of Demon and Gods is played in landscape on this device.</p>
     </section>
     <div id="announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
-    <noscript>This cultivation chronicle needs JavaScript to open.</noscript>
+    <noscript><style>.startup-view{display:none}</style>This cultivation chronicle needs JavaScript to open.</noscript>
   </body>
 </html>

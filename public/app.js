@@ -1,5 +1,6 @@
 import "./cultivation-engine.js?v=meridian-2";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-studio-audio-1";
+import { loadBootBytes, makeAssetJobs, runWelcomeBoot } from "./welcome-boot.js?v=boot-1";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-studio-audio-1-boot-1";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -98,6 +99,7 @@ function restoreScreenFocus(target) {
 }
 
 function syncGameOrientation() {
+  if (app.dataset.screen === "loading") return;
   const viewportIsPortrait = portraitGameQuery.matches;
   if (viewportIsPortrait) portraitWidth = window.innerWidth;
   // A keyboard can shorten the layout viewport without rotating the phone.
@@ -262,6 +264,13 @@ const recastSeatedWaists = Object.freeze(Object.fromEntries(Object.entries({
 }).map(([key,[x,y]]) => [key,[x*576,y*648]])));
 let paintedActor = null;
 let paintedActorModule = null;
+function warmPaintedActor() {
+  if (!paintedActorModule) paintedActorModule = import("./hall-actor.js?v=ink-recast-1").catch(() => {
+    paintedActorModule = null;
+    return null;
+  });
+  return paintedActorModule;
+}
 
 function recastPainting(key, pose) {
   const seated = pose === "seated";
@@ -424,8 +433,7 @@ function syncPaintedActor() {
   const source = image.currentSrc, requested = image.getAttribute("src");
   if (source && source !== image.src) return; // A source swap has not painted the new resource yet.
   binding.mounting = true;
-  if (!paintedActorModule) paintedActorModule = import("./hall-actor.js?v=ink-recast-1").catch(() => null);
-  void paintedActorModule.then(module => {
+  void warmPaintedActor().then(module => {
     binding.mounting = false;
     if (paintedActor !== binding || !image.isConnected || !actorCanMove()) return;
     if (source !== image.currentSrc || requested !== image.getAttribute("src") || !image.complete) { syncPaintedActor(); return; }
@@ -822,18 +830,18 @@ let hallResult = "";
 let hallDeferredOutcome = "";
 let hallEligible = false;
 let hallPaintKey = "";
-let hallAtmosphereModule = null;
-function warmPaintedHall() {
-  if (!hallAtmosphereModule) {
-    hallAtmosphereModule = import("./hall-atmosphere.js?v=hall-painted-depth-2").catch(() => {
-      hallAtmosphereModule = null;
+let hallGraphicsModule = null, hallGraphicsLoading = null;
+function warmHallGraphics() {
+  if (!hallGraphicsLoading) {
+    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-graphics-2").then(module => {
+      hallGraphicsModule = module;
+      return module;
+    },() => {
+      hallGraphicsLoading = null;
       return null;
     });
   }
-  return hallAtmosphereModule.then(module => {
-    if (module) void module.warmHallAtmosphere();
-    return module;
-  });
+  return hallGraphicsLoading;
 }
 
 function meditationPose(path = state.path, gender = state.gender) {
@@ -936,7 +944,6 @@ function renderCultivation() {
               <span class="hall-dantian" data-mode="fallback" data-realm="${band}">
                 <canvas class="dantian-loop" width="96" height="96" hidden></canvas>
               </span>
-              <canvas class="hall-vfx" width="384" height="384" hidden></canvas>
             </div>
           </div>
         </div>
@@ -1063,10 +1070,7 @@ function showValley(returning = false) {
     const recast=recastPainting(portraitKey(), "seated");
     if (recast) void requestRecast(recast,"seated");
     warmInk("dantian");
-    if (!reducedMotion.matches) {
-      warmInk("breakthrough");
-      void warmPaintedHall();
-    }
+    if (!reducedMotion.matches) void warmHallGraphics();
     warmArt([meditationPose(), hallBackdrop, hallBackground, hallMat, WORLD+"hall-back.webp?v=chronicle-2",
       ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>WORLD+id+".webp?v=chronicle-2")]);
   }
@@ -1116,21 +1120,12 @@ function revealHallOutcome(fx, leaving = false) {
 // the live region, select a realm, or charge qi. The real outcome is announced once.
 const sharedBeats = { gather:"Qi draws inward", pressure:"The sanctuary closes in", release:"At the threshold" };
 function setHallCinema(fx,t) {
-  const score=fx.playback.timing;
+  const score=fx.timing;
   const phase=breakthroughPhase(t), known=t>=score.revealAt;
   const kind=known ? score.kind : score.major ? "major" : "minor";
   if (!fx.soundStarted) { fx.soundStarted=true; gameAudio?.cue("breakStart",fx.event); }
   const {view,caption}=fx;
   if (!view || !caption) return;
-  if (fx.paintedHall) {
-    try {
-      if (fx.paintedHall.paint(t, score)) view.dataset.paintedRite = "active";
-    } catch {
-      fx.paintedHall.destroy();
-      fx.paintedHall = null;
-      delete view.dataset.paintedRite;
-    }
-  }
   if (fx.lastPhase===phase && fx.known===known) return;
   fx.lastPhase=phase; fx.known=known;
   const colors=globalThis.BreakthroughPalettes?.transition(score.fromRealm,score.toRealm,score.kind,score.success);
@@ -1159,7 +1154,7 @@ function clearHallCinema(fx) {
   if (!fx.view) return;
   delete fx.view.dataset.cinema; delete fx.view.dataset.phase;
   fx.view.style.removeProperty("--cinema-from"); fx.view.style.removeProperty("--cinema-to");
-  fx.paintedHall?.destroy();
+  fx.graphics?.destroy();
   delete fx.view.dataset.paintedRite;
   if (fx.caption) {
     fx.caption.hidden = true;
@@ -1172,7 +1167,7 @@ function finishHallFx(fx, leaving = false) {
   revealHallOutcome(fx,leaving);
   hallFx = null;
   if (fx.frame !== null) cancelAnimationFrame(fx.frame);
-  fx.canvas.hidden = true;
+  clearTimeout(fx.graphicsTimer);
   clearHallCinema(fx);
   fx.owner.finish(fx.event.id);
   if (!leaving && fx.owner === cultivation && state.screen === "cultivation") {
@@ -1187,12 +1182,33 @@ function finishHallFx(fx, leaving = false) {
 function stepHallFx(fx, now) {
   if (hallFx !== fx) return;
   fx.frame = null;
-  if (document.hidden || app.inert) { fx.playback.last = null; return; }
-  const t = nextInkFrame(fx.playback,now);
-  if (t >= 1 || fx.playback.state === "fallback") { finishHallFx(fx); return; }
-  if (t >= 0) setHallCinema(fx,t);
-  if (t >= fx.playback.timing.revealAt) revealHallOutcome(fx);
-  fx.frame = requestAnimationFrame(time => stepHallFx(fx, time));
+  if (document.hidden || app.inert) { fx.clock.pause(); return; }
+  const t = fx.clock.step(now);
+  if (t !== null) {
+    if (t >= 1) { finishHallFx(fx); return; }
+    try {
+      if (!fx.graphics.paint(t)) { finishHallFx(fx); return; }
+      fx.view.dataset.paintedRite = "graphics";
+    } catch { finishHallFx(fx); return; }
+    setHallCinema(fx,t);
+    if (t >= fx.timing.revealAt) revealHallOutcome(fx);
+  }
+  fx.frame = requestAnimationFrame(time => stepHallFx(fx,time));
+}
+
+function startHallGraphics(fx,module) {
+  if (hallFx !== fx) return;
+  clearTimeout(fx.graphicsTimer);
+  if (!module || reducedMotion.matches) { finishHallFx(fx); return; }
+  try {
+    fx.graphics = module.mountHallGraphics(
+      fx.view.querySelector('[data-hall-vfx-layer="rear"]'), fx.view.querySelector('[data-hall-vfx-layer="front"]'),
+      fx.view.querySelector(".hall-origin"),fx.timing
+    );
+  } catch { /* Rendering is optional; do not wait on a lost surface. */ }
+  if (!fx.graphics) { finishHallFx(fx); return; }
+  fx.clock = module.createHallGraphicClock(fx.timing);
+  if (!document.hidden && !app.inert) fx.frame = requestAnimationFrame(time => stepHallFx(fx,time));
 }
 
 function syncHallVisibility() {
@@ -1208,8 +1224,8 @@ function syncHallVisibility() {
     else if (document.hidden || app.inert) {
       if (fx.frame !== null) cancelAnimationFrame(fx.frame);
       fx.frame = null;
-      fx.playback.last = null;
-    } else if (fx.frame === null) fx.frame = requestAnimationFrame(time => stepHallFx(fx, time));
+      fx.clock?.pause();
+    } else if (fx.clock && fx.frame === null) fx.frame = requestAnimationFrame(time => stepHallFx(fx,time));
   }
   if (!document.hidden && !app.inert) {
     syncStoneHall();
@@ -1249,31 +1265,21 @@ function attemptBreakthrough() {
   const ledgerOutcome = event.success ? event.to + " reached. " + countQi(event.spent) + " Qi spent. One Spirit Stone earned." :
     "Breakthrough failed. " + countQi(event.loss) + " Qi lost (20% of the cost).";
   const outcome = options.major && options.success ? "Realm Advanced. " + ledgerOutcome : ledgerOutcome;
-  const canvas = app.querySelector(".hall-vfx");
-  let ctx = null;
-  if (!reducedMotion.matches) {
-    try { ctx = canvas.getContext("2d"); } catch { /* State never depends on the decorative canvas. */ }
-  }
-  if (ctx) {
-    canvas.hidden = false;
-    canvas.dataset.kind = options.major ? "major" : "minor";
-    canvas.dataset.outcome = event.success ? "success" : "failure";
-    canvas.dataset.originRealm = realmBand(before.realmIndex);
-    const view=canvas.closest(".cultivation-view");
-    const caption=view.querySelector(".breakthrough-caption");
-    const fx = hallFx = { owner: cultivation, event, canvas, before, outcome, ledgerOutcome, revealed:false,view,caption,
+  const view = app.querySelector(".cultivation-view");
+  const caption = view?.querySelector(".breakthrough-caption");
+  if (!reducedMotion.matches && caption) {
+    const fx = hallFx = {owner:cultivation,event,before,outcome,ledgerOutcome,revealed:false,view,caption,
       kicker:caption.querySelector(".breakthrough-kicker"),beat:caption.querySelector(".breakthrough-beat"),
-      playback: newInkPlayback(breakthroughTiming(options),ctx), frame: null };
-    void warmPaintedHall().then(module => {
-      if (!module || hallFx !== fx || reducedMotion.matches) return;
-      fx.paintedHall = module.mountHallAtmosphere(
-        view.querySelector('[data-hall-vfx-layer="rear"]'), view.querySelector('[data-hall-vfx-layer="front"]'),
-        view.querySelector(".hall-origin")
-      );
-    });
+      timing:breakthroughTiming(options),frame:null};
     announce("Gathering qi.");
+    if (hallGraphicsModule) startHallGraphics(fx,hallGraphicsModule);
+    else {
+      // Cold JS may take a moment, but no image or renderer can retain the engine lock.
+      fx.graphicsTimer = setTimeout(() => finishHallFx(fx),1250);
+      void warmHallGraphics().then(module => startHallGraphics(fx,module));
+    }
   } else {
-    // Reduced motion or a missing canvas: no artificial suspense.
+    // Reduced motion or missing presentation: no artificial suspense.
     cultivation.finish(event.id);
     gameAudio?.cue(options.major && options.success ? "realmAdvance" : options.success ? "breakFinish" : "breakFail",event);
     hallResult = hallDeferredOutcome = outcome;
@@ -1334,42 +1340,81 @@ function renderMain() {
     </section>`;
 }
 
-function preloadRuntimeArtwork() {
-  const pathIds=Object.keys(PATHS), genders=["female","male"];
-  const uiAssets=["back","close","command","divider","history","notes","plinth","root-relic","settings","sheet","spirit-stone","title-seal"];
-  const worldAssets=["breakthrough-button","cultivate-button","far-peaks","hall-back","hall-seal","market-plaque","qi-fill","qi-frame","rush-mat"];
-  const sequences=["failure-foundation","failure-mortal","failure-refinement","major-foundation","major-mortal","major-refinement","minor-foundation","minor-mortal","minor-refinement","root-cloud","root-flame","root-frost","root-heaven","root-mountain","root-star"];
-  const paths=[
-    ...["welcome","character"].flatMap(scene=>[
-      SCENES+scene+".webp?v=chronicle-2",scene==="welcome"?RAIN_GATE_WELCOME:SCENES+scene+"-tall.webp?v=chronicle-2"
-    ]),
-    ...pathIds.flatMap(path=>genders.flatMap(gender=>[
-      portraitPath(path,gender),meditationPose(path,gender)
-    ])),
-    ...pathIds.map(path=>EMBLEMS+"path-"+path+".webp?v=chronicle-2"),
-    ...ROOT_POOL.map(root=>rootArt(root)),
-    ROOT_STAGE,
-    ROOT_REROLL+"vfx/cloud_vortex.jpg?v=root-gemini-pack-2",
-    ROOT_REROLL+"vfx/ink_burst.jpg?v=root-gemini-pack-2",
-    ...uiAssets.map(name=>INK+name+".webp?v=chronicle-2"),
-    ...worldAssets.map(name=>WORLD+name+".webp?v="+(name==="market-plaque"?"market-1":"chronicle-2")),
-    overview,valleyArchitecture,...Object.values(valleyRidges),valleyRail,hallSeal,marketPlaqueArt,
-    hallBackdrop,hallBackground,hallMat,
-    "./assets/ui/main-top-hud.webp?v=valley-ui-2",
-    "./assets/ui/main-bottom-hud.webp?v=valley-ui-2",
-    spiritStoneArt,
-    "./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1",
-    "./assets/valley/main-bg.png",
-    "./assets/rework/effects/divine-qi-loop.webp?v=divine-loop-1",
-    ...["pearl-petals","prism-glint","silk-current","suspended-facets"].map(name=>"./assets/rework/effects/"+name+".webp"),
-    ...sequences.map(name=>"./assets/rework/effects/cel-sequences/"+name+".webp")
-  ];
-  void warmInk("root").ready
-    .then(()=>globalThis.RootInkVfx?.warm())
-    .catch(error=>console.error("Root reroll art failed to preload.",error));
-  void warmArt(paths);
-  void warmInk("breakthrough").ready.then(()=>globalThis.BreakthroughSolar?.warm());
-  void warmInk("dantian").ready;
+function openWelcome() {
+  render();
+  syncGameOrientation();
+  // Sound attaches only after the loading controls are gone. Their Retry
+  // and Continue gestures must never unlock a game AudioContext or player.
+  void import("./game-audio.js?v=soundscape-3").then(module=>{
+    gameAudio=module.gameAudio;
+    audioUnavailable=!gameAudio.supported;
+    gameAudio.observe(syncSoundControl);
+    gameAudio.scene(state.screen); gameAudio.blocked(app.inert);
+    syncSoundControl();
+  }).catch(()=>{ audioUnavailable=true; syncSoundControl(); });
+}
+
+function startWelcomeBoot() {
+  const panel = app.querySelector(".startup-view");
+  if (!panel) { openWelcome(); return; } // Old cached HTML stays usable.
+  const status=panel.querySelector("[data-boot-status]"), progress=panel.querySelector("progress");
+  const tally=panel.querySelector("[data-boot-tally]"), actions=panel.querySelector("[data-boot-actions]");
+  const completed = new Set();
+  let manifest, running = false;
+  function ready() {
+    if (!panel.isConnected) return;
+    panel.removeAttribute("aria-busy");
+    openWelcome();
+  }
+  async function load() {
+    if (running || !panel.isConnected) return;
+    running = true;
+    actions.hidden = true;
+    panel.setAttribute("aria-busy","true");
+    status.textContent = "Loading artwork, animation, and sound files.";
+    try {
+      if (!manifest) {
+        const result = await runWelcomeBoot([{id:"manifest",load:async signal=>{
+          const module = await import("./gameplay-asset-manifest.js?v=boot-1");
+          if (signal.aborted || !module.GAMEPLAY_ASSETS) return false;
+          manifest = module.GAMEPLAY_ASSETS;
+          return true;
+        }}],{runLimit:6000,itemLimit:6000});
+        if (!result.ready) throw Error("Asset list unavailable");
+      }
+      const welcomeArt = [sceneArt("welcome"),...["title-seal","notes","settings","command"].map(id=>INK+id+".webp?v=chronicle-2")];
+      const assetJobs = makeAssetJobs(manifest,iosGame?"ios":"desktop",{criticalImages:welcomeArt});
+      const moduleJobs = [
+        {id:"hall-graphics",load:async()=>Boolean(await warmHallGraphics())},
+        {id:"character-motion",load:async()=>Boolean(await warmPaintedActor())},
+        ...["root","dantian"].map(name=>({id:"ritual-"+name,load:async()=>{
+          const entry=warmInk(name);
+          await entry.ready;
+          return !entry.failed;
+        }})),
+        ...["./game-audio.js?v=soundscape-3","./media-audio.js?v=soundscape-2"].map(url=>({id:url,load:signal=>loadBootBytes(url,signal)}))
+      ];
+      const fontJobs = [
+        ["400 36px \"Ma Shan Zheng\"","ma-shan-zheng-latin"],
+        ["600 16px \"Noto Serif KR\"","noto-serif-kr-latin"]
+      ].map(([style,name])=>({id:"font-"+name,load:async signal=>document.fonts?.load
+        ? (await document.fonts.load(style,"Tale of Demon and Gods")).some(face=>face.status==="loaded")
+        : loadBootBytes("./assets/fonts/"+name+".woff2",signal)}));
+      const jobs = [...assetJobs.slice(0,welcomeArt.length),...fontJobs,...moduleJobs,...assetJobs.slice(welcomeArt.length)];
+      const result = await runWelcomeBoot(jobs,{completed,runLimit:32000,onProgress:({loaded,total})=>{
+        progress.max = total;
+        progress.value = loaded;
+        tally.textContent = loaded + " / " + total;
+      }});
+      if (result.ready) { ready(); return; }
+      status.textContent = result.missing.length + (result.missing.length === 1 ? " item could not load." : " items could not load.");
+    } catch { status.textContent = "The game could not finish loading."; }
+    finally { running = false; panel.setAttribute("aria-busy","false"); }
+    actions.hidden = false;
+  }
+  panel.querySelector("[data-boot-retry]").addEventListener("click",load);
+  panel.querySelector("[data-boot-continue]").addEventListener("click",ready);
+  void load();
 }
 
 function showGameDialog(dialog, trigger) {
@@ -2036,13 +2081,4 @@ app.addEventListener("error", event => {
     img.style.visibility="hidden";
   }
 }, true);
-render();
-preloadRuntimeArtwork();
-syncGameOrientation();
-import("./game-audio.js?v=soundscape-3").then(module=>{
-  gameAudio=module.gameAudio;
-  audioUnavailable=!gameAudio.supported;
-  gameAudio.observe(syncSoundControl);
-  gameAudio.scene(state.screen); gameAudio.blocked(app.inert);
-  syncSoundControl();
-}).catch(()=>{ audioUnavailable=true; syncSoundControl(); });
+startWelcomeBoot();

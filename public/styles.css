@@ -1021,27 +1021,7 @@ button { color: inherit; }
 .orientation-required h2 { margin: 3px 0 0; color: var(--chalk); font: 400 clamp(28px,7vw,42px)/1 var(--brush-font); text-shadow: 0 2px 10px #3d302d; }
 .orientation-required p { max-width: 280px; margin: 0; color: var(--rice); font-size: 13px; line-height: 1.45; text-shadow: 0 2px 4px #3d302d; }
 
-/* Paint the cinematic grade into the Hall's existing backdrop plane. The
-   original vignette stays on top; there is no second full-room surface.
-   Each of the 3 x 6 prepainted grades is 144 x 256, guarded by four cloned
-   pixels on every edge so fractional scaling never samples its neighbors. */
-.cultivation-view[data-cinema]::after {
-  background-image:
-    url("./assets/vfx/hall-breakthrough-grades.webp?v=realm-cinema-1"),
-    linear-gradient(to bottom,#3b302927,transparent 22%,transparent 64%,#382b2326 84%,#35271f5c);
-  background-repeat: no-repeat;
-  background-size: 316.6666667% 618.75%, 100% 100%;
-  background-position: var(--grade-x,1.2820513%) var(--grade-y,.3012048%), 0 0;
-}
-.cultivation-view[data-realm="refinement"] { --grade-x: 50%; }
-.cultivation-view[data-realm="foundation"] { --grade-x: 98.7179487%; }
-.cultivation-view[data-realm="core"] { --grade-x: 50%; }
-.cultivation-view[data-realm="nascent"] { --grade-x: 98.7179487%; }
-.cultivation-view[data-phase="pressure"] { --grade-y: 20.1807229%; }
-.cultivation-view[data-phase="release"] { --grade-y: 40.0602410%; }
-.cultivation-view[data-phase="settle"] { --grade-y: 59.9397590%; }
-.cultivation-view[data-cinema="failure"]:is([data-phase="release"],[data-phase="settle"]) { --grade-y: 79.8192771%; }
-.cultivation-view[data-cinema="minor"]:is([data-phase="release"],[data-phase="settle"]) { --grade-y: 99.6987952%; }
+/* The Hall ritual paints live procedural layers above the ordinary backdrop. */
 .breakthrough-atmosphere { display: none; }
 .breakthrough-caption {
   position: absolute; z-index: 2;
@@ -1161,3 +1141,25 @@ button { color: inherit; }
     text-shadow:0 1px 1px #fff5df;
   }
 }
+
+/* Visible before the game module runs. No scene art is needed to paint it. */
+.startup-view {
+  display:grid; place-items:center; width:100%; min-height:100%;
+  padding: max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
+    max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at 51% 39%,#38483f 0%,#222f29 53%,#192620 100%);
+  color:#fff3d9; text-align:center;
+}
+.startup-card { width:min(100%,28rem); padding:1rem 0; }
+.startup-card h1 { margin:.32em 0; line-height:1.2; font-size:clamp(1.45rem,4.7vw,2.2rem); }
+.startup-card p { margin:.6em 0; }
+.startup-label { color:#eed9af; font:600 .75rem/1.4 system-ui,sans-serif; letter-spacing:.13em; text-transform:uppercase; }
+.startup-card progress { display:block; width:min(100%,21rem); height:.6rem; margin:1rem auto .6rem; accent-color:#e7ce98; }
+.startup-tally { min-height:1.25em; font:500 .85rem/1.25 system-ui,sans-serif; color:#efdeb9; }
+.startup-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.65rem; }
+.startup-view [hidden] { display:none; }
+.startup-actions button, .startup-card a {
+  padding:.65rem .8rem; min-height:44px; border:1px solid #d1ba86; border-radius:.35rem;
+  background:#26352d; color:#fff3d9; font:600 .9rem/1.2 system-ui,sans-serif; cursor:pointer;
+}
+.startup-view :is(button,a):focus-visible { outline:2px solid #fff3d9; outline-offset:3px; }

@@ -7,7 +7,7 @@ from PIL import Image
 
 PROJECT = Path(__file__).resolve().parents[1]
 SOURCE = PROJECT / "artwork" / "source" / "breakthrough-vfx" / "divine-qi-loop-6x4.png"
-OUTPUT = PROJECT / "public" / "assets" / "rework" / "effects" / "divine-qi-loop.webp"
+OUTPUT = PROJECT / "artwork" / "archive" / "legacy-public" / "assets" / "rework" / "effects" / "divine-qi-loop.webp"
 COLS, ROWS = 6, 4
 
 

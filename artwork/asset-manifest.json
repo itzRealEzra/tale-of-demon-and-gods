@@ -78,7 +78,7 @@
     {
       "id": "orthodox-card",
       "source": "source/path-cards/orthodox-card.png",
-      "web": "../public/assets/paths/orthodox-card.webp",
+      "web": "archive/legacy-public/assets/paths/orthodox-card.webp",
       "source_dimensions": "1536x1024",
       "web_dimensions": "768x512",
       "format": "quality 86 WebP, opaque",
@@ -93,7 +93,7 @@
     {
       "id": "demonic-card",
       "source": "source/path-cards/demonic-card.png",
-      "web": "../public/assets/paths/demonic-card.webp",
+      "web": "archive/legacy-public/assets/paths/demonic-card.webp",
       "source_dimensions": "1536x1024",
       "web_dimensions": "768x512",
       "format": "quality 86 WebP, opaque",
@@ -109,7 +109,7 @@
     {
       "id": "unorthodox-card",
       "source": "source/path-cards/unorthodox-card.png",
-      "web": "../public/assets/paths/unorthodox-card.webp",
+      "web": "archive/legacy-public/assets/paths/unorthodox-card.webp",
       "source_dimensions": "1536x1024",
       "web_dimensions": "768x512",
       "format": "quality 86 WebP, opaque",
@@ -125,7 +125,7 @@
     {
       "id": "orthodox-banner",
       "source": "source/visual-refresh/path-banners/orthodox-banner.png",
-      "web": "../public/assets/paths/orthodox-banner.webp",
+      "web": "archive/legacy-public/assets/paths/orthodox-banner.webp",
       "source_dimensions": "1024x1536",
       "web_dimensions": "512x768",
       "format": "lossless WebP with alpha",
@@ -138,7 +138,7 @@
     {
       "id": "demonic-banner",
       "source": "source/visual-refresh/path-banners/demonic-banner.png",
-      "web": "../public/assets/paths/demonic-banner.webp",
+      "web": "archive/legacy-public/assets/paths/demonic-banner.webp",
       "source_dimensions": "1024x1536",
       "web_dimensions": "512x768",
       "format": "lossless WebP with alpha",
@@ -151,7 +151,7 @@
     {
       "id": "unorthodox-banner",
       "source": "source/visual-refresh/path-banners/unorthodox-banner.png",
-      "web": "../public/assets/paths/unorthodox-banner.webp",
+      "web": "archive/legacy-public/assets/paths/unorthodox-banner.webp",
       "source_dimensions": "1024x1536",
       "web_dimensions": "512x768",
       "format": "lossless WebP with alpha",
@@ -164,7 +164,7 @@
     {
       "id": "game-plaque",
       "source": "source/ui/game-plaque.png",
-      "web": "../public/assets/ui/game-plaque.webp",
+      "web": "archive/legacy-public/assets/ui/game-plaque.webp",
       "source_dimensions": "1536x1024",
       "web_dimensions": "768x512",
       "format": "lossless WebP with alpha",
@@ -178,7 +178,7 @@
     {
       "id": "patch-notes-frame",
       "source": "source/ui/patch-notes-frame.png",
-      "web": "../public/assets/ui/patch-notes-frame.webp",
+      "web": "archive/legacy-public/assets/ui/patch-notes-frame.webp",
       "source_dimensions": "1254x1254",
       "web_dimensions": "768x768",
       "format": "lossless WebP with alpha and transparent center",
@@ -191,7 +191,7 @@
     },
     {
       "id": "game-mark",
-      "source": "../public/assets/game-mark.svg",
+      "source": "archive/legacy-public/assets/game-mark.svg",
       "format": "original SVG seal"
     },
     {
@@ -205,7 +205,7 @@
     {
       "id": "cultivation-scene",
       "source": "source/visual-refresh/ui/cultivation-scene.png",
-      "web": "../public/assets/ui/cultivation-scene.webp",
+      "web": "archive/legacy-public/assets/ui/cultivation-scene.webp",
       "source_dimensions": "1672x941",
       "web_dimensions": "1440x810",
       "format": "quality 88 WebP, opaque",
@@ -262,7 +262,7 @@
     {
       "id": "spiritual-root-emblem-atlas-r1",
       "source": "source/spiritual-roots/root-emblem-atlas-r1.png",
-      "web": "../public/assets/roots/{cloud,flame,frost,mountain,heaven,star}-{showcase,icon,chip}.webp",
+      "web": "archive/legacy-public/assets/roots/{cloud,flame,frost,mountain,heaven,star}-{showcase,icon,chip}.webp",
       "source_dimensions": "1536x1024",
       "web_dimensions": "512, 192 and 64px variants per root",
       "format": "WebP with alpha",
@@ -285,7 +285,7 @@
     {
       "id": "divine-qi-loop-24-cel",
       "source": "source/breakthrough-vfx/divine-qi-loop-6x4.png",
-      "web": "../public/assets/rework/effects/divine-qi-loop.webp",
+      "web": "archive/legacy-public/assets/rework/effects/divine-qi-loop.webp",
       "source_dimensions": "1536x1024",
       "web_dimensions": "1536x1024; 24 transparent 256x256 cells arranged 6x4",
       "format": "lossless WebP alpha atlas; near-zero background alpha removed",

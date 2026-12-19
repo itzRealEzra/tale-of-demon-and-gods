@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT_SOURCE = PROJECT / "artwork" / "source" / "spiritual-roots"
-ROOT_OUTPUT = PROJECT / "public" / "assets" / "roots"
+ROOT_OUTPUT = PROJECT / "artwork" / "archive" / "legacy-public" / "assets" / "roots"
 ROOTS = ("cloud", "flame", "frost", "mountain", "heaven", "star")
 ROOT_SIZES = {"showcase": 512, "icon": 192, "chip": 64}
 

@@ -64,7 +64,7 @@ affect delivered frame rate; no fixed FPS is assumed.
 
 ## Archived raster art
 
-The earlier WebP sheets and stills remain in `public/assets/solar-ink/` as
+The earlier WebP sheets and stills remain in `artwork/archive/legacy-public/assets/solar-ink/` as
 original project art, not active dependencies. For their alpha, unique-frame,
 60-exposure timing and loop seam audit, run `python scripts/test-solar-art.py`
 with Pillow installed.

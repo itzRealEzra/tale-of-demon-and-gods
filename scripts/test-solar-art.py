@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageStat
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "public" / "assets" / "solar-ink"
+ASSETS = ROOT / "artwork" / "archive" / "legacy-public" / "assets" / "solar-ink"
 # Archive metadata for the retained cel sheets; the live client now draws
 # continuously, without loading these sheets or needing their grid geometry.
 SCORES = [
