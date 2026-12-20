@@ -292,7 +292,7 @@ const recastSeatedWaists = Object.freeze(Object.fromEntries(Object.entries({
 let paintedActor = null;
 let paintedActorModule = null;
 function warmPaintedActor() {
-  if (!paintedActorModule) paintedActorModule = import("./hall-actor.js?v=ink-2d-1").catch(() => {
+  if (!paintedActorModule) paintedActorModule = import("./hall-actor.js?v=ink-2d-1-seated-breath-1").catch(() => {
     paintedActorModule = null;
     return null;
   });

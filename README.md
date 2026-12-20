@@ -22,6 +22,8 @@ To deploy the same static app to Cloudflare Workers, authenticate with `npx wran
 
 The playable journey continues from root selection to the Valley and Inner Hall. [The painted atlas](docs/painted-atlas.md) describes the current raster families, registration rules and art checks.
 
+The seated cultivator breathes more subtly while idle and while cultivating. See [Dantian and character motion](docs/VFX-AND-ANIMATION.md#other-animation-systems).
+
 ## Earlier art builds
 
 The following tools rebuild archived source families, not the current gameplay paintings. Install Pillow with `python -m pip install -r requirements-art.txt` before running the Python art commands. Run `npm run build:art` to rebuild character, path, and shared UI source families; `npm run build:root-art` exports the earlier spiritual-root showcase, icon, and chip variants. Run `npm run build:root-reroll-assets` to validate and mirror the Gemini pack in `gemini/root-reroll-animation/` to `public/assets/root-reroll/`. The live root screen keeps the transparent root WebPs fully opaque when revealed, while the black-corner VFX JPEGs are composited with `screen` by `public/root-ink-vfx.js` at 24 fps over the 2.85-second ritual.

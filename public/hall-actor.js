@@ -90,14 +90,22 @@ function prepare(context, image, plate, width, height, waistX, waistY, seated) {
     originalWords: new Uint32Array(base.data.buffer), outputWords: new Uint32Array(output.data.buffer) };
 }
 
+// Keep the seated breath quiet without damping breakthrough recoil.
+export function actorChestOffsets(width, height, breath, attention, recoil, seated) {
+  const respiration = seated ? breath * .48 : breath;
+  return [
+    width * respiration * (.025 + .018 * attention),
+    height * (respiration * (.0062 + .0048 * attention) - recoil * .006)
+  ];
+}
+
 // Inverse-sample a single illustration instead of overlapping cropped strips.
 // Premultiplied interpolation keeps translucent hair and ink edges free from halos.
-function composite(context, data, clock, phase, attention, recoil, waistX) {
+function composite(context, data, clock, phase, attention, recoil, waistX, seated) {
   const { width, height, plate, spans, weights, base, output, originalWords, outputWords } = data;
   const { data: src } = base, { data: dst } = output;
   const open = ramp(.04, .42, clock), breath = Math.sin(phase * Math.PI * 2) * open;
-  const chestY = plate.h * (breath * (.0062 + .0048 * attention) - recoil * .006);
-  const chestX = plate.w * breath * (.025 + .018 * attention);
+  const [chestX, chestY] = actorChestOffsets(plate.w, plate.h, breath, attention, recoil, seated);
   const hairX = plate.w * (.0067 + .0027 * attention) * open;
   const hairY = plate.h * .0026 * open;
   const sleeveX = plate.w * (.010 + .0047 * attention) * open;
@@ -225,7 +233,7 @@ export function mountHallActor({ image, host, x = .5, y = .70, mode = 'seated', 
         if (ctx.isContextLost?.()) { fail(); return; }
         const t = Math.min(1, recoilAge / .74);
         const recoil = t < 1 ? Math.sin(Math.PI * t) * Math.exp(-1.8 * t) * strength : 0;
-        if (composite(ctx, surface, clock, phase, attention, recoil, waistX)) ++movingFrames;
+        if (composite(ctx, surface, clock, phase, attention, recoil, waistX, seated)) ++movingFrames;
         ++frames; report('canvas2d');
         lastFrameMs = view.performance.now() - start;
         paintedAt = !Number.isFinite(elapsed) ? now
