@@ -26,7 +26,7 @@ The seated cultivator breathes more subtly while idle and while cultivating. See
 
 Tap the painted Inner Hall or its ink-wash label to enter. The Valley map pans by translation, and smaller crane flocks pass across its distant sky. Reduced motion shows still birds that move with the map as you pan. In the Hall, the first Mortal → Qi Refinement breakthrough costs 25 Qi and always succeeds. Later attempts keep their own odds.
 
-Four separate ink streams twist clockwise near the Dantian and drain into it without forming a ring. The Hall dims so the Dantian stands out, then relights as the effect settles. Only major success cracks space, lights an eight-petal floor seal, sends a shell outward, and changes the Dantian to the new realm color. Minor success and failure stay in the source realm. See the [breakthrough score](docs/VFX-AND-ANIMATION.md#breakthrough-score).
+Four separate ink streams twist clockwise near the Dantian and drain into it without forming a ring. The Hall dims so the Dantian stands out, then relights as the effect settles. Only major success cracks space, lights an eight-petal floor seal, sends a shell outward, and changes the Dantian to the new realm color. On a successful minor breakthrough, two close-set ink strokes curl inward into a small knot at the Dantian. The attempt advances one stage without changing realms; failure has no flourish. See the [breakthrough score](docs/VFX-AND-ANIMATION.md#breakthrough-score).
 
 ## Earlier art builds
 

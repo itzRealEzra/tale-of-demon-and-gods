@@ -93,6 +93,9 @@ export function hallDantianPhases({frame=0,revealFrame=149,revealed,kind="major"
   return {
     q, tail:t, intake, carpet:intake, convergence, failed, majorWon, minorWon,
     supply, surface, flow, pull, caught, contact, feed, radialLock, finish, absorbed, settle,
+    minorFlourish:minorWon&&alive?smooth(.01,.135,t)*(1-smooth(.38,.61,t)):0,
+    minorGather:minorWon&&alive?smooth(.125,.64,t):0,
+    minorKnot:minorWon&&alive?smooth(.18,.34,t)*(1-smooth(.48,.80,t)):0,
     orbit:surface, armSpan:lerp(1.10,.018,convergence),
     glint:alive?caught*pulse:0,
     glow:alive?(release?lerp(.90,.30,smooth(.23,.92,t))*pulse*(.93+.15*settle):
@@ -536,11 +539,95 @@ function drawCalmAfterglow(ctx,p,P){
   ctx.restore();
 }
 
+// The small rite belongs to the Dantian, not to the floor. Two interrupted
+// spirals press toward the waist, their taper formed in the path itself.
+// All three groups have the same commands with or without native Path2D.
+const minorMeridian=(()=>{
+  const body=[],veins=[],knot=[
+    ["moveTo",-.158,.034],
+    ["bezierCurveTo",-.099,-.012,-.052,-.049,-.015,-.044],
+    ["bezierCurveTo",-.047,-.078,-.051,-.108,-.041,-.132],
+    ["bezierCurveTo",-.023,-.086,.004,-.073,.031,-.042],
+    ["bezierCurveTo",.064,-.065,.114,-.056,.169,-.031],
+    ["bezierCurveTo",.108,-.019,.075,.016,.042,.021],
+    ["bezierCurveTo",.052,.049,.045,.075,.021,.101],
+    ["bezierCurveTo",.016,.065,-.012,.056,-.023,.029],
+    ["bezierCurveTo",-.059,.054,-.112,.044,-.158,.034],
+    ["closePath"]
+  ];
+  function trace(list,a,r,w,start,end,pressure){
+    const collect={
+      beginPath(){},
+      moveTo:(...p)=>list.push(["moveTo",...p]),
+      lineTo:(...p)=>list.push(["lineTo",...p]),
+      bezierCurveTo:(...p)=>list.push(["bezierCurveTo",...p]),
+      closePath:()=>list.push(["closePath"])
+    };
+    const side=k=>smoothSamples(start,end,11,t=>{
+      const angle=a+2.04*t;
+      const stem=r*(1-.67*t)+.008*Math.sin(t*TAU);
+      const f=(t-start)/(end-start);
+      const width=w*Math.sin(PI*f)**.67*(.69+.31*Math.sin(t*9+pressure)**2);
+      return [Math.cos(angle)*(stem+(k-.1)*width),Math.sin(angle)*(stem+(k-.1)*width)];
+    });
+    band(collect,side(1),side(-1));
+  }
+  for(const [a,r,w,pressure] of [[-.79,.286,.043,.18],[2.31,.308,.046,1.12]]){
+    trace(body,a,r,w,0,1,pressure);
+    trace(veins,a+.029,r+.010,w*.31,.13,.91,pressure);
+  }
+  return [body,veins,knot];
+})();
+let minorPaths;
+function fillMinorPath(ctx,index,paint,alpha){
+  if(alpha<.008)return;
+  const commands=minorMeridian[index];
+  if(typeof globalThis.Path2D==="function"){
+    minorPaths??=minorMeridian.map(shape=>{
+      const path=new Path2D();
+      for(const [op,...args] of shape)path[op](...args);
+      return path;
+    });
+    ctx.fillStyle=paint;
+    ctx.globalAlpha=unit(alpha);
+    ctx.fill(minorPaths[index]);
+  }else{
+    ctx.beginPath();
+    for(const [op,...args] of commands)ctx[op](...args);
+    fill(ctx,paint,alpha);
+  }
+}
+function drawMinorMeridian(ctx,p,P){
+  const [deep,shade,body,rim,light]=P;
+  if(p.minorFlourish>=.008){
+    // The plane is shallow enough that rotation cannot reach the face.
+    // Contraction and clockwise carriage share the original Hall frame.
+    const inner=lerp(1,.35,p.minorGather);
+    ctx.save();ctx.translate(0,.020);ctx.scale(inner,inner*.57);ctx.rotate(.16+1.17*p.minorGather);
+    const pigment=linear(ctx,-.25,-.070,.23,.100,[[0,shade,.74],[.28,body,1],[.52,rim,.96],
+      [.68,body,.94],[.84,rim,.98],[1,shade,.83]]);
+    fillMinorPath(ctx,0,pigment,p.minorFlourish*.95);
+    fillMinorPath(ctx,1,rgba(light),p.minorFlourish*.81);
+    ctx.restore();
+  }
+  if(p.minorKnot>=.008){
+    // A cut-brush four-tip stroke, not a radial flash. It gathers toward
+    // the stationary source-colored nucleus and disappears below it.
+    const inner=lerp(1,.56,smooth(.30,.80,p.tail));
+    ctx.save();ctx.translate(0,.005);ctx.scale(inner,inner*.82);ctx.rotate(-.15);
+    const pigment=linear(ctx,-.14,.020,.13,-.05,[[0,shade,.15],[.23,body,.62],[.47,rim,.96],
+      [.55,light,.94],[.70,rim,.83],[1,deep,.10]]);
+    fillMinorPath(ctx,2,pigment,p.minorKnot*.82);
+    ctx.restore();
+  }
+}
+
 // Even on the success beat a layer can be genuinely empty. The adapter
 // uses exactly these gates to avoid raster work until a layer has paint.
 export function hallGraphicsLayerActive(p,front){
   const ring=p.seal>=.007||p.burst>=.007||p.fragments>=.008;
-  return ring||front&&(p.intake>=.008||p.glow>=.007||p.crack>=.006||p.flash>=.004||p.afterglow>=.006);
+  return ring||front&&(p.intake>=.008||p.glow>=.007||p.crack>=.006||p.flash>=.004||p.afterglow>=.006||
+    p.minorFlourish>=.008||p.minorKnot>=.008);
 }
 
 function drawPearl(ctx,p,P){
@@ -619,6 +706,14 @@ export function drawHallBreakthroughGraphics(ctx,options={}){
     if(front){
       if(p.majorWon&&(p.burst>=.007||p.fragments>=.008||p.crack>=.006||p.flash>=.004||p.seal>=.007))
         protectFaceFromInk(ctx,inkFaceAperture(faceBounds,x,y,radius));
+      if(p.minorFlourish>=.008||p.minorKnot>=.008){
+        drawMinorMeridian(ctx,p,source);
+        const aperture=inkFaceAperture(faceBounds,x,y,radius);
+        // Ordinary seated bounds are well above this localized flourish.
+        // If the pose does intersect its conservative envelope, keep the
+        // same measured padded-face protection as the wider ink/release.
+        if(aperture.cy+1.245*aperture.rh>-.205)protectFaceFromInk(ctx,aperture);
+      }
       drawCalmAfterglow(ctx,p,pearl);
       drawPearl(ctx,p,pearl);
     }

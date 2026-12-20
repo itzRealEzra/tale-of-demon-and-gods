@@ -1,6 +1,6 @@
 /* Presentation-only bridge between the existing Hall score and native Canvas2D. */
 import "./breakthrough-palettes.js";
-import { HALL_GRAPHIC_FRAMES, drawHallBreakthroughGraphics, hallDantianPhases, hallGraphicsLayerActive } from "./hall-breakthrough-graphics.js?v=hall-divine-polish-1";
+import { HALL_GRAPHIC_FRAMES, drawHallBreakthroughGraphics, hallDantianPhases, hallGraphicsLayerActive } from "./hall-breakthrough-graphics.js?v=hall-minor-rite-1";
 
 const clamp = (value, min, max) => Math.min(max,Math.max(min,value));
 

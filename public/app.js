@@ -751,7 +751,7 @@ let hallPaintKey = "";
 let hallGraphicsModule = null, hallGraphicsLoading = null;
 function warmHallGraphics() {
   if (!hallGraphicsLoading) {
-    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-divine-polish-1").then(module => {
+    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-minor-rite-1").then(module => {
       hallGraphicsModule = module;
       return module;
     },() => {

@@ -9,19 +9,22 @@ tags: [tale, art/vfx, animation, audio]
 
 ## Breakthrough score
 
-The `hall-divine-polish-1` effect uses original Canvas2D graphics and a presentation-only Hall dimmer. Its center is the active cultivator's lower-abdomen Dantian. It leaves the Hall, grounded character, and HUD in place and uses no sprites, clouds, dragons, or pixels from the references.
+The Hall breakthrough effect uses original Canvas2D graphics and a presentation-only Hall dimmer. Its center is the active cultivator's lower-abdomen Dantian. It leaves the Hall, grounded character, and HUD in place and uses no sprites, clouds, dragons, or pixels from the references.
 
 | Beat | What the player sees |
 | --- | --- |
 | 1. Arrive | Four separate streams start in distant diagonal areas of the Hall. Each follows one of the sketch's fixed clockwise hooks, with a broad ink body and a tapered tip rather than a metal edge. The waist stays dark until the ink reaches it. |
 | 2. Absorb | The leading tips reach the waist first. Each stream keeps its original distant curve, then twists clockwise and narrows close to the waist. The four streams suggest one vortex while keeping clear gaps; they never form a ring. As the tails drain, the room and seated figure dim, leaving the source-colored pearl as the main bright point. The same lead-in plays before either outcome in each attempt class. |
 | 3. Major success only | After absorption, the fracture starts at the Dantian in the dim Hall. An eight-petal floor engraving lights around it, and the separate segmented shell expands past it. The seal and shell use the **source** realm palette, with small ivory and gilt accents on the seal. |
-| 4. Settle | On major success, only the late Dantian pearl and its small afterglow take the new realm color. First major: graphite/silver Mortal to green Qi Refinement. On minor success, the Dantian settles locally in the current realm with no fracture, seal or outward shell. Hall lighting restores as the outcome plays out. |
+| Major settle | Only the late Dantian pearl and its small afterglow take the new realm color. First major: graphite/silver Mortal to green Qi Refinement. Hall lighting restores as the outcome plays out. |
+| Minor success only | After the existing reveal, two close-set brush strokes turn inward around the waist and gather into a small, four-tip brush knot under the Dantian pearl. The flourish uses the **current** realm palette and fades before the rite ends. One stage advances within that realm; there is no fracture, floor seal, or outward shell. |
 | Failure | The Dantian glow fades in the source realm and the Hall relights. The absorbed ink does not return. There is no fracture, seal, outward shell, or destination color. |
 
-### Implemented art: `hall-divine-polish-1`
+### Implemented art: `hall-minor-rite-1`
 
 Both outcomes use the same clock for each attempt class: 7,800 ms with the reveal gate at 78% for a major, or 4,200 ms at 75% for a minor. `public/root-ritual.js` provides timing; `public/hall-graphics-ritual.js` owns layers and cleanup, hiding the resting Dantian glow only while the Canvas2D effect is mounted and restoring it on teardown; `public/hall-breakthrough-graphics.js` draws the original ink streams and release graphics. The visuals do not decide odds, change Qi, advance a realm, or grant rewards.
+
+The minor flourish starts only after a successful result on the existing 3.15 s minor reveal gate. It draws only on the foreground canvas around the anchored pearl and stays within the existing 4.20 s attempt. The major sequence, failure fade, Hall lighting, reduced-motion path, and audio cues are unchanged.
 
 **Rendering:** the Hall adapter shares each phase sample and its live pose registration across the two layers. An empty layer skips new bounds reads and paint; any previous pixels clear once, and resizing a canvas already clears it. The seal’s fixed vector shapes are reused via `Path2D` when available, with the same Canvas2D drawing commands as a fallback. The dimmer changes opacity only and clears at teardown; reduced motion bypasses it.
 

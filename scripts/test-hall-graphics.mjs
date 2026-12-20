@@ -625,7 +625,8 @@ test("only a successful major emits a spatial crack and outward shell; all other
       const pair=both(f,kind,true,"mortal","refinement",gate,durationMs);
       assert.equal(actualPaint(pair[0]).length,0,`${kind} F${f} never paints a rear shell`);
       const reach=extent(actualPaint(pair[1]));
-      assert.ok(reach<.19,
+      const minorFlourish=kind==="minor"&&(t[f].minorFlourish>=.008||t[f].minorKnot>=.008);
+      assert.ok(reach<(minorFlourish?.35:.19),
         `${kind} F${f} shows only a local Dantian response: no re-emerging ink, angular crack, or expanding shell (${reach.toFixed(3)})`);
     }
   }
@@ -1026,6 +1027,93 @@ test("the Hall reveals a minor result without promoting a realm",()=>{
   assert.ok(shown,"a successful minor still reveals the result before teardown");
 });
 
+test("only a successful minor paints two inward brushes before a source-color waist knot",()=>{
+  const win=breakthroughTiming({major:false,success:true,realmIndex:0,toRealmIndex:0});
+  const gate=Math.round(win.revealAt*LAST), last=LAST;
+  assert.equal(win.durationMs,4200);assert.equal(win.revealAt,.75);
+  const ticks=Array.from({length:LAST+1},(_,frame)=>hallDantianPhases({
+    frame,revealFrame:gate,revealed:frame>=gate,kind:"minor",durationMs:4200}));
+  const start=first(ticks,p=>p.minorFlourish>.75), peakKnot=peak(ticks,"minorKnot");
+  const close=first(ticks,p=>p.minorGather>.65&&p.minorFlourish>.5);
+  assert.ok(start>gate&&start<peakKnot&&start<close&&peakKnot<last);
+  assert.ok(ticks.slice(0,gate+1).every(p=>!(p.minorFlourish||p.minorGather||p.minorKnot)));
+  assert.ok(ticks.every(p=>!(p.seal||p.burst||p.crack||p.afterglow||p.promoted)));
+  assert.equal(ticks[last].minorFlourish+ticks[last].minorKnot,0);
+  const appearance=(frame,branch,layer="front",target="foundation")=>
+    snapshot(layer,frame,branch,true,"refinement",target,gate,4200);
+  const brush=trace=>actualPaint(trace).find(p=>p.contours.length===2&&p.contours.every(path=>path.length>24));
+  const reach=shape=>Math.max(...shape.contours.flatMap(path=>path.map(p=>Math.hypot(...p))));
+  const early=brush(appearance(start,"minor")), inward=brush(appearance(close,"minor"));
+  assert.ok(early&&inward,"two long closed watercolor folds with a dry gap are actually drawn");
+  assert.ok(reach(early)>.25&&reach(early)<.35&&reach(inward)<reach(early)*.65,
+    "the visible brush groups draw inward, rather than flashing or expanding across the Hall");
+  for(const contour of early.contours){
+    const other=early.contours[contour===early.contours[0]?1:0];
+    assert.ok(!contour.slice(1,-1).some(p=>inside(other,p))&&!inside(contour,[0,0]),
+      "both strokes remain separate, open around the center, and never form a ring");
+  }
+  const tau=points=>{
+    const count=points.length, centroid=points.reduce(([x,y],[a,b])=>[x+a/count,y+b/count],[0,0]);
+    return [centroid[0],(centroid[1]-.020)/.57];
+  };
+  assert.ok(early.contours.every((path,i)=>angularTravel(tau(path),tau(inward.contours[i]))>.31),
+    "both visible forms sweep clockwise in the local Dantian plane");
+  const pulse=actualPaint(appearance(peakKnot,"minor"),undefined,undefined,true);
+  const knot=pulse.find(m=>m.contours.length===1&&m.contours[0].length>=30&&
+    m.gradient?.type==="createLinearGradient"&&m.gradient.args[0]===-.14);
+  assert.ok(knot&&reach(knot)<.18&&knot.gradient.stops.some(([,color])=>color.includes("219,245,190")),
+    "the calligraphic glint is visibly filled and tightly confines a current-refinement color");
+  assert.deepEqual(appearance(peakKnot,"minor","front","nascent"),appearance(peakKnot,"minor"),
+    "visual success cannot reveal next realm pigment");
+  for(const frame of [start,close,peakKnot]){
+    assert.equal(appearance(frame,"minor","rear").length,0,"minor has no rear draw");
+    assert.equal(brush(appearance(frame,"failure")),undefined);
+    const parts=actualPaint(appearance(frame,"failure"));
+    assert.ok(parts.every(p=>reach(p)<.19),"a failed minor still fades in place");
+  }
+});
+
+test("the minor brush keeps registered face pixels clear and reuses three native paths",()=>{
+  const gate=143,start=151, peak=159;
+  const active=(frame,face)=>snapshot("front",frame,"minor",true,"refinement","foundation",gate,4200,face);
+  const {x,y,radius}=PORTRAIT;
+  const face={x:x+radius*.165,y:y-radius*.07,width:radius*.080,height:radius*.088};
+  const masked=actualPaint(active(start,face),undefined,undefined,true).filter(p=>p.composite==="destination-out");
+  assert.equal(masked.length,1,"unexpectedly close face registration still uses the measured local guard");
+  const alphaAt=inkAlphaSampler(active(start,face));
+  let hits=0;
+  for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){
+    const {alpha,unmasked}=alphaAt([.165+i*.010,-.07+j*.011]);
+    assert.ok(alpha<.002,"the entire stress-case face stays clear, including its perimeter");
+    if(unmasked>.1)hits++;
+  }
+  assert.ok(hits>5,"the stress-case face overlaps real ink before masking");
+  const normal={x:x-radius*.14,y:y-radius*.58,width:radius*.28,height:radius*.18};
+  const ordinary=actualPaint(active(start,normal),undefined,undefined,true);
+  assert.ok(!ordinary.some(p=>p.composite==="destination-out"),"ordinary close-only minor skips unnecessary face masking");
+  const old=globalThis.Path2D, created=[];
+  class ProbePath{constructor(){this.commands=[];created.push(this);}}
+  for(const op of ["moveTo","lineTo","bezierCurveTo","closePath"]){
+    ProbePath.prototype[op]=function(...args){this.commands.push([op,...args]);};
+  }
+  try{
+    const fallback=active(peak);
+    globalThis.Path2D=ProbePath;
+    const cached=active(peak);
+    const again=active(peak+1);
+    assert.equal(created.length,3);
+    assert.ok(again.some(([op,path])=>op==="fill"&&created.includes(path)));
+    const paths=cached.filter(([op,path])=>op==="fill"&&created.includes(path)).map(([,path])=>path);
+    assert.equal(paths.length,3,"two batch fills for both curls, plus one knot");
+    for(const {commands} of paths)
+      assert.ok(fallback.some((_,i)=>JSON.stringify(fallback.slice(i,i+commands.length))===JSON.stringify(commands)),
+        "native and fallback paint identical vector commands");
+  }finally{
+    if(old===undefined)delete globalThis.Path2D;
+    else globalThis.Path2D=old;
+  }
+});
+
 test("the foreground intake paints above the actor without intercepting the Hall HUD",()=>{
   const read=path=>readFileSync(new URL("../public/"+path,import.meta.url),"utf8");
   const app=read("app.js"), hall=read("ink-hall.css"), base=read("styles.css");
@@ -1047,9 +1135,9 @@ test("the foreground intake paints above the actor without intercepting the Hall
 
 test("production Hall does not instantiate an old sprite-backed performer or alter Root timing", () => {
   const read = path => readFileSync(new URL("../public/"+path,import.meta.url),"utf8");
-  assert.match(read("index.html"),/app\.js\?v=[^"]*hall-divine-polish-1/);
-  assert.match(read("app.js"),/hall-graphics-ritual\.js\?v=hall-divine-polish-1/);
-  assert.match(read("hall-graphics-ritual.js"),/hall-breakthrough-graphics\.js\?v=hall-divine-polish-1/);
+  assert.match(read("index.html"),/app\.js\?v=[^"]*hall-minor-rite-1/);
+  assert.match(read("app.js"),/hall-graphics-ritual\.js\?v=hall-minor-rite-1/);
+  assert.match(read("hall-graphics-ritual.js"),/hall-breakthrough-graphics\.js\?v=hall-minor-rite-1/);
   assert.doesNotMatch(read("app.js"),/hall-atmosphere\.js|warmInk\("breakthrough"\)|newInkPlayback\(breakthroughTiming|hall-breakthrough-grades/);
   assert.match(read("app.js"),/attempt\.playback\s*=\s*newInkPlayback\(\{\s*\.\.\.attempt\.timing/);
   assert.doesNotMatch(read("hall-breakthrough-graphics.js")+read("hall-graphics-ritual.js"),/drawImage|new Image|new OffscreenCanvas|fetch\(/);
