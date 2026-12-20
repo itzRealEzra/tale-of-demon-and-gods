@@ -54,11 +54,16 @@ test("the lobby has one accessible Inner Hall landmark inside the map and no old
   const mapImage=one(tags.filter(el=>el.classes.includes("atlas-paint")),"one reference-led atlas painting");
   const mapLayer=one(mapImage.parents.filter(el=>el.classes.includes("world-landscape")),"the moving map art plane");
   assert.ok(entrance.parents.includes(mapLayer),"painting and portal must share the same camera transform");
-  for(const id of ["atlas-sky","atlas-mist","atlas-crane"]){
+  for(const id of ["atlas-sky","atlas-mist"]){
     const decorative=one(tags.filter(el=>el.classes.includes(id)),id+" is a separate depth");
     assert.ok(decorative.parents.includes(world)&&!decorative.parents.includes(mapLayer));
     assert.equal(decorative.data.get("aria-hidden"),"true");
   }
+  const flight=one(tags.filter(el=>el.classes.includes("atlas-flight")),"one route in atlas coordinates");
+  const bird=one(tags.filter(el=>el.classes.includes("atlas-crane")),"one decorative crane");
+  assert.equal(flight.parents.at(-1),mapLayer,"the flight track shares the real atlas camera");
+  assert.equal(bird.parents.at(-1),flight,"the crane must fly on the atlas track, not follow the viewport");
+  assert.equal(flight.data.get("aria-hidden"),"true");
   const assets=read("gameplay-asset-manifest.js");
   for(const art of ["valley/cloudstep-atlas.webp","valley/atlas-crane.svg"])
     assert.ok(assets.includes(art)&&app.includes(art),art+" must ship and preload, not exist only in the art archive");
@@ -70,22 +75,22 @@ test("the lobby has one accessible Inner Hall landmark inside the map and no old
   assert.match(crane,/<path\b/);
   assert.doesNotMatch(crane,/<(?:script|image|foreignObject)\b|(?:src|href)="https?:/i);
 
-  assert.match(page,/href="\.\/ink-valley-atlas\.css\?v=valley-atlas-1"/);
+  assert.match(page,/href="\.\/ink-valley-atlas\.css\?v=valley-atlas-1-crane-world-1"/);
   const css=read("ink-valley-atlas.css");
-  const depth=["sky","mist","crane"].map(name=>{
+  const depth=["sky","mist"].map(name=>{
     const rules=[...css.matchAll(new RegExp(`\\.valley-atlas \\.atlas-${name}\\s*\\{([^}]+)\\}`,"g"))];
     const rule=rules.find(m=>m[1].includes("--valley-camera"))?.[1]??"";
     const multiplier=Number(rule.match(/var\(--valley-camera[^)]*\)\)\s*\*\s*([\d.]+)%/)?.[1]);
     assert.ok(multiplier>0,name+" must pan with, but at a different depth from, the map");
     return multiplier;
   });
-  assert.equal(new Set(depth).size,3,"sky, mist and crane should not all travel as one layer");
-  assert.match(css,/\.atlas-sky,\s*\.valley-atlas \.atlas-mist,\s*\.valley-atlas \.atlas-crane\s*\{[^}]*pointer-events:\s*none/);
+  assert.equal(new Set(depth).size,2,"sky and mist should retain separate parallax depths");
   assert.match(css,/\.atlas-hall:focus-visible\s*\{[^}]*outline:\s*2px/);
   assert.match(css,/\.atlas-hall\s*\{[^}]*min-height:\s*(?:4[4-9]|[5-9]\d)px/);
   const reduced=css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-  assert.match(reduced,/\.atlas-crane img\s*\{\s*animation:\s*none/);
-  assert.match(reduced,/:is\(\.atlas-sky,\.atlas-mist,\.atlas-crane\)\s*\{\s*transform:\s*none/);
+  assert.match(reduced,/:is\(\.atlas-sky,\.atlas-mist\)\s*\{\s*transform:\s*none/);
+  assert.doesNotMatch(reduced,/\.world-landscape[^{}]*\{[^}]*\b(?:transform|translate|left|width|height)\s*:/,
+    "reduced motion never disables or changes the atlas camera or reference box");
 
   assert.doesNotMatch(lobby,/world-cultivation-bar|open-market(?:-shortcut)?|recenter-valley|market-plaque|market-shortcut/,
     "the bottom dock and both Market triggers must not be rendered");
@@ -233,9 +238,35 @@ test("the crane articulates both feathered wings independently of map and flight
   }
 
   const stage=read("ink-valley-atlas.css");
-  assert.match(stage,/\.atlas-crane img\s*\{[^}]*animation:\s*atlas-crane-flight\b/,
-    "the existing parent glide is a separate animation");
-  assert.match(stage,/\.atlas-crane\s*\{[^}]*transform:[^}]*--valley-camera/);
+  const rules=[...stage.matchAll(/([^{}]+)\{([^{}]+)\}/g)];
+  const track=rules.find(([,selector,d])=>/\.atlas-flight\s*$/.test(selector)&&/animation:\s*atlas-crane-flight/.test(d))?.[2];
+  assert.ok(track,"the full atlas flight wrapper, not an image in the viewport, owns the flight");
+  assert.ok(rules.some(([,selector,d])=>/\.atlas-flight\b/.test(selector)&&/position:\s*absolute/.test(d)));
+  assert.match(track,/inset:\s*0\s*;/,"percentage flight coordinates need the full atlas box");
+  for(const [,selector,d] of rules.filter(([,sel])=>/\.atlas-(flight|crane)\b/.test(sel))){
+    assert.doesNotMatch(d,/--valley-camera/,"the crane must receive panning only from its atlas ancestor");
+    assert.doesNotMatch(d,/pointer-events:\s*auto/,"the decorative flight cannot intercept taps");
+  }
+  assert.ok(rules.some(([,selector,d])=>/\.atlas-flight\b/.test(selector)&&/pointer-events:\s*none/.test(d)),
+    "the entire flight plane is pointer-transparent");
+  const motion=cssBody(stage,"@keyframes atlas-crane-flight");
+  const transforms=[...motion.matchAll(/transform:\s*([^;]+)/g)].map(m=>m[1].trim());
+  const percentage=/^translate\(\s*(-?[\d.]+)%\s*,\s*(-?[\d.]+)%\s*\)$/;
+  assert.ok(transforms.length>=4&&transforms.every(value=>percentage.test(value)),
+    "flight waypoints are atlas percentages, not viewport lengths, camera offsets or image-relative rotation");
+  const xs=transforms.map(value=>Number(value.match(percentage)[1]));
+  assert.ok(Math.max(...xs)-Math.min(...xs)>40,"the crane must follow its own appreciable route across the atlas");
+  const origin=track.match(/transform:\s*([^;]+)/)?.[1]?.trim();
+  assert.ok(percentage.test(origin??""));
+  const reducedStage=cssBody(stage,"@media (prefers-reduced-motion: reduce)");
+  const resting=cssBody(reducedStage,".atlas-flight");
+  assert.match(resting,/animation:\s*none/);
+  assert.match(reducedStage,/\.atlas-flight,\s*\.valley-atlas \.atlas-crane img\s*\{[^}]*animation:\s*none/,
+    "reduced motion stops the separate body bank as well as the atlas-local glide");
+  const parked=resting.match(/transform:\s*([^;]+)/)?.[1]??origin;
+  assert.equal(parked.replace(/\s/g,""),origin.replace(/\s/g,""),
+    "reduced motion parks the crane at its authored point on the atlas, not on the screen");
+  assert.doesNotMatch(resting,/\b(?:inset|left|width|height)\s*:/,"reduced motion keeps the same atlas-sized flight plane");
   const marker="crane-wingbeat-1", assets=read("gameplay-asset-manifest.js");
   for(const file of ["atlas-crane.svg","atlas-crane-still.svg"]){
     const asset="valley/"+file+"?v="+marker;
@@ -243,7 +274,7 @@ test("the crane articulates both feathered wings independently of map and flight
       "fetch and Welcome preload must key the same exact crane: "+file);
   }
   assert.match(app,/gameplay-asset-manifest\.js\?v=boot-tutorial-2d-2-valley-atlas-1-crane-wingbeat-1-still-1"/);
-  assert.match(page,/app\.js\?v=[^"]*valley-atlas-1-crane-wingbeat-1-still-1"/);
+  assert.match(page,/app\.js\?v=[^"]*valley-atlas-1-crane-wingbeat-1-still-1-crane-world-1"/);
 
   // Select a separate still in the document itself. A cached external SVG
   // may not re-evaluate its own media query after motion changes mid-session.

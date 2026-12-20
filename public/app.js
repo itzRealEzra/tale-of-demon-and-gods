@@ -1250,12 +1250,14 @@ function renderMain() {
             <span>Inner Hall</span>
             <small class="hall-entry-ready" id="hall-entry-status" hidden>Breakthrough ready</small>
           </button>
+          <div class="atlas-flight" aria-hidden="true">
+            <div class="atlas-crane"><picture>
+              <source media="(prefers-reduced-motion: reduce)" srcset="${stillCrane}">
+              <img src="${valleyCrane}" alt="" draggable="false">
+            </picture></div>
+          </div>
         </div>
         <div class="atlas-mist" aria-hidden="true"></div>
-        <div class="atlas-crane" aria-hidden="true"><picture>
-          <source media="(prefers-reduced-motion: reduce)" srcset="${stillCrane}">
-          <img src="${valleyCrane}" alt="" draggable="false">
-        </picture></div>
       </div>
       ${iosGame && !state.valleyHintSeen ? '<p class="atlas-hint valley-hint" aria-hidden="true">Swipe to explore the Valley</p>' : ""}
     </section>`;

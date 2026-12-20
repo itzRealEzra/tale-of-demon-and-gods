@@ -1,5 +1,5 @@
-/* Valley only. The landmark and painting share one transform; the weather
-   and crane use separate scenic depths and never own pointer input. */
+/* Valley only. The landmark, painting and crane share the map camera;
+   the weather has independent depth and decorative layers never own input. */
 .main-game-view.valley-atlas {
   display: block;
   isolation: isolate;
@@ -28,7 +28,7 @@
 }
 .valley-atlas .atlas-sky,
 .valley-atlas .atlas-mist,
-.valley-atlas .atlas-crane { position:absolute; pointer-events:none; }
+.valley-atlas .atlas-flight { position:absolute; pointer-events:none; }
 
 .valley-atlas .atlas-sky {
   z-index: 0;
@@ -93,29 +93,45 @@
     radial-gradient(ellipse 24% 10% at 15% 71%,#eef0e6a8,transparent),
     radial-gradient(ellipse 38% 7% at 64% 88%,#e2e5db90,transparent);
 }
-.valley-atlas .atlas-crane {
+/* The flight track has the exact width and height of the painting, not
+   the viewport. Its own time changes position inside that world; panning
+   only applies the ancestor camera transform once. */
+.valley-atlas .atlas-flight {
   z-index: 2;
-  top: 25%;
-  left: 67%;
+  inset: 0;
+  transform: translate(60.8%,17%);
+  opacity: .94;
+  animation: atlas-crane-flight 27s linear infinite;
+}
+.valley-atlas .atlas-crane {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: clamp(56px,17cqw,108px);
-  transform: translateX(calc((.5 - var(--valley-camera,.5)) * 175%));
 }
 .valley-atlas .atlas-crane img {
   display: block;
   width: 100%;
   height: auto;
   transform: scaleX(-1);
-  opacity: .94;
   filter: drop-shadow(0 2px 3px #42494339);
-  animation: atlas-crane-flight 27s linear infinite;
+  animation: atlas-crane-bank 27s linear infinite;
 }
 @keyframes atlas-crane-flight {
-  0% { transform: translate(12cqw,1cqh) rotate(-5deg) scaleX(-1); opacity: .88; }
-  19% { transform: translate(-16cqw,-1cqh) rotate(1deg) scaleX(-1); opacity: .96; }
-  38% { transform: translate(-44cqw,-2.5cqh) rotate(-3deg) scaleX(-1); opacity: .94; }
-  65% { transform: translate(-96cqw,-4cqh) rotate(2deg) scaleX(-1); opacity: 0; }
-  66%,99% { transform: translate(47cqw,3cqh) scaleX(-1); opacity: 0; }
-  100% { transform: translate(12cqw,1cqh) rotate(-5deg) scaleX(-1); opacity: .88; }
+  0% { transform: translate(60.8%,17%); opacity: .88; }
+  19% { transform: translate(46.5%,16%); opacity: .96; }
+  38% { transform: translate(32.3%,14.2%); opacity: .94; }
+  60% { transform: translate(15.8%,12.8%); opacity: .9; }
+  65% { transform: translate(12%,12.5%); opacity: 0; }
+  66% { transform: translate(83%,18.5%); opacity: 0; }
+  72% { transform: translate(80.5%,18.2%); opacity: .9; }
+  100% { transform: translate(60.8%,17%); opacity: .88; }
+}
+@keyframes atlas-crane-bank {
+  0%,100% { transform: rotate(-4deg) scaleX(-1); }
+  19% { transform: rotate(1deg) scaleX(-1); }
+  38% { transform: rotate(-3deg) scaleX(-1); }
+  65%,66% { transform: rotate(2deg) scaleX(-1); }
 }
 .valley-atlas .atlas-hall {
   position: absolute;
@@ -240,6 +256,6 @@
   .valley-atlas .atlas-wallet .main-game-hud__label { font-size: .64rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .valley-atlas .atlas-crane img { animation: none; }
-  .valley-atlas :is(.atlas-sky,.atlas-mist,.atlas-crane) { transform: none; }
+  .valley-atlas .atlas-flight, .valley-atlas .atlas-crane img { animation: none; }
+  .valley-atlas :is(.atlas-sky,.atlas-mist) { transform: none; }
 }
