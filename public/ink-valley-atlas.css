@@ -1,0 +1,245 @@
+/* Valley only. The landmark and painting share one transform; the weather
+   and crane use separate scenic depths and never own pointer input. */
+.main-game-view.valley-atlas {
+  display: block;
+  isolation: isolate;
+  color: #24312e;
+  background: #e3dfd3;
+}
+.valley-atlas .main-game-world {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  isolation: isolate;
+  container-type: size;
+  background: linear-gradient(170deg,#f2eee4 5%,#e9e6da 38%,#e3e1d6 68%,#c5c6b9);
+}
+.valley-atlas .main-game-world:focus-visible {
+  outline: 2px solid #386155;
+  outline-offset: -4px;
+  z-index: 1;
+}
+:root[data-game-layout="ios"] .valley-atlas .main-game-world {
+  touch-action: none;
+  background: linear-gradient(170deg,#f2eee4 5%,#e9e6da 38%,#e3e1d6 68%,#c5c6b9);
+}
+.valley-atlas .atlas-sky,
+.valley-atlas .atlas-mist,
+.valley-atlas .atlas-crane { position:absolute; pointer-events:none; }
+
+.valley-atlas .atlas-sky {
+  z-index: 0;
+  inset: -2% -25% -4%;
+  transform: translateX(calc((.5 - var(--valley-camera,.5)) * 9%));
+  background:
+    radial-gradient(ellipse at 57% 17%,#fffaf0a0,transparent 48%),
+    radial-gradient(ellipse at 21% 72%,#a5aca78c,transparent 64%),
+    linear-gradient(180deg,#ece9de 10%,#e4e1d6 45%,#c1c5b9 100%);
+}
+.valley-atlas .atlas-sky::before {
+  position: absolute;
+  content: "";
+  inset: 57% -10% -8%;
+  background:
+    radial-gradient(ellipse 31% 59% at 17% 100%,#91a59b76,transparent),
+    radial-gradient(ellipse 36% 74% at 87% 106%,#93a69a80,transparent),
+    radial-gradient(ellipse 41% 27% at 50% 92%,#ecebe1b3,transparent);
+}
+.valley-atlas .world-landscape,
+:root[data-game-layout="ios"] .valley-atlas .world-landscape,
+:root[data-game-layout="desktop"] .valley-atlas .world-landscape {
+  --atlas-height: max(76cqh,calc(100cqw * 2 / 3));
+  position: absolute;
+  z-index: 1;
+  width: calc(var(--atlas-height) * 1.5);
+  min-width: 100%;
+  height: var(--atlas-height);
+  min-height: 0;
+  max-width: none;
+  top: 50%;
+  left: calc(100% * var(--valley-camera,.5));
+  right: auto;
+  bottom: auto;
+  translate: calc(-100% * var(--valley-camera,.5)) -50%;
+  transform: none;
+  aspect-ratio: 3/2;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: none;
+}
+.valley-atlas .atlas-paint {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom,transparent,#000 7%,#000 91%,transparent);
+  mask-image: linear-gradient(to bottom,transparent,#000 7%,#000 91%,transparent);
+}
+.valley-atlas .atlas-mist {
+  z-index: 2;
+  inset: 15% -35% 0;
+  opacity: .65;
+  transform: translateX(calc((.5 - var(--valley-camera,.5)) * 24%));
+  background:
+    radial-gradient(ellipse 24% 7% at 16% 37%,#eeeae1c5,transparent),
+    radial-gradient(ellipse 33% 9% at 79% 24%,#eeece4ad,transparent),
+    radial-gradient(ellipse 24% 10% at 83% 59%,#eeece4c0,transparent),
+    radial-gradient(ellipse 24% 10% at 15% 71%,#eef0e6a8,transparent),
+    radial-gradient(ellipse 38% 7% at 64% 88%,#e2e5db90,transparent);
+}
+.valley-atlas .atlas-crane {
+  z-index: 2;
+  top: 25%;
+  left: 67%;
+  width: clamp(56px,17cqw,108px);
+  transform: translateX(calc((.5 - var(--valley-camera,.5)) * 175%));
+}
+.valley-atlas .atlas-crane img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: scaleX(-1);
+  opacity: .94;
+  filter: drop-shadow(0 2px 3px #42494339);
+  animation: atlas-crane-flight 27s linear infinite;
+}
+@keyframes atlas-crane-flight {
+  0% { transform: translate(12cqw,1cqh) rotate(-5deg) scaleX(-1); opacity: .88; }
+  19% { transform: translate(-16cqw,-1cqh) rotate(1deg) scaleX(-1); opacity: .96; }
+  38% { transform: translate(-44cqw,-2.5cqh) rotate(-3deg) scaleX(-1); opacity: .94; }
+  65% { transform: translate(-96cqw,-4cqh) rotate(2deg) scaleX(-1); opacity: 0; }
+  66%,99% { transform: translate(47cqw,3cqh) scaleX(-1); opacity: 0; }
+  100% { transform: translate(12cqw,1cqh) rotate(-5deg) scaleX(-1); opacity: .88; }
+}
+.valley-atlas .atlas-hall {
+  position: absolute;
+  z-index: 3;
+  left: 50.15%;
+  top: 57.4%;
+  translate: -50% -26%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-width: 124px;
+  min-height: 48px;
+  padding: 5px 17px;
+  appearance: none;
+  border: 0;
+  color: #f6efe1;
+  background: none;
+  isolation: isolate;
+  text-shadow: 0 1px 2px #16221e;
+  font: 650 clamp(15px,2.25vmin,19px)/1.1 var(--body-font);
+  letter-spacing: .02em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.valley-atlas .atlas-hall::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 6px -2px 5px;
+  background: linear-gradient(173deg,#48504a,#293b34 57%,#22352f);
+  clip-path: polygon(0 31%,6% 23%,2% 19%,13% 10%,31% 13%,48% 7%,64% 12%,83% 8%,96% 15%,93% 23%,100% 27%,
+    96% 74%,99% 80%,89% 91%,72% 90%,53% 94%,37% 87%,24% 94%,7% 84%,3% 77%);
+}
+.valley-atlas .atlas-hall::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #bb7852;
+  box-shadow: 0 0 0 2px #f0e5cc;
+}
+.valley-atlas .atlas-hall:focus-visible {
+  outline: 2px solid #25483f;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.valley-atlas .atlas-hall:hover::before { background: #365146; }
+.valley-atlas .atlas-hall .hall-entry-ready {
+  grid-area: auto;
+  color: #e2d7aa;
+  font: 650 .64rem/1.1 var(--body-font);
+  letter-spacing: .015em;
+  text-align: center;
+}
+.valley-atlas .atlas-heading {
+  position: absolute;
+  z-index: 2;
+  top: max(18px,env(safe-area-inset-top));
+  left: max(17px,env(safe-area-inset-left));
+  right: max(17px,env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 10px;
+  color: #2c3730;
+  pointer-events: none;
+}
+.atlas-heading__ink { text-shadow: 0 0 13px #f7f1e1; }
+.atlas-heading__ink p {
+  margin: 0;
+  font: 750 .64rem/1.2 var(--body-font);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #485851;
+}
+.atlas-heading__ink h1 {
+  margin: 2px 0 0;
+  color: #273831;
+  font: 400 clamp(28px,6.4vmin,52px)/1.05 var(--brush-font);
+}
+.valley-atlas .atlas-wallet {
+  display: flex;
+  gap: 5px;
+  width: auto;
+  min-height: 34px;
+  padding: 3px 8px 3px 4px;
+  color: #263833;
+  background: #f6f0e1bc;
+  border: 0;
+  border-radius: 11px 8px 9px 7px;
+  box-shadow: 0 2px 10px #495a4a18;
+  text-shadow: none;
+}
+.valley-atlas .atlas-wallet::before,
+.valley-atlas .atlas-wallet::after { content: none; }
+.valley-atlas .atlas-wallet .main-game-hud__stone-icon { width: 23px; filter: none; }
+.valley-atlas .atlas-wallet :is(.main-game-hud__label,.main-game-hud__balance) { color: #263833; }
+.valley-atlas .atlas-wallet .main-game-hud__balance { font-size: .98rem; }
+.valley-atlas .atlas-hint {
+  position: absolute;
+  z-index: 3;
+  top: auto;
+  left: 50%;
+  bottom: max(13px,env(safe-area-inset-bottom));
+  width: max-content;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 9px;
+  color: #26342f;
+  background: #f1eddfc9;
+  text-shadow: none;
+  box-shadow: none;
+  font-size: .7rem;
+}
+@media (max-width: 350px) {
+  .valley-atlas .atlas-heading { left: max(12px,env(safe-area-inset-left)); right: max(12px,env(safe-area-inset-right)); }
+  .valley-atlas .atlas-wallet .main-game-hud__label { font-size: .64rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .valley-atlas .atlas-crane img { animation: none; }
+  .valley-atlas :is(.atlas-sky,.atlas-mist,.atlas-crane) { transform: none; }
+}

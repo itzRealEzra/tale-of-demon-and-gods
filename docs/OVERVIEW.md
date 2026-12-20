@@ -10,7 +10,7 @@ Start here when returning to the project. Open this **docs** folder as an Obsidi
 
 ## What is playable?
 
-A portrait-first browser cultivation game: **Welcome → Character Creation → Spiritual Roots → Valley → Inner Hall**. Choose a character and Path, roll until keeping one root, enter the Hall, cultivate Qi and attempt breakthroughs. The Valley also has a Market. Cultivation and character progress are session-only; a browser reload starts over.
+A portrait-first browser cultivation game: **Welcome → Character Creation → Spiritual Roots → Valley → Inner Hall**. Choose a character and Path, roll until keeping one root, enter the Hall, cultivate Qi and attempt breakthroughs. The Valley leads to the Inner Hall through a marker on the pavilion steps. The old Market entries are gone; the shop and its economy remain in code. Cultivation and character progress are session-only; a browser reload starts over.
 
 | Question | Read |
 | --- | --- |
@@ -22,9 +22,10 @@ A portrait-first browser cultivation game: **Welcome → Character Creation → 
 ## State as of 2026-12-20
 
 - **2.5D character update (`tutorial-2d-2`):** the refreshed art uses the Tutorial for concepts rather than facial likeness. All six meditation poses now face forward, and the three men have calmer original faces in both poses. The approved standing women stay unchanged. Canvas2D animates the painted art; reduced motion keeps the same pose still. The earlier mesh prototype is not in the active character pipeline. See [[ARTWORK-AND-UI]] and [[QA-AND-RELEASE#Release ledger]].
+- **Valley atlas, crane and Hall Qi (`valley-atlas-1`, `crane-wingbeat-1`):** the Cloudstep atlas replaces the shortcut rail with one in-world Inner Hall entrance. Sky, mist, and the red-crowned crane pan at different speeds; the crane alternates wingbeats and gliding. Reduced motion selects a still crane and stops decorative movement without disabling the map. The Hall retains Settings and shows Qi in an unboxed brush meter.
 - **Breakthrough update (`hall-front-stream-3`):** four separate wet-ink streams travel from distant parts of the Hall in front of the cultivator. The upper-left stream curves around the face, and the four streams drain into the Dantian in sync with the intake sound. Only a major success cracks space and sends an outward shell before changing the realm color. See [[VFX-AND-ANIMATION#Breakthrough score]] and [[QA-AND-RELEASE#Release ledger]].
 - **Previous local baseline:** `f4b85b3` introduced the carved Meridian Seal after `0d3b138` introduced a rising success and a falling failure. These are historical art studies, not the specification for the new effect.
-- **Last verified public releases before this source update:** GitHub Pages `7f2ba72` (direct absorption and major-only fracture) and Cloudflare `9f18d7f` (realm colors and touch-border fix). The [[QA-AND-RELEASE#Release ledger]] distinguishes candidate testing from a verified deployment.
+- **Last verified public releases before this source update:** GitHub Pages `4853244` (foreground ink streams, face protection and synchronized intake sound) and Cloudflare `9f18d7f` (realm colors and touch-border fix). The [[QA-AND-RELEASE#Release ledger]] distinguishes candidate testing from a verified deployment.
 
 ## Maintaining this memory
 

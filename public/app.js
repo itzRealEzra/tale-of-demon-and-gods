@@ -603,30 +603,12 @@ function renderRoot() {
 }
 
 const WORLD = "./assets/rework/world/";
-const overview = WORLD + "valley-basin.webp?v=chronicle-2";
-const valleyArchitecture = WORLD + "valley-structures.webp?v=chronicle-2";
-const valleyRidges = {middle: WORLD+"valley-shoulder.webp?v=chronicle-2", near: WORLD+"valley-threshold.webp?v=chronicle-2"};
-const valleyRail = WORLD+"valley-rail.webp?v=chronicle-2";
-const hallSeal = WORLD+"hall-seal.webp?v=chronicle-2";
-// The Valley holds no interactive buildings: its only doorway is the HUD seal.
-
+const valleyAtlas = "./assets/valley/cloudstep-atlas.webp?v=valley-atlas-1";
+const valleyCrane = "./assets/valley/atlas-crane.svg?v=crane-wingbeat-1";
+const stillCrane = "./assets/valley/atlas-crane-still.svg?v=crane-wingbeat-1";
 const spiritStoneArt = "./assets/ui/spirit-stones-celadon.png?v=valley-ui-3";
-const marketPlaqueArt = WORLD + "market-plaque.webp?v=market-1";
 const MARKET_PELLET_PRICE = 1;
 const MARKET_PELLET_QI = 25;
-// Slot metadata retains the original 1672 x 941 planning grid [center x, ground y,
-// width]. Reserved slots are metadata only, without art, hit targets or requests.
-const valleyPlanes = [
-  { depth: "far", slots: [
-    [523,244,109], [1248,292,90], [389,390,143], [1443,440,106],
-  ] },
-  { depth: "middle", slots: [
-    [836,445,136], [636,468,123], [1072,477,103], [1214,547,110], [349,554,102],
-  ] },
-  { depth: "near", slots: [
-    [766,587,117], [179,603,126], [997,665,165], [1290,662,99], [585,755,113], [1464,784,101],
-  ] },
-];
 const hallBackdrop = WORLD+"far-peaks.webp?v=chronicle-2";
 const hallBackground = WORLD + (iosGame ? "chamber-tall.webp?v=chronicle-2" : "chamber-wide.webp?v=chronicle-2");
 const hallMat = WORLD+"rush-mat.webp?v=chronicle-2";
@@ -634,7 +616,6 @@ const hallMat = WORLD+"rush-mat.webp?v=chronicle-2";
 // Preload only the orientation-specific production derivative on the route
 // to the scene. The original scene survives any absent, late or bad image.
 const RAIN_INK_SCENES = Object.freeze({
-  valley: { file:"jade-valley-wide.webp", width:2560, height:1440 },
   hall: iosGame
     ? { file:"inner-hall-portrait.webp", width:1440, height:2560 }
     : { file:"inner-hall-landscape-crop.webp", width:2560, height:1440 },
@@ -722,46 +703,31 @@ function prepareRainInkScene(key) {
 }
 function mountRainInkScene(key, view) {
   if (!view) return;
-  const isHall = key === "hall";
-  const marker = isHall ? "hallArt" : "valleyArt";
   const record = prepareRainInkScene(key);
-  const world = isHall ? null : view.querySelector(".main-game-world");
   const attach = image => {
     if (!image || !view.isConnected || !app.contains(view) || app.inert || document.hidden ||
-        view.dataset[marker] === "rain-ink" || (isHall && view.dataset.hallArt === "stone-floor") || app.querySelector("dialog[open]") ||
-        (isHall ? state.screen !== "cultivation" || hallFx : state.screen !== "main" || valleyDrag)) return;
-    const target = view.querySelector(isHall ? ".hall-chamber" : '[data-layer="terrain"]');
+        view.dataset.hallArt === "rain-ink" || view.dataset.hallArt === "stone-floor" ||
+        app.querySelector("dialog[open]") || state.screen !== "cultivation" || hallFx) return;
+    const target = view.querySelector(".hall-chamber");
     if (!target) return;
-    image.className = isHall ? "hall-background rain-ink-hall-paint" : "world-landscape__art rain-ink-valley-paint";
+    image.className = "hall-background rain-ink-hall-paint";
     image.alt = "";
     image.draggable = false;
     image.setAttribute("aria-hidden", "true");
     const ambient = document.createElement("div");
     const wash = document.createElement("div");
-    ambient.className = isHall ? "rain-ink-hall-ambient" : "rain-ink-valley-ambient";
-    wash.className = isHall ? "rain-ink-hall-opening" : "rain-ink-valley-mist";
+    ambient.className = "rain-ink-hall-ambient";
+    wash.className = "rain-ink-hall-opening";
     ambient.setAttribute("aria-hidden", "true");
     ambient.append(wash);
-    // The verified bitmap is already decoded; no re-render, focus reset,
-    // new character or ceremony is needed to reveal a background.
-    if (isHall) target.after(image,ambient);
-    else target.append(image,ambient);
-    view.dataset[marker] = "rain-ink";
-    if (!isHall) {
-      view.style.setProperty("--valley-market-x", "79.5%");
-      view.style.setProperty("--valley-market-y", "54.5%");
-      if (iosGame) frameValley(world);
-    }
+    // The decoded Hall paint can mount without replacing any actor or input.
+    target.after(image,ambient);
+    view.dataset.hallArt = "rain-ink";
     image.onerror = () => {
       record.image = null;
       image.remove();
       ambient.remove();
-      if (view.dataset[marker] === "rain-ink") delete view.dataset[marker];
-      if (!isHall) {
-        view.style.removeProperty("--valley-market-x");
-        view.style.removeProperty("--valley-market-y");
-        if (view.isConnected && iosGame) frameValley(world);
-      }
+      if (view.dataset.hallArt === "rain-ink") delete view.dataset.hallArt;
     };
   };
   if (record.image) attach(record.image);
@@ -1031,7 +997,6 @@ function showValley(returning = false) {
   state.screen = "main";
   render();
   const world = app.querySelector(".main-game-world");
-  mountRainInkScene("valley",world.closest(".main-game-view"));
   if (iosGame) { frameValley(world); valleySizeObserver.observe(world); }
   if (iosGame && !state.valleyHintSeen) hintWake=setTimeout(hideValleyHint,5500);
   syncValleyReady();
@@ -1043,7 +1008,7 @@ function showValley(returning = false) {
     warmInk("dantian");
     if (!reducedMotion.matches) void warmHallGraphics();
     warmArt([tutorialPainting(portraitKey(),"seated"), hallBackdrop, hallBackground, hallMat, WORLD+"hall-back.webp?v=chronicle-2",
-      ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>WORLD+id+".webp?v=chronicle-2")]);
+      ...["cultivate-button","breakthrough-button"].map(id=>WORLD+id+".webp?v=chronicle-2")]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
 }
@@ -1262,55 +1227,37 @@ function attemptBreakthrough(trustedInput=false) {
   restoreScreenFocus(app.querySelector("#hall-realm"));
 }
 
-function renderValleyPlane({depth,slots}) {
-  // The sprite's own alpha locates the ridge; no CSS masks or replicated painting.
-  const ridge=valleyRidges[depth] ? `<img class="world-ridge" src="${valleyRidges[depth]}" alt="" width="1920" height="1080" draggable="false">` : "";
-  return `<div class="world-plane" data-depth="${depth}">${ridge}<div class="world-slots" data-available="${slots.length}" inert></div></div>`;
-}
-
 function renderMain() {
-  // All layers share a single native 1920 x 1080 world transform. The reserved
-  // layer deliberately has no art, controls, or event targets yet.
   return `
-    <section class="main-game-view" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
-      <header class="main-game-hud">
-        <div class="main-game-hud__stones" role="group" aria-label="Spirit Stones: ${state.spiritStones}">
+    <section class="main-game-view valley-atlas" aria-label="Cultivation world" style="--valley-camera:${state.valleyCamera}">
+      <header class="atlas-heading">
+        <div class="atlas-heading__ink">
+          <p>Mountain chronicle</p>
+          <h1>The Valley</h1>
+        </div>
+        <div class="main-game-hud__stones atlas-wallet" role="group" aria-label="Spirit Stones: ${state.spiritStones}">
           <img class="main-game-hud__stone-icon" src="${spiritStoneArt}" alt="">
           <span class="main-game-hud__label">Spirit Stones</span>
           <strong class="main-game-hud__balance" data-hud-stones>${state.spiritStones}</strong>
         </div>
-        <button class="market-shortcut" type="button" data-action="open-market-shortcut" aria-label="Market shortcut" aria-haspopup="dialog" aria-controls="market-dialog">Market</button>
       </header>
       <div class="main-game-world" role="region" tabindex="${iosGame ? "0" : "-1"}"
-        aria-label="${iosGame ? "Mountain valley. Swipe sideways or use arrow keys to explore. Home and End jump to the edges; C recenters." : "Mountain valley"}">
+        aria-label="${iosGame ? "Valley atlas. Swipe or use the arrow keys to explore. Home and End jump to the edges; C recenters." : "Valley atlas"}">
+        <div class="atlas-sky" aria-hidden="true"></div>
         <div class="world-landscape">
-          <div data-layer="terrain">
-            <img class="world-landscape__art" src="${overview}" alt="" data-paint-fallback="./assets/valley/main-bg.png" width="1920" height="1080" draggable="false" fetchpriority="high">
-          </div>
-          <div data-layer="structures" aria-hidden="true">
-            <img class="world-structures" src="${valleyArchitecture}" alt="" width="1920" height="1080" draggable="false">
-            ${valleyPlanes.map(renderValleyPlane).join("")}
-          </div>
-          <div data-layer="future" aria-hidden="true" inert></div>
-          <div data-layer="points-of-interest">
-            <button class="market-plaque" type="button" data-action="open-market" aria-label="Open Market" aria-haspopup="dialog" aria-controls="market-dialog">
-              <img src="${marketPlaqueArt}" width="316" height="800" alt="" draggable="false">
-              <span>Market</span>
-            </button>
-          </div>
+          <img class="atlas-paint" src="${valleyAtlas}" alt="" width="1536" height="1024" draggable="false" fetchpriority="high">
+          <button class="atlas-hall" type="button" data-action="enter-hall" aria-label="Inner Hall" aria-describedby="hall-entry-status" title="Enter Inner Hall">
+            <span>Inner Hall</span>
+            <small class="hall-entry-ready" id="hall-entry-status" hidden>Breakthrough ready</small>
+          </button>
         </div>
+        <div class="atlas-mist" aria-hidden="true"></div>
+        <div class="atlas-crane" aria-hidden="true"><picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="${stillCrane}">
+          <img src="${valleyCrane}" alt="" draggable="false">
+        </picture></div>
       </div>
-      ${iosGame && !state.valleyHintSeen ? '<p class="valley-hint" aria-hidden="true">Drag the map to explore</p>' : ""}
-      <footer class="world-cultivation-bar">
-        ${gameSettingsButton()}
-        ${iosGame ? '<button type="button" class="map-recenter" data-action="recenter-valley" title="Recenter the Valley" aria-label="Recenter the Valley map">Center</button>' : ""}
-        <button class="hall-entry" type="button" data-action="enter-hall" aria-label="Inner Hall" aria-describedby="hall-entry-status" title="Enter Inner Hall">
-          <img src="${hallSeal}" width="64" height="64" alt="" draggable="false">
-          <span>Inner Hall</span>
-          <small class="hall-entry-ready" id="hall-entry-status" hidden>Breakthrough ready</small>
-        </button>
-      </footer>
-      <dialog class="market-dialog" id="market-dialog" aria-labelledby="market-title"></dialog>
+      ${iosGame && !state.valleyHintSeen ? '<p class="atlas-hint valley-hint" aria-hidden="true">Swipe to explore the Valley</p>' : ""}
     </section>`;
 }
 
@@ -1349,7 +1296,7 @@ function startWelcomeBoot() {
     try {
       if (!manifest) {
         const result = await runWelcomeBoot([{id:"manifest",load:async signal=>{
-          const module = await import("./gameplay-asset-manifest.js?v=boot-tutorial-2d-2");
+          const module = await import("./gameplay-asset-manifest.js?v=boot-tutorial-2d-2-valley-atlas-1-crane-wingbeat-1-still-1");
           if (signal.aborted || !module.GAMEPLAY_ASSETS) return false;
           manifest = module.GAMEPLAY_ASSETS;
           return true;
@@ -1431,6 +1378,7 @@ function syncSpiritStoneBalance() {
 
 function openMarketDialog(trigger) {
   const dialog = app.querySelector("#market-dialog");
+  if (!dialog) return;
   const started = Boolean(cultivation?.snapshot().started);
   const canBuy = state.spiritStones >= MARKET_PELLET_PRICE && started;
   const requirement = !started
@@ -1495,15 +1443,10 @@ function valleyTravel(world) {
   return world.getBoundingClientRect().width - artwork.getBoundingClientRect().width;
 }
 
-// The eastern bridge/compound is the establishing shot. X is a point on
-// the painted atlas, not a percentage of the camera's available travel.
-function valleyVantage(world) {
-  const w=world?.clientWidth, p=world?.querySelector(".world-landscape")?.getBoundingClientRect().width;
-  const center = world?.closest(".main-game-view")?.dataset.valleyArt === "rain-ink" ? .715 : .67;
-  return p>w+1 ? (center*p-w/2)/(p-w) : .5;
-}
+// The entrance is registered on the middle pavilion of the new painting.
+function valleyVantage() { return .5; }
 function frameValley(world) {
-  if (state.valleyFramed && world?.clientWidth) setValleyCamera(valleyVantage(world),true);
+  if (state.valleyFramed && world?.clientWidth) setValleyCamera(valleyVantage(),true);
 }
 function setValleyCamera(position, framed=false) {
   const camera = Math.max(0, Math.min(1, position));
@@ -1531,7 +1474,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (state.screen !== "main" || !iosGame || !event.target.matches(".main-game-world")) return;
-  const target={arrowleft:state.valleyCamera-.125,arrowright:state.valleyCamera+.125,home:0,end:1,c:valleyVantage(app.querySelector(".main-game-world"))}[key];
+  const target={arrowleft:state.valleyCamera-.125,arrowright:state.valleyCamera+.125,home:0,end:1,c:valleyVantage()}[key];
   if (typeof target!=="number") return;
   event.preventDefault();
   setValleyCamera(target,key==="c");
@@ -1790,11 +1733,6 @@ document.addEventListener("click", (event) => {
       else gameAudio.mute(true);
       syncSoundControl();
       return;
-    case "recenter-valley":
-      endValleyDrag();
-      setValleyCamera(valleyVantage(app.querySelector(".main-game-world")),true);
-      announce("Valley centered.");
-      break;
     case "open-market-shortcut":
     case "open-market":
       if (state.screen !== "main") return;
@@ -1831,7 +1769,6 @@ document.addEventListener("click", (event) => {
     case "seek-root":
       if (!state.name.trim()) return;
       prepareRollArt();
-      prepareRainInkScene("valley");
       state.screen = "root";
       render();
       app.querySelector(state.root ? "#root-name" : "[data-action='reroll']").focus({ preventScroll: true });
@@ -1856,8 +1793,7 @@ document.addEventListener("click", (event) => {
       if (!state.root || state.kept || state.pending) return;
       state.kept = true;
       cultivation = globalThis.CultivationEngine.create();
-      prepareRainInkScene("valley");
-      warmArt([overview,valleyArchitecture,...Object.values(valleyRidges),valleyRail,spiritStoneArt,hallSeal]);
+      warmArt([valleyAtlas,reducedMotion.matches ? stillCrane : valleyCrane,spiritStoneArt]);
       render();
       announce(state.root.name + " kept for this session.");
       document.querySelector("#root-name").focus({ preventScroll: true });
@@ -1867,6 +1803,7 @@ document.addEventListener("click", (event) => {
       showValley();
       break;
     case "enter-hall":
+      if (event.detail > 0 && performance.now() < valleyPanClickUntil) return;
       enterHall();
       break;
     case "start-cultivation":
@@ -1978,9 +1915,20 @@ app.addEventListener("touchstart", event => {
   if (x <= 26 || x >= right-26) event.preventDefault();
 }, {passive:false});
 
+// A keyboard user can reach the entrance even when its island is offscreen.
+app.addEventListener("focusin", event => {
+  if (!iosGame || !event.target.matches(".atlas-hall")) return;
+  const world = event.target.closest(".main-game-world");
+  const view = world.getBoundingClientRect(), portal = event.target.getBoundingClientRect();
+  if (portal.left < view.left + 4 || portal.right > view.right - 4)
+    setValleyCamera(valleyVantage(),true);
+});
+
+let valleyPanClickUntil = 0;
 app.addEventListener("pointerdown", (event) => {
   if (!event.isPrimary || event.button !== 0) return;
   tapCompatibilityGuard = null;
+  valleyPanClickUntil = 0;
   if (!iosGame || app.inert || app.querySelector("dialog[open]")) return;
   if (state.screen === "main") {
     const world = event.target.closest(".main-game-world");
@@ -2006,6 +1954,7 @@ document.addEventListener("pointermove", (event) => {
     const dy = event.clientY - drag.y;
     if (Math.abs(drag.travel) <= 1 || Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
     drag.dragging = true;
+    if (actionTouch) actionTouch.moved = true;
     captureLivePointer(drag.world,event.pointerId);
     drag.world.classList.add("is-dragging");
   }
@@ -2016,9 +1965,8 @@ document.addEventListener("pointermove", (event) => {
 
 document.addEventListener("pointerup", (event) => {
   if (valleyDrag?.pointerId === event.pointerId) {
+    if (valleyDrag.dragging) valleyPanClickUntil = performance.now() + 400;
     endValleyDrag();
-
-    return;
   }
 });
 
@@ -2032,7 +1980,7 @@ app.addEventListener("lostpointercapture", (event) => {
   if (valleyDrag?.world === event.target && valleyDrag.pointerId === event.pointerId) endValleyDrag();
 });
 
-// The Valley camera is independent of the fixed Inner Hall entrance.
+// Missing art never removes the independent map entrance.
 
 // A bad or interrupted image transfer must not remove navigation or practice.
 app.addEventListener("error", event => {
@@ -2052,7 +2000,7 @@ app.addEventListener("error", event => {
     const src=img.dataset.paintFallback;
     delete img.dataset.paintFallback;
     img.src=src;
-  } else if (img.matches(".world-structures,.world-ridge,.hall-chamber,.hall-mountains,.hall-mat,.hall-entry img")) {
+  } else if (img.matches(".atlas-paint,.atlas-crane img,.hall-chamber,.hall-mountains,.hall-mat")) {
     img.style.visibility="hidden";
   }
 }, true);

@@ -24,6 +24,8 @@ The playable journey continues from root selection to the Valley and Inner Hall.
 
 The seated cultivator breathes more subtly while idle and while cultivating. See [Dantian and character motion](docs/VFX-AND-ANIMATION.md#other-animation-systems).
 
+The Valley uses a new painted mountain map with one Inner Hall marker on the pavilion steps. Its sky, mist, and red-crowned crane move at different speeds as you pan; the crane beats its wings between glides. Reduced motion keeps the decorative layers still. Inside the Hall, an unboxed ink-brush meter shows progress and the actual Qi balance.
+
 Four separate ink streams follow the hand sketch’s tapered curves in front of the cultivator. The upper-left stream bends around the face without breaking, and all four feed the Dantian until the supply runs out. A synchronized intake sound follows the flow. Only major success cracks space, releases an outward shell, and changes the realm. Minor success stays in the same realm; on failure, the Dantian glow fades. See the [breakthrough score](docs/VFX-AND-ANIMATION.md#breakthrough-score).
 
 ## Earlier art builds

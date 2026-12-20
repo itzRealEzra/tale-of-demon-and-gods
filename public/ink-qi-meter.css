@@ -1,0 +1,101 @@
+/* Inner Hall only: a paper reading above a dry-brush mineral stroke. */
+.cultivation-view #hall-qi {
+  --qi-ink-shadow: #53605d;
+  --qi-ink-body: #becbc8;
+  --qi-ink-light: #e3ebe7;
+  display: grid;
+  grid-template: auto 6px / minmax(0,1fr);
+  align-content: center;
+  justify-items: center;
+  width: min(95%,322px);
+  height: auto;
+  min-height: 24px;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.cultivation-view #hall-qi::after {
+  content: none;
+  border-image: none;
+  background: none;
+}
+.cultivation-view[data-realm="refinement"] #hall-qi {
+  --qi-ink-shadow: #4b665d;
+  --qi-ink-body: #9ec9a6;
+  --qi-ink-light: #d4ecd2;
+}
+.cultivation-view[data-realm="foundation"] #hall-qi {
+  --qi-ink-shadow: #4a6273;
+  --qi-ink-body: #92bacf;
+  --qi-ink-light: #cee8f0;
+}
+.cultivation-view[data-realm="core"] #hall-qi {
+  --qi-ink-shadow: #655778;
+  --qi-ink-body: #b9a5d0;
+  --qi-ink-light: #e7dff3;
+}
+.cultivation-view[data-realm="nascent"] #hall-qi {
+  --qi-ink-shadow: #775b62;
+  --qi-ink-body: #d0a4a3;
+  --qi-ink-light: #f0d7d0;
+}
+.cultivation-view #hall-qi > #hall-qi-total {
+  z-index: 1;
+  grid-area: 1 / 1;
+  max-inline-size: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: #f1eee6;
+  font: 650 clamp(.8125rem,3.7cqw,.9375rem)/1.11 var(--body-font);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
+  text-shadow: 0 1px 2px #0d1715,0 0 4px #0d1715,0 1px 8px #111b19;
+  overflow-wrap: anywhere;
+}
+.cultivation-view #hall-qi > .qi-track {
+  grid-area: 2 / 1;
+  position: relative;
+  inset: auto;
+  width: 94%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg,transparent,#767d785e 3%,#7f87836c 49%,#767d785e 97%,transparent),
+    linear-gradient(180deg,#28332f70,#4c5752a6 46%,#29332fa6 76%,#17211db3);
+  clip-path: polygon(0 57%,2% 38%,7% 31%,16% 24%,23% 23%,34% 27%,47% 14%,59% 21%,70% 18%,
+    80% 25%,89% 23%,96% 37%,100% 48%,98% 64%,93% 71%,85% 81%,74% 79%,62% 85%,51% 80%,
+    38% 87%,28% 77%,17% 81%,8% 71%,2% 67%);
+}
+.cultivation-view #hall-qi .qi-fill {
+  width: 100%;
+  height: 100%;
+  background:
+    repeating-linear-gradient(174deg,#101d1a23 0 1px,#ffffff12 2px 3px,transparent 4px 8px),
+    linear-gradient(180deg,transparent 30%,#1c292827 78%,var(--qi-ink-shadow)),
+    linear-gradient(90deg,var(--qi-ink-body),var(--qi-ink-light) 17%,var(--qi-ink-body) 73%,var(--qi-ink-light)),
+    var(--qi-ink-body);
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  clip-path: inset(0 calc(100% - var(--progress,0%)) 0 0);
+  transition: clip-path 190ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cultivation-view #hall-qi .qi-fill { transition: none; }
+}
+@media (forced-colors: active) {
+  .cultivation-view #hall-qi > #hall-qi-total {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: Canvas;
+    text-shadow: none;
+  }
+  .cultivation-view #hall-qi > .qi-track,
+  .cultivation-view #hall-qi .qi-fill { forced-color-adjust: none; }
+  .cultivation-view #hall-qi > .qi-track { background: GrayText; }
+  .cultivation-view #hall-qi .qi-fill { background: Highlight; }
+}

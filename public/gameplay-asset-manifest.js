@@ -30,17 +30,15 @@ export const GAMEPLAY_ASSETS=Object.freeze({
       ...files("root-reroll/roots/",["azure_cloud","vermilion_flame","frost_moon","golden_mountain",
         "fivefold_heaven","primordial_star"],"webp","root-gemini-pack-2"),
 
-      ...files("gemini/rain-ink-environments/",["jade-valley-wide"],"webp","rain-ink-scene-1"),
-      ...files("rework/world/",["valley-basin","valley-structures","valley-shoulder","valley-threshold",
-        "valley-rail","hall-seal","far-peaks","rush-mat","hall-back","qi-frame","qi-fill",
+      A+"valley/cloudstep-atlas.webp?v=valley-atlas-1",
+      A+"valley/atlas-crane.svg?v=crane-wingbeat-1",
+      A+"valley/atlas-crane-still.svg?v=crane-wingbeat-1",
+      ...files("rework/world/",["far-peaks","rush-mat","hall-back",
         "cultivate-button","breakthrough-button"],"webp","chronicle-2"),
-      ...files("rework/world/",["market-plaque"],"webp","market-1"),
-      ...files("ui/",["main-top-hud","main-bottom-hud"],"webp","valley-ui-2"),
       A+"ui/spirit-stones-celadon.png?v=valley-ui-3",
-      A+"valley/main-bg.png",
 
       ...files("gemini/rain-ink-ui/",["primary","primary-pressed","breakthrough",
-        "breakthrough-pressed","utility","hud-wash","qi-frame","qi-fill"],"webp","gemini-ui-1"),
+        "breakthrough-pressed","utility","hud-wash"],"webp","gemini-ui-1"),
       A+"gemini/xuan-paper-grain.webp?v=xuan-grain-1",
       ...files("rework/effects/",["silk-current","prism-glint","suspended-facets","pearl-petals"],"webp")
     ],

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="148" viewBox="0 0 288 148" fill="none">
+  <style>
+    .crane-wing {
+      transform-box: view-box;
+      animation-duration: 3.6s;
+      animation-iteration-count: infinite;
+      animation-timing-function: ease-in-out;
+    }
+    .crane-wing--far {
+      transform-origin: 154px 77px;
+      animation-name: craneFarStroke;
+    }
+    .crane-wing--near {
+      transform-origin: 161px 82px;
+      animation-name: craneNearStroke;
+    }
+    /* Two shallow beats with a longer glide. Foreshortening is about
+       each shoulder: no swept translation or body-level wobble. */
+    @keyframes craneFarStroke {
+      0%, 41%, 81%, 100% { transform: rotate(0deg) scaleY(1); }
+      9%  { transform: rotate(4deg) scaleY(.97); }
+      20% { transform: rotate(-7deg) scaleY(.46); }
+      31% { transform: rotate(-2deg) scaleY(.86); }
+      49% { transform: rotate(3deg) scaleY(.99); }
+      62% { transform: rotate(-6deg) scaleY(.50); }
+      73% { transform: rotate(-1deg) scaleY(.90); }
+    }
+    @keyframes craneNearStroke {
+      0%, 43%, 84%, 100% { transform: rotate(0deg) scaleY(1); }
+      12% { transform: rotate(-2deg) scaleY(.97); }
+      24% { transform: rotate(10deg) scaleY(.44); }
+      35% { transform: rotate(1deg) scaleY(.90); }
+      51% { transform: rotate(-2deg) scaleY(.98); }
+      65% { transform: rotate(8deg) scaleY(.48); }
+      76% { transform: rotate(1deg) scaleY(.91); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .crane-wing { animation: none; transform: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="rice" x1="145" y1="50" x2="127" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f8f3e6"/>
+      <stop offset=".57" stop-color="#dfded1"/>
+      <stop offset="1" stop-color="#a8afaa"/>
+    </linearGradient>
+    <linearGradient id="far" x1="98" y1="23" x2="152" y2="82" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c9c9ba"/>
+      <stop offset=".54" stop-color="#f4edde"/>
+      <stop offset="1" stop-color="#a3aca6"/>
+    </linearGradient>
+    <linearGradient id="near" x1="159" y1="80" x2="108" y2="131" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f1e9d8"/>
+      <stop offset=".52" stop-color="#e3e2d5"/>
+      <stop offset="1" stop-color="#aeb7ae"/>
+    </linearGradient>
+    <linearGradient id="soot" x1="113" y1="31" x2="150" y2="126" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#45504c"/>
+      <stop offset="1" stop-color="#252e29"/>
+    </linearGradient>
+  </defs>
+  <!-- The trailing feet and the high, farther wing sit beneath the chest. -->
+  <path fill="#514f45" d="M147 87c-18 2-31 7-47 11-13 3-32 6-47 7l-21 1-10-1 8 3-10 3 14-1 21-2c17-2 34-3 49-6 17-3 30-7 45-10z"/>
+  <path fill="#77756a" d="M148 92c-14 8-28 11-45 13-14 1-28 0-45 3l-21 6 6 1-10 4 9-2 17-5c15-3 33-1 48-3 14-2 28-5 44-12z"/>
+  <g class="crane-wing crane-wing--far">
+    <path fill="url(#far)" stroke="#52605a" stroke-width="1.6" stroke-linejoin="round" d="M157 76c-12-9-22-23-34-33C104 27 82 17 58 14c-12-2-24-2-35 0 11 6 17 8 31 12l-20-3c9 8 23 14 36 19l-23-7c12 11 25 18 41 24l-21-6c14 14 33 21 55 26 12 3 22 5 35-3z"/>
+    <path fill="url(#soot)" d="M23 14c20-3 34-1 48 4-5 0-10 2-9 5 1 5 14 11 16 15-10-3-18-7-25-12l-19-3 20 10 22 9c-8 0-17-3-29-7 10 10 19 15 39 24l-19-6c12 11 24 17 40 21-13-10-19-24-27-34C63 25 43 19 23 14z"/>
+    <path stroke="#6d7770" stroke-width="1.5" stroke-linecap="round" opacity=".63" d="M58 16c25 5 47 18 65 36m-63-23c21 8 36 18 51 33M61 39c20 9 30 16 37 23"/>
+    <path stroke="#f2eada" stroke-width="1.35" stroke-linecap="round" opacity=".55" d="M69 25c16 5 32 13 44 24m-36-6 18 9"/>
+  </g>
+  <!-- Drawn neck and bill; the small cinnabar patch sits high on the head. -->
+  <path fill="url(#rice)" stroke="#56605a" stroke-width="1.6" stroke-linejoin="round" d="M91 85c11-2 19-8 34-11 16-4 25-4 37-3 13 2 22-2 31-7 9-4 18-10 27-12 6-2 8-1 12-4 4-3 12-4 18-2 4 2 8 4 9 7l21 6-22 2c-7 0-10 4-18 4-8 1-15-3-22 0-9 4-14 10-25 15-8 4-16 8-25 10-20 7-46 6-59 2l-18 2 8-5-10 1 7-4z"/>
+  <path fill="#4c564f" opacity=".82" d="M92 87l22-8 13-2c-3 7-14 11-23 14l-15 2 10-5z"/>
+  <path fill="#343e37" d="M167 75c9 1 21-4 33-11 10-5 20-11 29-10 6 1 10 3 17 1l11 1 1 5c-6 0-11 3-18 4-8 1-16-4-23 1-11 6-17 14-33 19-4 2-9 2-15 3 2-4 2-8-2-13z"/>
+  <path fill="#5d665d" opacity=".78" d="M184 76c10-2 16-5 27-12 7-4 15-6 22-4-7 0-12 4-18 7-13 8-19 12-31 15z"/>
+  <path fill="#ede6d0" d="M235 50c2-2 6-3 10-3 5 1 9 3 13 7-4 0-7 1-10 1-6 0-9-2-13-5z"/>
+  <path fill="#9b4844" d="M235 48c3-4 11-5 16-1l2 2c-6-2-11 3-18 1z"/>
+  <path fill="#948164" d="M257 53l23 6-24 1 5-3z"/>
+  <path fill="#323932" d="M264 57l16 2-13 1z"/>
+  <circle cx="250.7" cy="52.2" r="1.55" fill="#26322b"/>
+  <!-- Downturned nearer wing, irregular flight feathers and a few wet edges. -->
+  <g class="crane-wing crane-wing--near">
+    <path fill="url(#near)" stroke="#59635a" stroke-width="1.7" stroke-linejoin="round" d="M170 78c-18-4-34 3-47 13-12 9-19 22-33 34l-23 15c14-2 32-8 43-15l-13 14c13-4 25-13 33-21l-6 15c13-8 20-19 27-28l3 11c7-7 10-13 11-20 3-5 9-10 5-18z"/>
+    <path fill="url(#soot)" d="M67 140c20-15 31-27 39-34 1 4 0 9 4 11 2 1 9-3 12-4 4 1 8 4 9 7l-7 13 6-15c-10 8-19 16-33 21l13-14c-13 8-31 14-43 15z"/>
+    <path fill="#777f74" opacity=".53" d="M160 82c-13 1-26 6-35 14-8 6-13 13-17 20 12-8 23-17 35-24 6-4 12-7 17-10z"/>
+    <path stroke="#68746a" stroke-width="1.6" stroke-linecap="round" opacity=".64" d="M158 83c-22 9-28 15-42 28m31-16-18 19m8-5-9 14"/>
+    <path stroke="#f8edda" stroke-width="1.25" stroke-linecap="round" opacity=".67" d="M164 82c-10 0-18 3-27 8m-3 3c-10 5-15 10-19 15"/>
+  </g>
+</svg>
