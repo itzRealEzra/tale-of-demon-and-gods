@@ -1,6 +1,6 @@
 /* Presentation-only bridge between the existing Hall score and native Canvas2D. */
 import "./breakthrough-palettes.js";
-import { HALL_GRAPHIC_FRAMES, drawHallBreakthroughGraphics, hallDantianPhases } from "./hall-breakthrough-graphics.js?v=hall-dantian-1";
+import { HALL_GRAPHIC_FRAMES, drawHallBreakthroughGraphics, hallDantianPhases } from "./hall-breakthrough-graphics.js?v=hall-major-crack-1";
 
 const clamp = (value, min, max) => Math.min(max,Math.max(min,value));
 
@@ -17,7 +17,7 @@ export function hallGraphicFrame(progress,timing) {
 
 export function hallGraphicOutcomeVisible(progress,timing){
   const sample=hallGraphicFrame(progress,timing);
-  return sample.revealed&&(timing.kind==="failure"||hallDantianPhases(sample).promoted);
+  return sample.revealed&&(timing.kind==="failure"||hallDantianPhases(sample).resolved);
 }
 
 export function createHallGraphicClock(timing) {
@@ -66,7 +66,17 @@ export function mountHallGraphics(rearSurface,frontSurface,origin,timing) {
   const surfaces = [rear,front], window = origin.ownerDocument.defaultView;
   const realms = globalThis.BreakthroughPalettes?.transition(timing.fromRealm,timing.toRealm,timing.kind,timing.success);
   const sourcePalette = realms?.source?.id, targetPalette = realms?.target?.id;
+  // During the rite only the painted pearl should appear, and only after
+  // the distant ink arrives. Preserve the origin and the resting renderer.
+  const restingPearl = origin.querySelector?.(".hall-dantian");
+  const oldVisibility = restingPearl?.style.getPropertyValue("visibility");
+  const oldPriority = restingPearl?.style.getPropertyPriority("visibility");
+  restingPearl?.style.setProperty("visibility","hidden");
   function destroy() {
+    if (restingPearl) {
+      if (oldVisibility) restingPearl.style.setProperty("visibility",oldVisibility,oldPriority);
+      else restingPearl.style.removeProperty("visibility");
+    }
     for (const target of surfaces) {
       target.surface.hidden = true;
       delete target.surface.dataset.hallGraphicFrame;

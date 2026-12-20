@@ -24,6 +24,8 @@ The playable journey continues from root selection to the Valley and Inner Hall.
 
 The seated cultivator breathes more subtly while idle and while cultivating. See [Dantian and character motion](docs/VFX-AND-ANIMATION.md#other-animation-systems).
 
+Four separate ink streams start in distant parts of the Inner Hall and pull directly into the Dantian on their final approach. Only major success cracks space, releases an outward shell, and changes the realm. Minor success settles in the same realm; on failure, the Dantian glow fades. See the [breakthrough score](docs/VFX-AND-ANIMATION.md#breakthrough-score).
+
 ## Earlier art builds
 
 The following tools rebuild archived source families, not the current gameplay paintings. Install Pillow with `python -m pip install -r requirements-art.txt` before running the Python art commands. Run `npm run build:art` to rebuild character, path, and shared UI source families; `npm run build:root-art` exports the earlier spiritual-root showcase, icon, and chip variants. Run `npm run build:root-reroll-assets` to validate and mirror the Gemini pack in `gemini/root-reroll-animation/` to `public/assets/root-reroll/`. The live root screen keeps the transparent root WebPs fully opaque when revealed, while the black-corner VFX JPEGs are composited with `screen` by `public/root-ink-vfx.js` at 24 fps over the 2.85-second ritual.

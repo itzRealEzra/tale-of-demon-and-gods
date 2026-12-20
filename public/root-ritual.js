@@ -26,8 +26,9 @@ export function breakthroughTiming({major=false,success=true,realmIndex=-1,toRea
   // A higher realm can show only when the engine really granted a major.
   return {type:"breakthrough",kind,realm,major,success,fromRealm:realmIndex,
     toRealm:major && success ? toRealmIndex : realmIndex,
-    durationMs:!success ? 4800 : major ? 7800 : 4200,
-    revealAt:major && success ? .78 : .75,frameRate:ROOT_FRAME_RATE};
+    // The attempt class, never the outcome, determines the charge clock.
+    durationMs:major ? 7800 : 4200,
+    revealAt:major ? .78 : .75,frameRate:ROOT_FRAME_RATE};
 }
 
 // Root VFX assets, Hall lighting and intertitles share the visible clock.

@@ -27,11 +27,13 @@ test("cinema has four paced beats, late reveals and no palette promotion on mino
   const second=breakthroughTiming({major:true,realmIndex:0,toRealmIndex:1});
   const minor=breakthroughTiming({major:false,realmIndex:1,toRealmIndex:1});
   const fail=breakthroughTiming({major:true,success:false,realmIndex:0,toRealmIndex:1});
-  assert.deepEqual([major.durationMs,minor.durationMs,fail.durationMs],[7800,4200,4800]);
+  const failMinor=breakthroughTiming({major:false,success:false,realmIndex:0,toRealmIndex:1});
+  assert.deepEqual([major.durationMs,minor.durationMs,fail.durationMs,failMinor.durationMs],[7800,4200,7800,4200]);
+  assert.deepEqual([major.revealAt,minor.revealAt,fail.revealAt,failMinor.revealAt],[.78,.75,.78,.75]);
   assert.deepEqual([major.fromRealm,major.toRealm,second.toRealm,minor.toRealm,fail.toRealm],[-1,0,1,1,0]);
   assert.equal(breakthroughTiming({major:false,realmIndex:0,toRealmIndex:1}).toRealm,0);
   assert.deepEqual([0,.26,.63,.84,1].map(breakthroughPhase),["gather","pressure","release","settle","settle"]);
-  for (const s of [major,second,minor,fail]) {
+  for (const s of [major,second,minor,fail,failMinor]) {
     assert.equal(breakthroughPhase(s.revealAt),"release");
     assert.ok(s.durationMs*s.revealAt>=3000);
     assert.ok(s.durationMs*(1-s.revealAt)>=1000);

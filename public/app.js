@@ -1,7 +1,7 @@
 import { TUTORIAL_ACTORS } from "./character-tutorial-anchors.js?v=tutorial-2d-2";
 import "./cultivation-engine.js?v=meridian-2";
 import { loadBootBytes, makeAssetJobs, runWelcomeBoot } from "./welcome-boot.js?v=boot-1";
-import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-studio-audio-1-boot-1";
+import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-studio-audio-1-boot-1-hall-divine-orbit-1";
 
 // Keep the chronicle playable even if the optional sound engine cannot load.
 let gameAudio = null;
@@ -778,7 +778,7 @@ let hallPaintKey = "";
 let hallGraphicsModule = null, hallGraphicsLoading = null;
 function warmHallGraphics() {
   if (!hallGraphicsLoading) {
-    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-dantian-1").then(module => {
+    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-major-crack-1").then(module => {
       hallGraphicsModule = module;
       return module;
     },() => {
@@ -1062,7 +1062,7 @@ function revealHallOutcome(fx, leaving = false) {
 
 // Paint captions and room lighting only on a dramatic beat. They never enter
 // the live region, select a realm, or charge qi. The real outcome is announced once.
-const sharedBeats = { gather:"The Dantian stirs", pressure:"Qi rushes inward", release:"At the threshold" };
+const sharedBeats = { gather:"Qi gathers outside", pressure:"Qi spirals inward", release:"At the threshold" };
 function setHallCinema(fx,t) {
   const score=fx.timing;
   const phase=breakthroughPhase(t), known=t>=score.revealAt;
@@ -1092,7 +1092,7 @@ function setHallCinema(fx,t) {
     fx.kicker.textContent = score.major ? "Major breakthrough" : "Minor breakthrough";
     fx.beat.textContent = !known ? sharedBeats[phase] :
       kind === "failure" ? (phase === "settle" ? "The hall falls still" : "The qi disperses") :
-      displayOutcome ? "The flow steadies" : "Space fractures";
+      kind === "major" && !displayOutcome ? "Space fractures" : "The flow steadies";
   }
 }
 function clearHallCinema(fx) {

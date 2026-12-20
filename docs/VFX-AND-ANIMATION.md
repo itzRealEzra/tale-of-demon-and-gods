@@ -9,27 +9,25 @@ tags: [tale, art/vfx, animation, audio]
 
 ## Breakthrough score
 
-This is the **current creative direction**, replacing the floating carved plates as the lead image. The Dantian, not the face, seat, screen center or HUD, is the origin. Read this sequence left to right. Success and failure share the charge; until the real outcome is revealed the player must not be able to infer it from the visuals.
+The `hall-major-crack-1` effect is original Canvas2D graphics. Its center is the active cultivator's lower-abdomen Dantian. It leaves the Hall, grounded character, and HUD in place and uses no sprites, clouds, dragons, or pixels from the references.
 
-| Beat | What the player should see | What must not happen |
-| --- | --- | --- |
-| 1. Charge | The lower-abdomen Dantian glows. Fast local glints travel across a stable, readable core in the **current** realm color. | No screen-wide white flash, blue Mortal pearl, or target hue leaking into the charge. |
-| 2. Draw in | A low carpet of overlapping smoke lobes sweeps from the outer scene **inward**. The lobes narrow and curl as they enter the Dantian, leaving open space behind. | No stationary smoke sticker, thin radial lines, random confetti or outward suction. Keep the face and HUD legible. |
-| 3. Success only | Space fractures at the Dantian; branches spread unevenly with clear dark gaps and bright, narrow fracture lips. A **separate, later** energy front expands from that same center. | Do not combine the intake and the outgoing wave into one ambiguous ring. No stock video, green key backdrop, or simulated damage to the Hall. |
-| 4. Resolve | On a successful **realm change**, the settled Dantian takes the new realm color **after** the release wave. First major: graphite/silver Mortal → green Qi Refinement. A minor success stays in its existing realm. | The painter does not advance a realm, change odds, spend Qi or grant a stone. |
-| Failure branch | In place of the success fracture and wave, the smoke loses its shape and dissipates. The Dantian settles in the source realm. | No victory burst, no new realm color, no lingering carpet or success reward. |
+| Beat | What the player sees |
+| --- | --- |
+| 1. Arrive | Four separate wet ink streams start in distant diagonal areas of the Hall, with a clear open span between the ink and the cultivator. The waist stays dark during that opening. |
+| 2. Absorb | Each stream follows its own curved route, then pulls directly into the waist on its final approach. The streams keep their gaps and disappear into the Dantian before the result, without a connecting ring or sheet. The Dantian lights in the **current** realm pigment as the ink reaches it. The same lead-in plays before either outcome in each attempt class. |
+| 3. Major success only | A spatial fracture opens at the Dantian after absorption; a separate segmented shell follows and expands outward in the **source** realm pigment. |
+| 4. Settle | On major success, only the late Dantian pearl takes the new realm color. First major: graphite/silver Mortal to green Qi Refinement. On minor success, the Dantian settles locally in the current realm, with no fracture or outward shell. |
+| Failure | The Dantian glow fades in the source realm. The absorbed ink does not return. There is no fracture, outward shell, or destination color. |
 
-### Implemented art: `hall-dantian-1`
+### Implemented art: `hall-major-crack-1`
 
-- The smoke carpet is original, layered ink: broad lobes taper into the lower-abdomen anchor without replacing the Hall painting or moving the seated character.
-- The success fracture is custom and irregular. The outward wave keeps the **source** palette even after the new Dantian pearl becomes visible; it is not a second realm change or a global tint. Failure thins the smoke back into the scene without the fracture or release wave.
-- The painting is rendered with the game's own graphics; the reference still and clip are not shipped assets.
+Both outcomes use the same clock for each attempt class: 7,800 ms with the reveal gate at 78% for a major, or 4,200 ms at 75% for a minor. `public/root-ritual.js` provides timing; `public/hall-graphics-ritual.js` owns layers and cleanup, hiding the resting Dantian glow only while the Canvas2D effect is mounted and restoring it on teardown; `public/hall-breakthrough-graphics.js` draws the original ink streams and release graphics. The visuals do not decide odds, change Qi, advance a realm, or grant rewards.
 
 ### Reference register
 
-- [Smoke carpet artwork reference](https://i.pinimg.com/736x/f7/87/64/f787649c19d3d8782fa0b3bd3cf77c66.jpg): static art, not timing. Its dark throat and overlapping broad, tapered lobes give the vortex its depth. Translate its silhouette and fine rim glints into floor perspective using this game's **realm palette**, not the reference's white background or blue/violet colors.
-- [Glass-break motion reference, Shutterstock clip 3570391589](https://www.shutterstock.com/video/clip-3570391589-glass-breaking-green-screen-%7C-broken-break): visual reference for the idea of a spatial fracture, not a licensed source asset. Author the crack geometry and timing for this scene. Keep both external works out of the runtime asset manifest.
-- The former Overmortal-inspired motion and `f4b85b3` Meridian Seal are historical experiments. Their useful principle is that the outcomes read differently even without text or a color cue; they are not a mandate to leave the seal on screen.
+- The hand sketch guides the stable central pearl and four inward paths. The concept artwork guides material contrast and pacing only. Neither is a shipped asset.
+- [Smoke carpet still](https://i.pinimg.com/736x/f7/87/64/f787649c19d3d8782fa0b3bd3cf77c66.jpg) and [glass-break clip](https://www.shutterstock.com/video/clip-3570391589-glass-breaking-green-screen-%7C-broken-break) guide the brush texture and the fracture, respectively; no pixels from either are shipped.
+- The Overmortal-inspired motion and `f4b85b3` Meridian Seal are earlier studies. Keep their useful distinction between success and failure, not their artwork.
 
 ## Other animation systems
 

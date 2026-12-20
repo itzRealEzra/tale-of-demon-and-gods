@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {breakthroughTiming} from "../public/root-ritual.js";
-import {HALL_GRAPHIC_FRAMES,drawHallBreakthroughGraphics,hallDantianPhases} from "../public/hall-breakthrough-graphics.js";
+import {HALL_GRAPHIC_FRAMES,drawHallBreakthroughGraphics,hallDantianPhases,hallOrbitLayout} from "../public/hall-breakthrough-graphics.js";
 import {createHallGraphicClock,hallGraphicFrame,hallGraphicOutcomeVisible,mountHallGraphics} from "../public/hall-graphics-ritual.js";
 
 const scores = [
@@ -66,10 +66,10 @@ test("the last render slot cannot swallow the single terminal frame", () => {
   }
 });
 
-function tracedContext() {
-  const operations = [], stacks = [];
+function tracedContext(canvas) {
+  const operations = [];
   let depth = 0;
-  const ctx = new Proxy({},{
+  const ctx = new Proxy({canvas},{
     get(target,key) {
       if (key === "save") return () => { depth++; operations.push(["save"]); };
       if (key === "restore") return () => { depth--; assert.ok(depth >= 0); operations.push(["restore"]); };
@@ -98,72 +98,388 @@ function tracedContext() {
 }
 const LAST = HALL_GRAPHIC_FRAMES - 1;
 const GATE = 149;
+const PORTRAIT={width:390,height:844,x:195,y:560,floorY:620,radius:390*.48};
 function phase(frame,kind="major",revealed=frame>=GATE,revealFrame=GATE) {
   return hallDantianPhases({frame,kind,revealed,revealFrame});
 }
-function snapshot(layer,frame,kind,revealed,realm="mortal",targetRealm="refinement",gate=GATE) {
-  const {ctx,operations} = tracedContext();
-  drawHallBreakthroughGraphics(ctx,{layer,x:260,y:560,floorY:633,radius:240,frame,
-    revealFrame:gate,kind,revealed,realm,targetRealm});
+function snapshot(layer,frame,kind,revealed,realm="mortal",targetRealm="refinement",gate=GATE,durationMs=7800) {
+  const {width,height,x,y,floorY,radius}=PORTRAIT;
+  const {ctx,operations} = tracedContext({width,height});
+  drawHallBreakthroughGraphics(ctx,{layer,x,y,floorY,radius,frame,
+    revealFrame:gate,kind,revealed,realm,targetRealm,durationMs});
   assert.equal(ctx.stateDepth,0);
   return operations;
 }
-const both=(f,k,r,source,target)=>["rear","front"].map(layer=>snapshot(layer,f,k,r,source,target));
+const both=(f,k,r,source,target,gate,durationMs)=>["rear","front"].map(layer=>snapshot(layer,f,k,r,source,target,gate,durationMs));
 const paints=trace=>trace.some(([op])=>["fill","stroke","fillRect"].includes(op));
 const hasBody=trace=>trace.some(([op])=>["quadraticCurveTo","bezierCurveTo","arc","ellipse"].includes(op));
 const timeline=(kind,gate=GATE)=>Array.from({length:LAST+1},(_,frame)=>phase(frame,kind,frame>=gate,gate));
 const first=(t,p)=>t.findIndex(p);
 const peak=(t,k)=>t.reduce((best,p,i)=>p[k]>t[best][k]?i:best,0);
 
-test("the Dantian pulses first, then gathers the same inward carpet for either outcome",()=>{
+test("success and failure share the same real-time outside charge for each attempt class",()=>{
+  for(const major of [false,true]) {
+    const source=major?-1:0;
+    const win=breakthroughTiming({major,success:true,realmIndex:source,toRealmIndex:major?0:source});
+    const miss=breakthroughTiming({major,success:false,realmIndex:source,toRealmIndex:source});
+    const duration=major?7800:4200, gate=major?.78:.75;
+    assert.equal(win.durationMs,duration);
+    assert.equal(miss.durationMs,duration);
+    assert.equal(win.revealAt,gate);
+    assert.equal(miss.revealAt,gate);
+    const at=gate*duration;
+    const samples=[0,250,750,1300,1900,2350,3000,at-1];
+    if(major)samples.splice(samples.length-1,0,4000,4700,5500);
+    for(const elapsed of samples) {
+      const winSample=hallGraphicFrame(elapsed/win.durationMs,win);
+      const missSample=hallGraphicFrame(elapsed/miss.durationMs,miss);
+      assert.deepEqual(winSample,missSample,"same visible launch/charge at "+elapsed+"ms");
+      const realm=major?"mortal":"refinement";
+      assert.deepEqual(
+        both(winSample.frame,winSample.kind,false,realm,"refinement",winSample.revealFrame,win.durationMs),
+        both(missSample.frame,missSample.kind,false,realm,"core",missSample.revealFrame,miss.durationMs),
+        "paint must not hint at the verdict before reveal at "+elapsed+"ms"
+      );
+    }
+    assert.equal(hallGraphicFrame((at-.001)/duration,miss).revealed,false);
+    assert.equal(hallGraphicFrame(at/duration,miss).revealed,true);
+  }
+});
+
+const inside=(poly,[x,y])=>{
+  let yes=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const [a,b]=poly[i],[c,d]=poly[j];
+    if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)yes=!yes;
+  }
+  return yes;
+};
+test("pigment streams move from the wet edge to the throat, not merely rotating around it",()=>{
+  const frame=Math.round(GATE*.57);
+  const input={frame,revealFrame:GATE,kind:"major",revealed:false,durationMs:7800};
+  const start=hallOrbitLayout(input), end=hallOrbitLayout({...input,frame:frame+5});
+  const before=start.flowMarks, after=end.flowMarks;
+  assert.ok(before.length>=8,"the floor carries several directional wet pigment marks");
+  assert.equal(after.length,before.length);
+  assert.equal(new Set(before.map(m=>m.fold)).size,4,"all four folds carry the inward flow");
+  const next=new Map(after.map(m=>[m.id,m]));
+  assert.equal(next.size,after.length);
+  let movingIn=0, windingPositive=0, windingNegative=0;
+  const turn=(a,b)=>Math.atan2(a.x*b.y-a.y*b.x,a.x*b.x+a.y*b.y);
+  for(const q of before) {
+    const v=next.get(q.id);
+    assert.ok(v&&v.fold===q.fold,"each pigment detail retains a stable identity on its fold");
+    assert.ok([q.t,v.t,q.x,q.y,v.x,v.y].every(Number.isFinite));
+    for(const [view,point] of [[start,q],[end,v]]){
+      const lane=view.streams.find(s=>s.i===point.fold);
+      assert.ok(lane&&point.t>=lane.lo&&point.t<=lane.hi&&point.cycle>=0&&point.cycle<=1,
+        "pigment remains between the actual head and outer hem of its own track");
+    }
+    if(v.cycle<q.cycle)continue; // permit circulation back to a silent outer origin
+    if(v.t-q.t<-.0001&&Math.hypot(v.x-q.x,v.y-q.y)>.001)movingIn++;
+    if(v.t<q.t&&Math.hypot(v.x,v.y)<Math.hypot(q.x,q.y)-.003) {
+      const theta=turn(q,v);
+      if(theta>.008)windingPositive++;
+      if(theta<-.008)windingNegative++;
+    }
+  }
+  assert.ok(movingIn>=before.length*.70,"visible texture actually travels inward through the individual ink tracks");
+  assert.ok(Math.max(windingPositive,windingNegative)>=before.length*.35,
+    "several real pigment features advance radially inward while turning in a common vortex direction");
+});
+
+// Replay Canvas2D geometry into waist-centered coordinates. A transparent
+// Dantian is stronger than simply checking the painter's glow flag.
+function actualPaint(trace, origin=[PORTRAIT.x,PORTRAIT.y],radius=PORTRAIT.radius){
+  const result=[], stack=[];
+  let matrix=[1,0,0,1,0,0], alpha=1, composite="source-over", clips=[], paths=[], active;
+  function transform([a,b,c,d,e,f]){
+    const [A,B,C,D,E,F]=matrix;
+    matrix=[A*a+C*b,B*a+D*b,A*c+C*d,B*c+D*d,A*e+C*f+E,B*e+D*f+F];
+  }
+  const at=(x,y)=>[(matrix[0]*x+matrix[2]*y+matrix[4]-origin[0])/radius,
+    (matrix[1]*x+matrix[3]*y+matrix[5]-origin[1])/radius];
+  for(const [op,...a] of trace){
+    switch(op) {
+      case "save": stack.push([matrix,alpha,composite,clips]); break;
+      case "restore": [matrix,alpha,composite,clips]=stack.pop(); break;
+      case "translate": transform([1,0,0,1,a[0],a[1]]); break;
+      case "scale": transform([a[0],0,0,a[1],0,0]); break;
+      case "rotate": transform([Math.cos(a[0]),Math.sin(a[0]),-Math.sin(a[0]),Math.cos(a[0]),0,0]); break;
+      case "transform": transform(a); break;
+      case "setTransform": matrix=a; break;
+      case "resetTransform": matrix=[1,0,0,1,0,0]; break;
+      case "beginPath": paths=[];active=null; break;
+      case "moveTo": active=[at(a[0],a[1])];paths.push(active);break;
+      case "lineTo": active?.push(at(a[0],a[1]));break;
+      case "rect": paths.push([at(a[0],a[1]),at(a[0]+a[2],a[1]),at(a[0]+a[2],a[1]+a[3]),at(a[0],a[1]+a[3])]);break;
+      case "quadraticCurveTo":
+      case "bezierCurveTo": {
+        if(!active)break;
+        const control=[active.at(-1)];
+        for(let i=0;i<a.length;i+=2)control.push(at(a[i],a[i+1]));
+        for(let j=1;j<=4;j++){
+          const t=j/4,b=control.map(q=>q.slice());
+          for(let i=b.length-1;i>0;i--)for(let k=0;k<i;k++)
+            b[k]=b[k].map((x,d)=>x+(b[k+1][d]-x)*t);
+          active.push(b[0]);
+        }
+        break;
+      }
+      case "arc":
+      case "ellipse": {
+        const [x,y,r0]=a, r1=op==="arc"?r0:a[3], rotation=op==="arc"?0:a[4];
+        const start=a[op==="arc"?3:5],end=a[op==="arc"?4:6],ccw=a[op==="arc"?5:7];
+        let delta=end-start;
+        if(Math.abs(delta)>=2*Math.PI-1e-9)delta=(ccw?-2:2)*Math.PI;
+        else if(ccw&&delta>0)delta-=2*Math.PI;
+        else if(!ccw&&delta<0)delta+=2*Math.PI;
+        const points=Array.from({length:33},(_,i)=>{
+          const t=start+delta*i/32,u=r0*Math.cos(t),v=r1*Math.sin(t);
+          return at(x+u*Math.cos(rotation)-v*Math.sin(rotation),y+u*Math.sin(rotation)+v*Math.cos(rotation));
+        });
+        if(active)active.push(...points);else{active=points;paths.push(active);}
+        break;
+      }
+      case "set":
+        if(a[0]==="globalAlpha")alpha=a[1];
+        if(a[0]==="globalCompositeOperation")composite=a[1];
+        break;
+      case "clip": clips=[...clips,{contours:paths,rule:a[0]}];break;
+      case "fill":
+        if(alpha>.008&&composite!=="destination-out")result.push({contours:paths,rule:a[0],clips,alpha});
+        break;
+      case "fillRect":
+        if(alpha>.008&&composite!=="destination-out")result.push({contours:[[at(a[0],a[1]),at(a[0]+a[2],a[1]),at(a[0]+a[2],a[1]+a[3]),at(a[0],a[1]+a[3])]],clips,alpha});
+        break;
+    }
+  }
+  return result;
+}
+const contoursByBounds=new WeakMap();
+function prepareRegion({contours,rule,clips=[]}){
+  const paths=contours.filter(path=>path.length>=3).map(path=>{
+    if(!contoursByBounds.has(path)){
+      const x=path.map(p=>p[0]),y=path.map(p=>p[1]);
+      const sign=Math.sign(path.reduce((sum,[a,b],i)=>{
+        const [u,v]=path[(i+1)%path.length];return sum+a*v-b*u;
+      },0));
+      contoursByBounds.set(path,{path,sign,left:Math.min(...x),right:Math.max(...x),top:Math.min(...y),bottom:Math.max(...y)});
+    }
+    return contoursByBounds.get(path);
+  });
+  const masks=clips.map(prepareRegion);
+  return ([x,y])=>{
+    let count=0;
+    for(const p of paths)
+      if(x>=p.left&&x<=p.right&&y>=p.top&&y<=p.bottom&&inside(p.path,[x,y]))count+=rule==="evenodd"?1:p.sign;
+    return (rule==="evenodd"?count%2===1:count!==0)&&masks.every(hit=>hit([x,y]));
+  };
+}
+function paintedAt(regions, p){
+  return regions.some(r=>prepareRegion(r)(p));
+}
+const around=(r,n=24)=>Array.from({length:n},(_,i)=>[r*Math.cos(Math.PI*2*i/n),r*Math.sin(Math.PI*2*i/n)]);
+const centeredHalo=trace=>trace.some(([op,b])=>op==="createRadialGradient"&&b[0]===0&&b[1]===0&&b[3]===0&&b[4]===0&&b[5]>.015);
+
+// Rasterize curved fill/clip geometry on the portrait stage, normally
+// at ~2 CSS px per sample and at subpixel spacing for the shrinking waist
+// crop. Tracks may span both surfaces. This is not a screenshot/color
+// golden, and does not count tiny detached specks as streams.
+function paintBeforePearl(traces){
+  return traces.flatMap((trace,layer)=>{
+    // On these non-release samples, the last centered gradient begins the
+    // independent Dantian pearl. Do not count that halo as connected ink.
+    const pearl=layer===1?trace.findLastIndex(([op,b])=>
+      op==="createRadialGradient"&&b[0]===0&&b[1]===0&&b[3]===0&&b[4]===0): -1;
+    return actualPaint(pearl<0?trace:trace.slice(0,pearl));
+  });
+}
+function inkComponents(traces,{step=.0125,limit=84,minCells=8}={}){
+  const body=paintBeforePearl(traces).filter(({alpha})=>alpha>.025).map(prepareRegion);
+  const width=2*limit+1,seen=new Uint8Array(width*width);
+  const components=[];
+  for(let y=-limit;y<=limit;y++)for(let x=-limit;x<=limit;x++)
+    if(body.some(hit=>hit([x*step,y*step])))seen[(y+limit)*width+x+limit]=1;
+  for(let i=0;i<seen.length;i++){
+    if(!seen[i])continue;
+    seen[i]=0;
+    const cells=[i];
+    for(let k=0;k<cells.length;k++){
+      const from=cells[k],x=from%width,y=Math.floor(from/width);
+      // Also regard corner contact as a bridge; only real dry space counts.
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        if(x+dx<0||x+dx>=width||y+dy<0||y+dy>=width)continue;
+        const next=from+dx+dy*width;
+        if(seen[next]){seen[next]=0;cells.push(next);}
+      }
+    }
+    components.push(cells.length);
+  }
+  const largest=Math.max(0,...components);
+  return components.filter(n=>n>=Math.max(minCells,largest*.12)).sort((a,b)=>b-a);
+}
+
+test("actual ink keeps open dry gaps between substantial tracks through the full pull",()=>{
+  const phases=[
+    ["far source",.23],
+    ["inward crossing",.53],
+    ["waist approach",.68],
+    ["direct active pull",.76],
+    ["small separated waist tails",.83,{step:.004,limit:92,minCells:4}]
+  ];
+  for(const [beat,time,sampling] of phases){
+    const frame=Math.round(time*GATE);
+    const traces=both(frame,"major",false,"mortal","refinement");
+    const islands=inkComponents(traces,sampling);
+    assert.equal(islands.length,4,
+      `${beat}: needs four separate filled ink tracks, not one wet pool with holes; sizes ${islands.join(", ")}`);
+    assert.ok(islands[0]<islands.reduce((sum,n)=>sum+n,0)*.78,
+      `${beat}: small satellites must not mask a connected dominant ink body`);
+  }
+});
+
+test("energy is painted outside the waist first, then the vortex feeds a real Dantian pearl",()=>{
   const success=timeline("major"),failure=timeline("failure");
-  for (let f=0;f<GATE;f++) {
-    assert.deepEqual(success[f],failure[f],"no hint of the outcome while the carpet gathers");
+  for(let f=0;f<GATE;f++) {
+    assert.deepEqual(success[f],failure[f],"no hint of the outcome while the distant ink gathers");
     const p=success[f];
     for(const k of ["glow","carpet","convergence","crack","burst","dissolve"])
       assert.ok(Number.isFinite(p[k])&&p[k]>=0,`valid ${k} at ${f}`);
-    assert.equal(p.crack,0);assert.equal(p.burst,0);assert.equal(p.dissolve,0);
+    for(const k of ["crack","flash","burst","fragments","dissolve"])assert.equal(p[k],0);
     assert.equal(p.promoted,false);
   }
   const charge=success.slice(0,GATE);
-  const lit=first(charge,p=>p.glow>.005), visible=first(charge,p=>p.carpet>.005);
-  assert.ok(lit>=0&&visible>lit,"the pearl is visible before the carpet");
-  const localPeaks=charge.filter((p,i)=>i>0&&i<charge.length-1&&p.glow>charge[i-1].glow&&p.glow>=charge[i+1].glow);
-  assert.ok(localPeaks.length>=2,"several localized glints, not a single linear fade");
+  const opening=first(charge,p=>p.carpet>.09);
+  const woke=first(charge,p=>p.glow>.035);
+  assert.ok(opening>=0&&woke-opening>=8,"outer pigment has a clear lead before the Dantian responds");
+  // A 390px-wide Hall with the adapter's width-limited radius is ~187px
+  // across a normalized unit. The outer source must read at the columns,
+  // not as a slightly larger glow immediately around the character.
+  const stageRadius=PORTRAIT.radius;
+  const outerRadii=[.80,.83,.86,.89,.92,.95,.98];
+  const clearance=65/stageRadius;
+  for(const ms of [1380,1600]){
+    const {frame:f}=hallGraphicFrame(ms/7800,scores[0]);
+    assert.ok(f>=opening&&f<woke,"this wall-time sample is in the distinct outside-only beat");
+    const traces=both(f,"major",false,"mortal","refinement");
+    const actual=traces.flatMap(t=>actualPaint(t));
+    const exterior=outerRadii.flatMap(r=>around(r,48)).filter(p=>paintedAt(actual,p));
+    assert.ok(exterior.length>=4,
+      "the actual painted energy starts about 150–180 CSS px away, not just outside the waist");
+    assert.ok(exterior.some(([x])=>x<-.62)&&exterior.some(([x])=>x>.62),
+      "both far sides of the Hall contribute visible energy");
+    // The 390px crop spans ±195 CSS px about the waist. Require a
+    // substantial painted patch on both extreme sides inside that crop,
+    // rather than counting offscreen tails or decorative edge flecks.
+    const body=actual.filter(({alpha})=>alpha>.045).map(prepareRegion);
+    const edgeColumns=[.955,.977,.999];
+    for(const side of [-1,1]){
+      const hits=edgeColumns.map(x=>Array.from({length:101},(_,i)=>(i-50)*.015)
+        .filter(y=>body.some(at=>at([side*x,y]))).length);
+      assert.ok(hits.filter(n=>n>=2).length>=2,
+        `actual ink appears within 9–16 CSS px of the ${side<0?"left":"right"} phone edge (F${f}, hits ${hits})`);
+    }
+    const farBodies=actual.flatMap(b=>b.contours).filter(p=>p.length>=5).map(poly=>
+      poly.reduce(([x,y],[a,b])=>[x+a/poly.length,y+b/poly.length],[0,0]))
+      .filter(p=>Math.hypot(...p)>=.79&&paintedAt(actual,p));
+    assert.ok(farBodies.length>0,"at least one genuine far pigment body has its center outside, not just a single edge point");
+    assert.ok([[0,0],...around(.07),...around(.15),...around(.24),...around(clearance,48)]
+      .every(p=>!paintedAt(actual,p)),"the center stays visibly empty for about 65 CSS px around the waist");
+    assert.ok(!centeredHalo(traces[1]),"no early Dantian pearl or central halo");
+  }
+  const moving=f=>hallOrbitLayout({frame:Math.round(f*GATE),revealFrame:GATE,kind:"major",revealed:false,durationMs:7800});
+  const far=moving(.23), travel=moving(.42), arrived=moving(.65);
+  assert.equal(far.streams.length,4);
+  for(const s of far.streams){
+    const enRoute=travel.streams.find(a=>a.i===s.i), reached=arrived.streams.find(a=>a.i===s.i);
+    assert.ok(enRoute&&reached&&[s,enRoute,reached].every(p=>p.gain>.10),"track stays visible while moving");
+    const head=[s,enRoute,reached].map(p=>Math.hypot(...p.center[0]));
+    assert.ok(head[0]>.60&&head[1]<head[0]*.75&&head[1]>.14&&head[2]<.12,
+      "the actual plotted head of each of the four separate tracks moves from far out, across the Hall and into the waist");
+    assert.ok(Math.hypot(...s.center.at(-1))>.80,"each projected outer tail begins far beyond the center");
+  }
+  const late=Math.min(GATE-1,woke+8);
+  const front=snapshot("front",late,"major",false);
+  assert.ok(centeredHalo(front),"an anchored Dantian pearl really appears once energy reaches it");
+  assert.ok(paintedAt(actualPaint(front),[0,0]),"the later glow is attached to the same waist origin");
   const active=charge.filter(p=>p.carpet>.01);
-  assert.ok(active.length>1 && Math.max(...active.map(p=>p.convergence))-Math.min(...active.map(p=>p.convergence))>.1,
-    "the arranged smoke moves into the Dantian while visible");
+  assert.ok(active.length>1&&Math.max(...active.map(p=>p.convergence))-Math.min(...active.map(p=>p.convergence))>.1,
+    "the separate ink tracks move into the Dantian while visible");
 });
 
-test("only a real success cracks space, launches the burst, then takes the target realm",()=>{
-  for(const [kind,gate] of [["major",149],["minor",143],["failure",143]]) {
-    const t=timeline(kind,gate);
-    if(kind==="failure"){
-      assert.ok(t.slice(gate).some(p=>p.dissolve>.01),"a visible post-gate dissipation");
-      assert.ok(t.every(p=>p.crack===0&&p.burst===0&&!p.promoted));
-      continue;
+const extent=regions=>Math.max(0,...regions.flatMap(r=>r.contours.flatMap(path=>path.map(p=>Math.hypot(...p)))));
+function curveSpan(center){
+  const [x,y]=center.at(-1);
+  return Math.max(0,...center.filter(p=>Math.hypot(...p)>.022)
+    .map(([a,b])=>Math.abs(Math.atan2(x*b-y*a,x*a+y*b))));
+}
+
+test("the final ink heads point directly to the waist and all tails are absorbed before any verdict",()=>{
+  for(const score of scores){
+    const gate=Math.round(score.revealAt*LAST), kind=score.major?"major":"minor";
+    const options={revealFrame:gate,kind,revealed:false,durationMs:score.durationMs};
+    const base=Math.round(gate*.67), pull=Math.round(gate*.83);
+    const curved=hallOrbitLayout({...options,frame:base}), direct=hallOrbitLayout({...options,frame:pull});
+    const broad=Math.max(...curved.streams.map(s=>curveSpan(s.center)));
+    const narrowed=Math.max(...direct.streams.map(s=>curveSpan(s.center)));
+    assert.ok(broad>.36&&narrowed<.30&&narrowed<broad*.62,
+      `the late visible ink straightens from a curl into a waist-directed final suction (${broad.toFixed(2)} → ${narrowed.toFixed(2)} radians)`);
+    const ink=f=>paintBeforePearl(both(f,kind,false,"mortal","refinement",gate,score.durationMs));
+    const outer=extent(ink(base)), reaching=extent(ink(pull));
+    assert.ok(outer>.44&&reaching>.055&&reaching<outer*.64,
+      `actual filled pigment travels into the waist before it disappears (${outer.toFixed(3)} → ${reaching.toFixed(3)})`);
+    const nearPearl=Array.from({length:gate-pull-2},(_,i)=>extent(ink(pull+i)))
+      .filter(n=>n>0).at(-1);
+    assert.ok(nearPearl>0&&nearPearl<.06,
+      `the last actual pigment reaches inside the source pearl before vanishing (${nearPearl})`);
+    for(const frame of [gate-3,gate-1]){
+      assert.equal(ink(frame).length,0,"all four ink tracks are truly absent as the score approaches its gate");
+      const front=snapshot("front",frame,kind,false,"mortal","refinement",gate,score.durationMs);
+      assert.ok(centeredHalo(front)&&paintedAt(actualPaint(front),[0,0]),"the anchored source pearl remains after absorbing the ink");
     }
-    const crack=first(t,p=>p.crack>.001), wave=first(t,p=>p.burst>.001), promote=first(t,p=>p.promoted);
-    assert.ok(crack>=gate && wave>crack,"the break begins after the gate and before the wave");
-    if(kind==="major" || promote>=0)
-      assert.ok(promote>wave,"a new hue, if earned, cannot appear before the wave");
-    assert.ok(t.slice(0,gate).every(p=>!p.promoted&&p.crack===0&&p.burst===0));
-    assert.equal(phase(wave,kind,false,gate).promoted,false,"the true reveal gate cannot be bypassed by a late frame");
   }
 });
 
-test("paint is seekable, uses filled smoke and live pigments, and clears after the last frame",()=>{
+test("only a successful major emits a spatial crack and outward shell; all other results stay at the waist",()=>{
+  const major=timeline("major",GATE);
+  const crack=first(major,p=>p.crack>.001), wave=first(major,p=>p.burst>.001), promote=first(major,p=>p.promoted);
+  assert.ok(crack>GATE&&wave>crack&&promote>wave,"absorption precedes crack, separate shell, then target realm pigment");
+  for(const score of scores) {
+    const gate=Math.round(score.revealAt*LAST), {kind,durationMs}=score;
+    const t=timeline(kind,gate);
+    assert.ok(t.slice(0,gate).every(p=>p.crack===0&&p.flash===0&&p.burst===0&&p.fragments===0&&!p.resolved&&!p.promoted));
+    assert.ok(t.slice(gate).every(p=>p.intake===0),"absorbed intake stays gone in every result branch");
+    assert.equal(paintBeforePearl(both(gate,kind,true,"mortal","refinement",gate,durationMs)).length,0,
+      "the instant before the release is just the Dantian, regardless of the result");
+    if(kind==="major")continue;
+    assert.ok(t.every(p=>p.crack===0&&p.flash===0&&p.burst===0&&p.fragments===0&&!p.promoted));
+    if(kind==="minor")assert.ok(t.slice(gate,LAST).some(p=>p.resolved),"minor success still resolves in the current realm");
+    else assert.ok(t.slice(gate,LAST).some(p=>p.dissolve>.01)&&t.every(p=>!p.resolved),"failure visibly quiets, without revealing a success");
+    for(let f=gate;f<LAST;f++){
+      const pair=both(f,kind,true,"mortal","refinement",gate,durationMs);
+      assert.equal(actualPaint(pair[0]).length,0,`${kind} F${f} never paints a rear shell`);
+      const reach=extent(actualPaint(pair[1]));
+      assert.ok(reach<.19,
+        `${kind} F${f} shows only a local Dantian response: no re-emerging ink, angular crack, or expanding shell (${reach.toFixed(3)})`);
+    }
+  }
+  assert.equal(phase(wave,"major",false,GATE).promoted,false,"the true reveal gate cannot be bypassed by a late frame");
+  assert.equal(phase(wave,"major",false,GATE).crack,0);
+});
+
+test("paint is seekable, uses a filled wash and realm pigments, and clears after the last frame",()=>{
   const t=timeline("major"), fail=timeline("failure");
   const f=peak(t.slice(0,GATE),"carpet");
   const target="refinement",source="mortal";
   const carpet=both(f,"major",false,source,target);
-  assert.ok(carpet.some(layer=>paints(layer)&&hasBody(layer)),"actual filled or shaded cloud geometry is painted");
+  assert.ok(carpet.some(layer=>paints(layer)&&hasBody(layer)),"actual filled or shaded curved inlet geometry is painted");
   assert.deepEqual(both(f,"failure",false,source,"core"),carpet,"the real charge rendering discloses no outcome");
   assert.notDeepEqual(both(Math.min(GATE-1,f+4),"major",false,source,target),carpet,
     "the film advances rather than holding one decal");
   const crack=first(t,p=>p.crack>.01), wave=first(t,p=>p.burst>.01);
-  const fade=fail.reduce((best,p,i)=>p.dissolve*p.carpet>fail[best].dissolve*fail[best].carpet?i:best,0);
-  assert.ok(fail[fade].dissolve>.01&&fail[fade].carpet>.01);
+  const fade=fail.findIndex(p=>p.dissolve>.30);
+  assert.ok(fade>GATE&&fail[fade].glow>.01,"the failed attempt can visibly settle at the pearl without returning the ink");
   for(const frame of [crack,wave]) {
     assert.ok(both(frame,"major",true,source,target).some(paints),"success paints its release");
     if(!t[frame].promoted) assert.deepEqual(both(frame,"major",true,source,target),
@@ -171,7 +487,7 @@ test("paint is seekable, uses filled smoke and live pigments, and clears after t
   }
   const fading=both(fade,"failure",true,source,target);
   assert.ok(fading.some(paints),"there is a visible failure tail before stillness");
-  assert.deepEqual(fading,both(fade,"failure",true,source,"core"),"no target pigment in the failed carpet");
+  assert.deepEqual(fading,both(fade,"failure",true,source,"core"),"no target pigment in the failed Dantian");
   assert.ok(t.some((p,i)=>i<LAST&&p.promoted&&JSON.stringify(both(i,"major",true,source,target))!==JSON.stringify(both(i,"major",true,source,"core"))),
     "changing only the target changes actual late success paint");
   assert.deepEqual(both(f,"major",false,source,target),carpet,"rewinding/replaying uses the same shapes");
@@ -196,6 +512,35 @@ function closedShapes(trace){
 }
 const xReach=paths=>Math.max(0,...paths.flatMap(path=>path.points.map(([x])=>Math.abs(x))));
 
+test("realm pigment promotion stays local to the successful major pearl",()=>{
+  for (const [source,next,alternate] of [
+    ["mortal","refinement","core"],
+    ["refinement","foundation","nascent"],
+    ["foundation","core","refinement"],
+    ["core","nascent","foundation"]
+  ]) {
+    const states=timeline("major");
+    const frame=states.findIndex((p,i)=>i<LAST&&p.promoted);
+    const outer=peak(states,"burst");
+    assert.ok(outer>GATE&&frame>outer,"sample the source release and later promoted pearl");
+    for(const n of [outer,frame,frame+1]) {
+      assert.deepEqual(snapshot("rear",n,"major",true,source,next),
+        snapshot("rear",n,"major",true,source,alternate),
+        "promotion must not repaint the outward wave or rear canvas");
+    }
+    assert.notDeepEqual(snapshot("front",frame,"major",true,source,next),
+      snapshot("front",frame,"major",true,source,alternate),
+      "the settled front pearl actually uses the destination pigments");
+    for(const k of ["minor","failure"]) {
+      for(const t of [.24,.43,.71]) {
+        const f=GATE+Math.round((LAST-GATE)*t);
+        assert.deepEqual(both(f,k,true,source,next),both(f,k,true,source,alternate),
+          k+" cannot show a destination pigment");
+      }
+    }
+  }
+});
+
 test("the painted folds travel inward; the space rupture is angular; the wave moves outward",()=>{
   const t=timeline("major"), charge=t.slice(0,GATE);
   const broad=peak(charge,"carpet"), contracted=charge.findLastIndex(p=>p.carpet>.05);
@@ -212,28 +557,35 @@ test("the painted folds travel inward; the space rupture is angular; the wave mo
   const start=waves[0].i, large=waves[Math.floor(waves.length*.72)].i;
   const waveReach=f=>xReach(closedShapes(snapshot("rear",f,"major",true)).filter(p=>p.curved));
   assert.ok(waveReach(start)>.01 && waveReach(large)>waveReach(start)*1.3,"the actual painted rim expands");
-  const tail=timeline("failure").findLastIndex(p=>p.carpet>.025&&p.dissolve>.025);
-  assert.ok(tail>GATE,"some residual carpet unravels instead of simply disappearing on failure");
-  assert.ok(closedShapes(snapshot("rear",tail,"failure",true)).some(p=>p.curved));
-  assert.ok(!paints(snapshot("rear",LAST-1,"failure",true)),"failed carpet clears without an outward wave");
+  assert.ok(!paints(snapshot("rear",LAST-1,"failure",true)),"failure leaves no travelling ink or outward wave");
 });
 
 test("the paired mounted surfaces follow the real live Dantian and clear on teardown", () => {
   const rect = {width:390,height:844,left:6,top:12};
   const stage = () => {
-    const {ctx,operations} = tracedContext();
-    const canvas = {width:480,height:720,getContext:()=>ctx,getBoundingClientRect:()=>rect};
+    const canvas = {width:480,height:720,getBoundingClientRect:()=>rect};
+    const {ctx,operations} = tracedContext(canvas);
+    canvas.getContext=()=>ctx;
     return {ctx,canvas,operations,hidden:true,dataset:{},querySelector:()=>canvas};
   };
   const rear = stage(), front = stage();
+  const styleValues=new Map([["visibility",["visible","important"]]]);
+  const restingPearl={style:{
+    getPropertyValue:name=>styleValues.get(name)?.[0]??"",
+    getPropertyPriority:name=>styleValues.get(name)?.[1]??"",
+    setProperty:(name,value,priority="")=>styleValues.set(name,[value,priority]),
+    removeProperty:name=>styleValues.delete(name)
+  }};
   let y = 480;
   const origin = {
+    querySelector:selector=>selector===".hall-dantian"?restingPearl:null,
     ownerDocument:{defaultView:{devicePixelRatio:3,getComputedStyle:()=>({getPropertyValue:()=>"96%"})}},
     closest:()=>({getBoundingClientRect:()=>({top:270,height:260})}),
     getBoundingClientRect:()=>({left:201,top:y})
   };
   const graphics = mountHallGraphics(rear,front,origin,scores[0]);
   assert.ok(graphics);
+  assert.deepEqual(styleValues.get("visibility"),["hidden",""],"the old resting glow must not leak into the outer-first beat");
   const score=scores[0];
   for (const t of [.55,score.revealAt,.82,.89,.96]) {
     y += 6;
@@ -250,10 +602,11 @@ test("the paired mounted surfaces follow the real live Dantian and clear on tear
         x===(201-rect.left)*item.canvas.width/rect.width && z===(y-rect.top)*item.canvas.height/rect.height));
       assert.equal(item.ctx.stateDepth,0);
     }
-    // The source/target are selected from the actual engine result by the
-    // adapter. Inspect its Dantian gradient, not just the phase label.
-    const pearl=front.operations.filter(([op])=>op==="createRadialGradient")
-      .flatMap(([,bounds,stops])=>bounds[0]===0&&bounds[1]===0?stops:[])
+    // The stationary pearl halo is painted after the release itself. Its
+    // realm pigment is independent of brief, centered ivory/gilt flash glints.
+    const halo=front.operations.filter(([op,bounds])=>op==="createRadialGradient" &&
+      bounds[0]===0 && bounds[1]===0 && bounds[3]===0 && bounds[4]===0).at(-1);
+    const pearl=(halo?.[2]??[])
       .map(([,color])=>color.match(/rgba[(]([0-9]+),([0-9]+),([0-9]+),/))
       .filter(Boolean).map(m=>m.slice(1).map(Number));
     assert.ok(pearl.length,"a live centered pearl is drawn");
@@ -265,6 +618,7 @@ test("the paired mounted surfaces follow the real live Dantian and clear on tear
     assert.equal(hallGraphicOutcomeVisible(failed.revealAt,failed),true);
   }
   graphics.destroy();
+  assert.deepEqual(styleValues.get("visibility"),["visible","important"],"restore the prior resting pearl value and priority, not an approximation");
   for (const item of [rear,front]) {
     assert.equal(item.hidden,true);
     assert.equal(item.dataset.hallGraphicFrame,undefined);
@@ -273,10 +627,45 @@ test("the paired mounted surfaces follow the real live Dantian and clear on tear
     assert.equal(item.operations.at(-1)[0],"clearRect");
   }
   assert.equal(mountHallGraphics(null,front,origin,scores[0]),null);
+
+  // New attempt at the same DOM nodes starts empty, not at the old tail.
+  for(const item of [rear,front])item.operations.length=0;
+  restingPearl.style.removeProperty("visibility");
+  const next=mountHallGraphics(rear,front,origin,scores[1]);
+  assert.deepEqual(styleValues.get("visibility"),["hidden",""]);
+  assert.equal(next.paint(0),true);
+  for(const item of [rear,front]) {
+    assert.equal(item.dataset.hallGraphicFrame,"0");
+    assert.equal(item.dataset.hallGraphicRevealed,"false");
+    assert.equal(item.dataset.hallGraphicPromoted,"false");
+    assert.equal(item.operations.some(([op])=>op==="fill"||op==="stroke"),false);
+  }
+  next.destroy();
+  assert.equal(styleValues.has("visibility"),false,"do not leave a new inline override if the resting pearl had none before");
+});
+
+test("the Hall reveals a minor result without promoting a realm",()=>{
+  const minor=breakthroughTiming({success:true,realmIndex:0,toRealmIndex:1});
+  const count=HALL_GRAPHIC_FRAMES-1;
+  let shown=false;
+  for(let i=0;i<=count;i++) {
+    const t=i/count, sample=hallGraphicFrame(t,minor), p=hallDantianPhases(sample);
+    assert.equal(p.promoted,false,"minor victory must never enable the promoted realm treatment");
+    const visible=hallGraphicOutcomeVisible(t,minor);
+    assert.equal(visible,sample.revealed&&p.resolved);
+    if(visible&&i<count) {
+      assert.ok(t>minor.revealAt,"minor results follow the visible impact");
+      shown=true;
+    }
+  }
+  assert.ok(shown,"a successful minor still reveals the result before teardown");
 });
 
 test("production Hall does not instantiate an old sprite-backed performer or alter Root timing", () => {
   const read = path => readFileSync(new URL("../public/"+path,import.meta.url),"utf8");
+  assert.match(read("index.html"),/app\.js\?v=[^"]*hall-major-crack-1/);
+  assert.match(read("app.js"),/hall-graphics-ritual\.js\?v=hall-major-crack-1/);
+  assert.match(read("hall-graphics-ritual.js"),/hall-breakthrough-graphics\.js\?v=hall-major-crack-1/);
   assert.doesNotMatch(read("app.js"),/hall-atmosphere\.js|warmInk\("breakthrough"\)|newInkPlayback\(breakthroughTiming|hall-breakthrough-grades/);
   assert.match(read("app.js"),/attempt\.playback\s*=\s*newInkPlayback\(\{\s*\.\.\.attempt\.timing/);
   assert.doesNotMatch(read("hall-breakthrough-graphics.js")+read("hall-graphics-ritual.js"),/drawImage|new Image|new OffscreenCanvas|fetch\(/);
