@@ -1,0 +1,47 @@
+/* The flock lives in the painted map plane. Each animation sees the
+   whole atlas, not the viewport or the current position of the camera. */
+.valley-atlas .atlas-flock,
+.valley-atlas .atlas-flock-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.valley-atlas .atlas-flock { z-index: 2; }
+.valley-atlas .atlas-flock-track {
+  opacity: 0;
+  animation: atlas-flock-crossing var(--flock-duration) linear var(--flock-delay) both;
+}
+.valley-atlas .atlas-flock-bird {
+  display: block;
+  width: clamp(18px,var(--flock-width,6cqw),32px);
+  height: auto;
+  transform: translate(-50%,-50%) scaleX(-1);
+  pointer-events: none;
+}
+@keyframes atlas-flock-crossing {
+  0% {
+    transform: translate(var(--flock-x0),var(--flock-y0));
+    opacity: 0;
+  }
+  6% { opacity: var(--flock-opacity,.82); }
+  50% {
+    transform: translate(var(--flock-x1),var(--flock-y1));
+    opacity: var(--flock-opacity,.82);
+  }
+  95% { opacity: var(--flock-opacity,.82); }
+  100% {
+    transform: translate(var(--flock-x2),var(--flock-y2));
+    opacity: 0;
+  }
+}
+.valley-atlas .atlas-flock[data-crane-mode="still"] .atlas-flock-track {
+  transform: translate(var(--flock-rest-x),var(--flock-rest-y));
+  opacity: var(--flock-opacity,.82);
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .valley-atlas .atlas-flock:not([data-crane-mode="still"]) .atlas-flock-track {
+    animation: none;
+    opacity: 0;
+  }
+}

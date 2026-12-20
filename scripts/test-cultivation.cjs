@@ -12,6 +12,7 @@ assert.ok(file, "Expected production module in public/ or alongside the test");
 const context = vm.createContext({});
 new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }).runInContext(context);
 const { create, realms } = context.CultivationEngine;
+const MAX_VALID_ROLL = 1 - Number.EPSILON / 2;
 function harness(roll = 0, opts = {}) {
   let time = 1_000_000, value = roll, rngCalls = 0;
   const e = create({ now: () => time, random: () => { rngCalls++; return typeof value === "function" ? value() : value; }, ...opts });
@@ -26,7 +27,7 @@ test("starts as a single Mortal stage; waiting and early clicks earn/spend nothi
   const s = h.s();
   assert.equal(s.realmLabel, "Mortal Realm"); assert.equal(s.stage, 0); assert.equal(s.rate, 1);
   assert.equal(s.started, false); assert.equal(s.qi, 0); assert.equal(s.required, 25);
-  assert.equal(s.failureLoss, 5); assert.equal(s.chance, 0.75); assert.equal(s.kind, "major");
+  assert.equal(s.failureLoss, 0); assert.equal(s.chance, 1); assert.equal(s.kind, "major");
   assert.equal(s.pending, null); assert.equal(s.canBreakthrough, false); assert.equal(h.e.attempt(), null); assert.equal(h.calls(), 0);
   assert.equal(h.e.start(), true); h.advance(999); assert.equal(h.s().qi, 0);
   assert.equal(h.e.start(), false); h.advance(1); assert.equal(h.s().qi, 1);
@@ -53,34 +54,51 @@ test("market Qi grants require an active session and cannot alter a pending brea
   assert.equal(h.e.grantQi(Number.MAX_SAFE_INTEGER), false);
 });
 
-test("success keeps surplus, charges once, gives a larger major boost, and locks repeated presses", () => {
-  const h = harness(0.74999); h.e.start(); h.advance(100000);
+test("first breakthrough guarantees a single success at the highest roll and preserves surplus", () => {
+  const h = harness(MAX_VALID_ROLL); h.e.start(); h.advance(100000);
   const a = h.e.attempt(); assert.equal(a.success, true); assert.equal(a.from, "Mortal Realm");
-  assert.equal(a.to, "Qi Refinement Realm I"); assert.equal(a.spent, 25); assert.equal(a.loss, 0);
+  assert.equal(a.to, "Qi Refinement Realm I"); assert.equal(a.chance, 1);
+  assert.equal(a.cost, 25); assert.equal(a.spent, 25); assert.equal(a.loss, 0);
   assert.equal(a.fromRate, 1); assert.equal(a.toRate, 3); assert.equal(h.s().qi, 75);
   assert.equal(h.s().required, 60); assert.equal(h.s().failureLoss, 12); assert.equal(h.s().pending, a);
   assert.equal(h.s().canBreakthrough, false); assert.equal(h.e.attempt(), null); assert.equal(h.calls(), 1);
   assert.equal(h.e.finish("not-this-id"), false); assert.equal(h.s().pending, a);
   assert.equal(h.e.finish(a.id), true); assert.equal(h.e.finish(a.id), false);
-  const b = resolve(h); assert.equal(b.kind, "minor"); assert.equal(b.cost, 60); assert.equal(b.spent, 60);
+  h.setRoll(0.90 - Number.EPSILON);
+  const b = resolve(h); assert.equal(b.kind, "minor"); assert.equal(b.chance, 0.90);
+  assert.equal(b.cost, 60); assert.equal(b.spent, 60);
   assert.equal(b.toRate, 4); assert.equal(h.s().qi, 15); assert.equal(h.s().realmLabel, "Qi Refinement Realm II");
 });
 
-test("on a failed major, lose exactly one fifth of the requirement, not of the bank or of surplus", () => {
-  const h = harness(0.75); h.e.start(); h.advance(42000);
-  const a = h.e.attempt(); assert.equal(a.success, false); assert.equal(a.kind, "major"); assert.equal(a.loss, 5);
-  assert.equal(a.spent, 5); assert.equal(a.cost, 25); assert.equal(h.s().qi, 37);
-  assert.equal(h.s().realmLabel, "Mortal Realm"); assert.equal(h.s().rate, 1); assert.equal(h.s().canBreakthrough, false);
-  h.advance(3000); assert.equal(h.s().qi, 40); assert.equal(h.e.finish(a.id), true);
-  assert.equal(h.s().canBreakthrough, true); h.setRoll(0); assert.equal(resolve(h).success, true);
-  assert.equal(h.s().qi, 15);
+test("a later major still fails at its threshold roll and loses one fifth of the requirement", () => {
+  const h = harness(); h.e.start();
+  for (let i = 0; i < 10; i++) { h.afford(); resolve(h); }
+  const ready = h.s();
+  assert.equal(ready.realmLabel, "Qi Refinement Realm X");
+  assert.equal(ready.required, 720); assert.equal(ready.chance, 0.70); assert.equal(ready.failureLoss, 144);
+  assert.equal(h.e.grantQi(780 - ready.qi), true);
+  h.setRoll(0.70);
+  const a = h.e.attempt();
+  assert.equal(a.success, false); assert.equal(a.kind, "major"); assert.equal(a.chance, 0.70);
+  assert.equal(a.spent, 144); assert.equal(a.loss, 144); assert.equal(a.cost, 720);
+  assert.equal(h.s().qi, 636); assert.equal(h.s().realmLabel, "Qi Refinement Realm X");
+  assert.equal(h.s().rate, 12); assert.equal(h.s().canBreakthrough, false);
+  assert.equal(h.e.attempt(), null); assert.equal(h.e.finish(a.id), true); assert.equal(h.e.finish(a.id), false);
+  h.advance(7000); assert.equal(h.s().qi, 720);
+  h.setRoll(0.70 - Number.EPSILON);
+  const b = resolve(h);
+  assert.equal(b.success, true); assert.equal(b.to, "Foundation Establishment Realm I");
+  assert.equal(b.spent, 720); assert.equal(h.s().qi, 0);
 });
 
-test("penalty for an exact threshold hides Breakthrough until the shortfall is earned again", () => {
-  const h = harness(0.99); h.e.start(); h.advance(25000); resolve(h);
-  assert.equal(h.s().qi, 20); assert.equal(h.s().canBreakthrough, false); assert.equal(h.e.attempt(), null);
-  h.advance(4999); assert.equal(h.s().qi, 24); assert.equal(h.s().canBreakthrough, false);
-  h.advance(1); assert.equal(h.s().qi, 25); assert.equal(h.s().canBreakthrough, true);
+test("a later exact-threshold penalty hides Breakthrough until the shortfall is earned again", () => {
+  const h = harness(MAX_VALID_ROLL); h.e.start(); h.afford();
+  const first = resolve(h); assert.equal(first.success, true); assert.equal(h.s().qi, 0);
+  h.afford(); assert.equal(h.s().qi, 60);
+  const miss = resolve(h); assert.equal(miss.success, false); assert.equal(miss.loss, 12);
+  assert.equal(h.s().qi, 48); assert.equal(h.s().canBreakthrough, false); assert.equal(h.e.attempt(), null);
+  h.advance(3999); assert.equal(h.s().qi, 57); assert.equal(h.s().canBreakthrough, false);
+  h.advance(1); assert.equal(h.s().qi, 60); assert.equal(h.s().canBreakthrough, true);
 });
 
 test("minor failure leaves the current stage/rate and costs its own exact 20% only", () => {
@@ -154,6 +172,11 @@ test("realm list is extensible without changing progression code; final X never 
   for (let i = 1; i < 10; i++) resolve(h);
   const nextMajor = resolve(h); assert.equal(nextMajor.to, "Next Test Realm I"); assert.equal(nextMajor.toRate, nextMajor.fromRate * 2);
   assert.throws(() => create({ realms: [{ ...next, entryCost: 12 }] }), /Invalid realm/);
+  const custom = harness(MAX_VALID_ROLL, { realms: [{ ...next, majorChance: 0.75 }] });
+  custom.e.start(); custom.afford();
+  const miss = resolve(custom);
+  assert.equal(miss.success, false); assert.equal(miss.loss, 1);
+  assert.equal(custom.s().realmLabel, "Mortal Realm");
 });
 
 test("reentrant or invalid RNG cannot drain more than once or leave the engine stuck", () => {

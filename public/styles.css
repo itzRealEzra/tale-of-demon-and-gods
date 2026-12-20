@@ -6,10 +6,10 @@
   font-display: swap;
 }
 @font-face {
-  font-family: "Noto Serif KR";
-  src: url("./assets/fonts/noto-serif-kr-latin.woff2") format("woff2");
+  font-family: "ComicNeueSansID";
+  src: local("ComicNeueSansID");
   font-style: normal;
-  font-weight: 200 900;
+  font-weight: 500;
   font-display: swap;
 }
 
@@ -24,7 +24,7 @@
   --gilt: #e9d2a4;
   --ochre: #ac8152;
   --accent: #8d493c;
-  --body-font: "Noto Serif KR", "Palatino Linotype", Palatino, Georgia, "Apple SD Gothic Neo", "Malgun Gothic", serif;
+  --body-font: "ComicNeueSansID", "Comic Sans MS", "Trebuchet MS", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --brush-font: "Ma Shan Zheng", "STKaiti", "KaiTi", var(--body-font);
   font-family: var(--body-font);
   font-synthesis: none;

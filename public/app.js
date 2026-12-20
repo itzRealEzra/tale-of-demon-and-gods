@@ -1,5 +1,6 @@
 import { TUTORIAL_ACTORS } from "./character-tutorial-anchors.js?v=tutorial-2d-2";
-import "./cultivation-engine.js?v=meridian-2";
+import "./cultivation-engine.js?v=meridian-3";
+import {mountValleyCranes} from "./valley-cranes.js?v=valley-cranes-1";
 import { loadBootBytes, makeAssetJobs, runWelcomeBoot } from "./welcome-boot.js?v=boot-1";
 import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-studio-audio-1-boot-1-hall-divine-orbit-1";
 
@@ -188,7 +189,10 @@ function formatChance(chance) {
   return Number.isInteger(chance) ? chance + "%" : chance.toFixed(1) + "%";
 }
 
+let detachValleyCranes = null;
 function render() {
+  detachValleyCranes?.();
+  detachValleyCranes = null;
   detachPaintedActor();
   clearAnnouncement();
   gameAudio?.scene(state.screen);
@@ -202,7 +206,10 @@ function render() {
   app.dataset.gender = state.gender;
   if (state.screen === "welcome") app.innerHTML = renderWelcome();
   else if (state.screen === "character") app.innerHTML = renderCharacter();
-  else if (state.screen === "main") app.innerHTML = renderMain();
+  else if (state.screen === "main") {
+    app.innerHTML = renderMain();
+    detachValleyCranes = mountValleyCranes(app.querySelector(".atlas-flock"),reducedMotion);
+  }
   else if (state.screen === "cultivation") {
     app.innerHTML = renderCultivation();
     prepareHallWindowRain();
@@ -965,7 +972,7 @@ function syncHallPanel(quiet = false) {
   passive.hidden = !started || !advance.hidden;
   update("#hall-passive", pending ? "Settling qi..." : "Cultivating");
   update("#hall-terms", required === null ? "The highest recorded realm has been reached." :
-    countQi(required) + " Qi · " + Math.round(chance * 100) + "% success · Fail: −" + countQi(failureLoss) + " Qi");
+    Math.round(chance * 100) + "% Success" + (chance < 1 ? " / Fail: −" + countQi(failureLoss) + " Qi" : ""));
   update("#hall-result", displayedResult);
   if (!quiet && !hallFx && !hallDeferredOutcome && canBreakthrough && !hallEligible && !document.hidden && !app.inert) announce("Breakthrough ready. " + countQi(required) + " Qi required.");
   hallEligible = canBreakthrough;
@@ -988,6 +995,9 @@ function syncValleyReady() {
   if (!note) return;
   const {started,qi,rate,required,canBreakthrough}=cultivation.snapshot();
   note.hidden=!canBreakthrough;
+  const entrance = note.closest("button");
+  if (canBreakthrough) entrance?.setAttribute("aria-describedby",note.id);
+  else entrance?.removeAttribute("aria-describedby");
   if (started && !canBreakthrough && required!==null && required>qi && rate>0) {
     readyWake=setTimeout(syncValleyReady,Math.max(80,Math.min(2147000000,Math.ceil(1000*(required-qi)/rate))));
   }
@@ -1246,16 +1256,17 @@ function renderMain() {
         <div class="atlas-sky" aria-hidden="true"></div>
         <div class="world-landscape">
           <img class="atlas-paint" src="${valleyAtlas}" alt="" width="1536" height="1024" draggable="false" fetchpriority="high">
-          <button class="atlas-hall" type="button" data-action="enter-hall" aria-label="Inner Hall" aria-describedby="hall-entry-status" title="Enter Inner Hall">
-            <span>Inner Hall</span>
+          <svg class="atlas-hit-defs" width="0" height="0" aria-hidden="true" focusable="false">
+            <defs><clipPath id="atlas-hall-hit" clipPathUnits="objectBoundingBox">
+              <polygon points="0.3640,0.0189 0.4112,0.0703 0.3955,0.1595 0.4539,0.2054 0.5640,0.2784 0.6831,0.2919 0.6135,0.3649 0.7258,0.4027 0.8247,0.4270 0.9843,0.4757 0.9506,0.5108 0.9506,0.6351 0.9236,0.7108 0.6584,0.7162 0.5596,0.7216 0.5573,0.7351 0.1685,0.7351 0.2112,0.6459 0.0787,0.6297 0.0719,0.4459 0.0112,0.3919 0.1281,0.3730 0.0517,0.2892 0.1618,0.3054 0.2944,0.2297 0.3348,0.1514 0.3191,0.0703"/>
+              <rect x=".09" y=".748" width=".55" height=".25"/>
+            </clipPath></defs>
+          </svg>
+          <button class="atlas-hall" type="button" data-action="enter-hall" aria-label="Inner Hall" title="Enter Inner Hall">
+            <span class="atlas-hall__label">Inner Hall</span>
             <small class="hall-entry-ready" id="hall-entry-status" hidden>Breakthrough ready</small>
           </button>
-          <div class="atlas-flight" aria-hidden="true">
-            <div class="atlas-crane"><picture>
-              <source media="(prefers-reduced-motion: reduce)" srcset="${stillCrane}">
-              <img src="${valleyCrane}" alt="" draggable="false">
-            </picture></div>
-          </div>
+          <div class="atlas-flock" aria-hidden="true"></div>
         </div>
         <div class="atlas-mist" aria-hidden="true"></div>
       </div>
@@ -1318,11 +1329,17 @@ function startWelcomeBoot() {
         ...["./game-audio.js?v=soundscape-3-hall-straight-stream-1","./media-audio.js?v=soundscape-2"].map(url=>({id:url,load:signal=>loadBootBytes(url,signal)}))
       ];
       const fontJobs = [
-        ["400 36px \"Ma Shan Zheng\"","ma-shan-zheng-latin"],
-        ["600 16px \"Noto Serif KR\"","noto-serif-kr-latin"]
-      ].map(([style,name])=>({id:"font-"+name,load:async signal=>document.fonts?.load
-        ? (await document.fonts.load(style,"Tale of Demon and Gods")).some(face=>face.status==="loaded")
-        : loadBootBytes("./assets/fonts/"+name+".woff2",signal)}));
+        {id:"font-ma-shan-zheng-latin",load:async signal=>document.fonts?.load
+          ? (await document.fonts.load("400 36px \"Ma Shan Zheng\"","Tale of Demon and Gods")).some(face=>face.status==="loaded")
+          : loadBootBytes("./assets/fonts/ma-shan-zheng-latin.woff2",signal)},
+        // The exact user-supplied face can be supplied locally. Without it,
+        // the system-stack fallback must not hold the Welcome screen.
+        {id:"font-comicneue-local",load:async ()=>{
+          try { await document.fonts?.load("500 16px \"ComicNeueSansID\"","Inner Hall"); }
+          catch { /* A missing private font leaves the system fallback. */ }
+          return true;
+        }}
+      ];
       const jobs = [...assetJobs.slice(0,welcomeArt.length),...fontJobs,...moduleJobs,...assetJobs.slice(welcomeArt.length)];
       const result = await runWelcomeBoot(jobs,{completed,runLimit:32000,onProgress:({loaded,total})=>{
         progress.max = total;
@@ -1450,14 +1467,24 @@ function valleyVantage() { return .5; }
 function frameValley(world) {
   if (state.valleyFramed && world?.clientWidth) setValleyCamera(valleyVantage(),true);
 }
-function setValleyCamera(position, framed=false) {
+let valleyCameraFrame = 0;
+function commitValleyCamera() {
+  if (valleyCameraFrame) cancelAnimationFrame(valleyCameraFrame);
+  valleyCameraFrame = 0;
+  if (state.screen !== "main") return;
+  app.querySelector(".main-game-view")?.style.setProperty("--valley-camera",state.valleyCamera);
+}
+function setValleyCamera(position, framed=false, defer=false) {
   const camera = Math.max(0, Math.min(1, position));
   if (!iosGame) return;
   state.valleyFramed=framed;
   if (camera === state.valleyCamera) return;
-  if (!framed) hideValleyHint();
+  if (!framed && !state.valleyHintSeen) hideValleyHint();
+  // Keep the clamped logical position on each sample (including edge
+  // reversals), but never send multiple paint updates within one frame.
   state.valleyCamera = camera;
-  app.querySelector(".main-game-view").style.setProperty("--valley-camera", camera);
+  if (!defer) commitValleyCamera();
+  else if (!valleyCameraFrame) valleyCameraFrame = requestAnimationFrame(commitValleyCamera);
 }
 
 const valleySizeObserver = new ResizeObserver(([entry]) => {
@@ -1833,7 +1860,7 @@ function endValleyDrag() {
   if (!valleyDrag) return;
   const { world, pointerId, dragging } = valleyDrag;
   valleyDrag = null;
-  if (dragging) world.classList.remove("is-dragging");
+  if (dragging) { commitValleyCamera(); world.classList.remove("is-dragging"); }
   if (world.hasPointerCapture(pointerId)) world.releasePointerCapture(pointerId);
 }
 
@@ -1921,7 +1948,7 @@ app.addEventListener("touchstart", event => {
 app.addEventListener("focusin", event => {
   if (!iosGame || !event.target.matches(".atlas-hall")) return;
   const world = event.target.closest(".main-game-world");
-  const view = world.getBoundingClientRect(), portal = event.target.getBoundingClientRect();
+  const view = world.getBoundingClientRect(), portal = event.target.querySelector(".atlas-hall__label").getBoundingClientRect();
   if (portal.left < view.left + 4 || portal.right > view.right - 4)
     setValleyCamera(valleyVantage(),true);
 });
@@ -1947,7 +1974,7 @@ app.addEventListener("pointerdown", (event) => {
 document.addEventListener("pointermove", (event) => {
   const drag = valleyDrag;
   if (!drag || drag.pointerId !== event.pointerId) return;
-  if (app.inert || state.screen !== "main" || app.querySelector("dialog[open]")) {
+  if (app.inert || state.screen !== "main") {
     endValleyDrag();
     return;
   }
@@ -1961,9 +1988,9 @@ document.addEventListener("pointermove", (event) => {
     drag.world.classList.add("is-dragging");
   }
   // Use each motion delta, so reversing at an edge pans immediately.
-  setValleyCamera(state.valleyCamera + dx / drag.travel);
+  setValleyCamera(state.valleyCamera + dx / drag.travel,false,true);
   drag.x = event.clientX;
-});
+}, {passive:true});
 
 document.addEventListener("pointerup", (event) => {
   if (valleyDrag?.pointerId === event.pointerId) {

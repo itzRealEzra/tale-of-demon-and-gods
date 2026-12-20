@@ -6,7 +6,7 @@
   // Each new realm supplies its incoming major and the minor steps within it.
   // Costs and increments are divisible by five so every 20% penalty is exact.
   const defaults = [
-    { name: "Qi Refinement Realm", entryCost: 25, majorChance: 0.75, majorMultiplier: 3,
+    { name: "Qi Refinement Realm", entryCost: 25, majorChance: 1, majorMultiplier: 3,
       minorBaseCost: 60, minorCostStep: 20, minorChance: 0.90, minorRateStep: 1 },
     { name: "Foundation Establishment Realm", entryCost: 720, majorChance: 0.70, majorMultiplier: 3,
       minorBaseCost: 900, minorCostStep: 150, minorChance: 0.85, minorRateStep: 3 },
@@ -76,7 +76,7 @@
       return Object.freeze({
         started, qi, rate, realmIndex: realm, stage, realmLabel: label(realm, stage), pending,
         nextRealmLabel: n ? label(n.realm, n.stage) : null, required: n ? n.cost : null,
-        failureLoss: n ? n.cost / 5 : 0, chance: n ? n.chance : null, kind: n ? n.kind : null,
+        failureLoss: n && n.chance < 1 ? n.cost / 5 : 0, chance: n ? n.chance : null, kind: n ? n.kind : null,
         canBreakthrough: Boolean(started && !rolling && !pending && n && qi >= n.cost)
       });
     }

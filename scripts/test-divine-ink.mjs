@@ -77,41 +77,29 @@ test("actual engine transitions drive every realm palette without leaking advanc
   let now=0,rng=0;
   const character=globalThis.CultivationEngine.create({now:()=>now,random:()=>rng});
   character.start();
-  const results=[];
-  const attempt=()=>{
+  const attempt=(success,expectedKind,from,to)=>{
     const earlier=character.snapshot();
     now+=Math.ceil(earlier.required/earlier.rate)*1000;
     const before=character.snapshot(),e=character.attempt(),after=character.snapshot();
     assert.ok(e);
+    assert.equal(e.success,success);
+    assert.equal(e.kind,expectedKind);
     const timing=breakthroughTiming({realmIndex:before.realmIndex,toRealmIndex:after.realmIndex,major:e.kind==="major",success:e.success});
     const {source,target}=globalThis.BreakthroughPalettes.transition(timing.fromRealm,timing.toRealm,timing.kind,timing.success);
-    const pair=[source.id,target.id];
+    assert.deepEqual([source.id,target.id],[from,to]);
     assert.equal(character.finish(e.id),true);
-    results.push(pair);
   };
-  rng=.99;attempt(); // Mortal failure retains silver.
-  rng=0;attempt(); // Mortal to Qi Refinement I.
-  for(let i=0;i<9;i++) attempt(); // I to X.
-  rng=.99;attempt(); // Failure to enter Foundation does not expose blue.
-  rng=0;attempt(); // X to Foundation I.
-  for(let i=0;i<9;i++) attempt(); // Foundation I to X.
-  rng=.99;attempt(); // Failure to enter Core retains blue.
-  rng=0;attempt(); // Foundation X to Core Formation I.
-  for(let i=0;i<9;i++) attempt(); // Core Formation I to X.
-  rng=.99;attempt(); // Failure to enter Nascent Soul retains violet.
-  rng=0;attempt(); // Core Formation X to Nascent Soul I.
-  attempt(); // Nascent Soul I to II.
-  assert.deepEqual(results[0],["mortal","mortal"]);
-  assert.deepEqual(results[1],["mortal","refinement"]);
-  assert.ok(results.slice(2,12).every(([a,b])=>a==="refinement"&&b===a));
-  assert.deepEqual(results[12],["refinement","foundation"]);
-  assert.ok(results.slice(13,22).every(([a,b])=>a==="foundation"&&b===a));
-  assert.deepEqual(results[22],["foundation","foundation"]);
-  assert.deepEqual(results[23],["foundation","core"]);
-  assert.ok(results.slice(24,33).every(([a,b])=>a==="core"&&b===a));
-  assert.deepEqual(results[33],["core","core"]);
-  assert.deepEqual(results[34],["core","nascent"]);
-  assert.deepEqual(results[35],["nascent","nascent"]);
+  rng=1-Number.EPSILON/2;
+  attempt(true,"major","mortal","refinement"); // A guaranteed first entry even at the highest valid roll.
+  for(const [from,to] of [["refinement","foundation"],["foundation","core"],["core","nascent"]]){
+    rng=0;
+    for(let i=0;i<9;i++)attempt(true,"minor",from,from); // I to X does not change realm pigment.
+    rng=.99;
+    attempt(false,"major",from,from); // A later failed entry never leaks the next realm's pigment.
+    rng=0;
+    attempt(true,"major",from,to);
+  }
+  attempt(true,"minor","nascent","nascent"); // Nascent Soul I to II.
   assert.equal(character.snapshot().realmLabel,"Nascent Soul Realm II");
 });
 function surface() {

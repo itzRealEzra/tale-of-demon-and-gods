@@ -1,5 +1,5 @@
-/* Valley only. The landmark, painting and crane share the map camera;
-   the weather has independent depth and decorative layers never own input. */
+/* Valley only. One translated atlas for the painted hall and the flock;
+   decorative weather never owns input. */
 .main-game-view.valley-atlas {
   display: block;
   isolation: isolate;
@@ -26,9 +26,28 @@
   touch-action: none;
   background: linear-gradient(170deg,#f2eee4 5%,#e9e6da 38%,#e3e1d6 68%,#c5c6b9);
 }
+/* Stationary portrait fog blends the picture boundary without putting a
+   bitmap mask back on the moving, full-width panorama. */
+:root[data-game-layout="ios"] .valley-atlas .main-game-world::before,
+:root[data-game-layout="ios"] .valley-atlas .main-game-world::after {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset-inline:0;
+  pointer-events:none;
+}
+:root[data-game-layout="ios"] .valley-atlas .main-game-world::before {
+  top:0;
+  height:18%;
+  background:linear-gradient(#f2eee4 0 43%,#efebe0 62%,#efebe096 78%,transparent);
+}
+:root[data-game-layout="ios"] .valley-atlas .main-game-world::after {
+  bottom:0;
+  height:23%;
+  background:linear-gradient(transparent,#d5d7caae 24%,#ccd0c1 45%,#bfc3b6);
+}
 .valley-atlas .atlas-sky,
-.valley-atlas .atlas-mist,
-.valley-atlas .atlas-flight { position:absolute; pointer-events:none; }
+.valley-atlas .atlas-mist { position:absolute; pointer-events:none; }
 
 .valley-atlas .atlas-sky {
   z-index: 0;
@@ -60,11 +79,11 @@
   min-height: 0;
   max-width: none;
   top: 50%;
-  left: calc(100% * var(--valley-camera,.5));
+  left: 0;
   right: auto;
   bottom: auto;
-  translate: calc(-100% * var(--valley-camera,.5)) -50%;
-  transform: none;
+  translate: none;
+  transform: translate3d(calc((100cqw - 100%) * var(--valley-camera,.5)), -50%, 0);
   aspect-ratio: 3/2;
   -webkit-mask-image: none;
   mask-image: none;
@@ -78,9 +97,28 @@
   height: 100%;
   object-fit: fill;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom,transparent,#000 7%,#000 91%,transparent);
-  mask-image: linear-gradient(to bottom,transparent,#000 7%,#000 91%,transparent);
+  /* No full-bitmap mask in the moving plane. Thin edge washes blend into paper. */
 }
+.valley-atlas .world-landscape::before,
+.valley-atlas .world-landscape::after {
+  content:"";
+  position:absolute;
+  z-index:1;
+  inset-inline:0;
+  pointer-events:none;
+}
+.valley-atlas .world-landscape::before {
+  top:0;
+  height:7%;
+  background:linear-gradient(#eeebe0,transparent);
+}
+.valley-atlas .world-landscape::after {
+  bottom:0;
+  height:9%;
+  background:linear-gradient(transparent,#c9cbbf);
+}
+.valley-atlas .main-game-world.can-pan .world-landscape,
+.valley-atlas .main-game-world.is-dragging :is(.atlas-sky,.atlas-mist) { will-change: transform; }
 .valley-atlas .atlas-mist {
   z-index: 2;
   inset: 15% -35% 0;
@@ -93,104 +131,87 @@
     radial-gradient(ellipse 24% 10% at 15% 71%,#eef0e6a8,transparent),
     radial-gradient(ellipse 38% 7% at 64% 88%,#e2e5db90,transparent);
 }
-/* The flight track has the exact width and height of the painting, not
-   the viewport. Its own time changes position inside that world; panning
-   only applies the ancestor camera transform once. */
-.valley-atlas .atlas-flight {
-  z-index: 2;
-  inset: 0;
-  transform: translate(60.8%,17%);
-  opacity: .94;
-  animation: atlas-crane-flight 27s linear infinite;
-}
-.valley-atlas .atlas-crane {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: clamp(56px,17cqw,108px);
-}
-.valley-atlas .atlas-crane img {
-  display: block;
-  width: 100%;
-  height: auto;
-  transform: scaleX(-1);
-  filter: drop-shadow(0 2px 3px #42494339);
-  animation: atlas-crane-bank 27s linear infinite;
-}
-@keyframes atlas-crane-flight {
-  0% { transform: translate(60.8%,17%); opacity: .88; }
-  19% { transform: translate(46.5%,16%); opacity: .96; }
-  38% { transform: translate(32.3%,14.2%); opacity: .94; }
-  60% { transform: translate(15.8%,12.8%); opacity: .9; }
-  65% { transform: translate(12%,12.5%); opacity: 0; }
-  66% { transform: translate(83%,18.5%); opacity: 0; }
-  72% { transform: translate(80.5%,18.2%); opacity: .9; }
-  100% { transform: translate(60.8%,17%); opacity: .88; }
-}
-@keyframes atlas-crane-bank {
-  0%,100% { transform: rotate(-4deg) scaleX(-1); }
-  19% { transform: rotate(1deg) scaleX(-1); }
-  38% { transform: rotate(-3deg) scaleX(-1); }
-  65%,66% { transform: rotate(2deg) scaleX(-1); }
-}
+/* Artwork stays in the registered map. Only the outlined pavilion and
+   brush label receive taps. All other pixels just show the existing atlas. */
+.valley-atlas .atlas-hit-defs { position:absolute; overflow:hidden; pointer-events:none; }
 .valley-atlas .atlas-hall {
   position: absolute;
   z-index: 3;
-  left: 50.15%;
-  top: 57.4%;
-  translate: -50% -26%;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 3px;
-  min-width: 124px;
-  min-height: 48px;
-  padding: 5px 17px;
+  left: 39.518229%;
+  top: 28.320313%;
+  width: 28.971354%;
+  height: 36.132813%;
+  min-height: 44px;
   appearance: none;
   border: 0;
-  color: #f6efe1;
-  background: none;
-  isolation: isolate;
-  text-shadow: 0 1px 2px #16221e;
-  font: 650 clamp(15px,2.25vmin,19px)/1.1 var(--body-font);
-  letter-spacing: .02em;
+  padding: 0;
+  margin: 0;
+  color: #f8efdc;
+  background: transparent;
+  clip-path: url(#atlas-hall-hit);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.valley-atlas .atlas-hall::before {
+.valley-atlas .atlas-hall__label {
+  position: absolute;
+  left: 36.85%;
+  top: 82.7%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  min-width: min(85%,110px);
+  padding: 7px 12px 8px;
+  z-index: 0;
+  isolation:isolate;
+  color: #fff1d8;
+  text-shadow: 0 1px 2px #201712,0 0 6px #211811;
+  font: 500 clamp(15px,2.4vmin,20px)/1.1 var(--body-font);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.valley-atlas .atlas-hall__label::before {
   content: "";
   z-index: -1;
   position: absolute;
-  inset: 6px -2px 5px;
-  background: linear-gradient(173deg,#48504a,#293b34 57%,#22352f);
-  clip-path: polygon(0 31%,6% 23%,2% 19%,13% 10%,31% 13%,48% 7%,64% 12%,83% 8%,96% 15%,93% 23%,100% 27%,
-    96% 74%,99% 80%,89% 91%,72% 90%,53% 94%,37% 87%,24% 94%,7% 84%,3% 77%);
+  inset: 0;
+  background:
+    url("./assets/gemini/rain-ink-ui/hud-wash.webp?v=gemini-ui-1") center 55% / 115% auto no-repeat,
+    linear-gradient(172deg,#4d3a2b,#2d2520 46%,#211c18);
+  clip-path: polygon(0 34%,6% 25%,3% 16%,17% 12%,29% 9%,50% 13%,67% 6%,85% 10%,97% 17%,93% 25%,100% 34%,
+    94% 71%,98% 77%,87% 86%,71% 91%,57% 90%,43% 94%,27% 86%,11% 88%,4% 75%);
 }
 .valley-atlas .atlas-hall::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: calc(50% - 3px);
-  width: 6px;
-  height: 6px;
+  left: calc(36.85% - 2.5px);
+  top: 73.2%;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: #bb7852;
-  box-shadow: 0 0 0 2px #f0e5cc;
+  background: #b5714d;
+  box-shadow: 0 0 0 2px #f0e3c7;
 }
-.valley-atlas .atlas-hall:focus-visible {
-  outline: 2px solid #25483f;
-  outline-offset: 3px;
-  border-radius: 6px;
+.valley-atlas .atlas-hall:focus-visible { outline: none; }
+.valley-atlas .atlas-hall:focus-visible .atlas-hall__label {
+  outline: 2px solid #f0cf84;
+  outline-offset: -2px;
+  border-radius: 4px;
 }
-.valley-atlas .atlas-hall:hover::before { background: #365146; }
+.valley-atlas .atlas-hall:hover .atlas-hall__label::before { background-color:#4a3828; }
 .valley-atlas .atlas-hall .hall-entry-ready {
-  grid-area: auto;
-  color: #e2d7aa;
-  font: 650 .64rem/1.1 var(--body-font);
-  letter-spacing: .015em;
+  position:absolute;
+  left: 36.85%;
+  top: 92%;
+  translate: -50% 0;
+  padding: 1px 4px;
+  color: #fff1cf;
+  background:#31271e;
+  font: 500 .66rem/1.12 var(--body-font);
+  text-shadow: 0 1px 1px #201712;
   text-align: center;
 }
+
 .valley-atlas .atlas-heading {
   position: absolute;
   z-index: 2;
@@ -201,39 +222,54 @@
   justify-content: space-between;
   align-items: start;
   gap: 10px;
-  color: #2c3730;
+  color: #fff0d8;
+  isolation:isolate;
   pointer-events: none;
 }
-.atlas-heading__ink { text-shadow: 0 0 13px #f7f1e1; }
+.atlas-heading__ink { flex: 1 1 auto; min-width: 0; text-shadow: 0 1px 3px #241911,0 0 5px #34271f; padding: 6px 8px 8px; }
+.valley-atlas .atlas-heading::before {
+  position:absolute;
+  z-index:-1;
+  content:"";
+  inset:-5px -4px -4px;
+  background:
+    url("./assets/gemini/rain-ink-ui/hud-wash.webp?v=gemini-ui-1") center 57% / 100% auto no-repeat,
+    radial-gradient(ellipse farthest-side at 50% 47%,#322823ee 40%,#312720d0 79%,transparent 100%);
+  pointer-events:none;
+}
 .atlas-heading__ink p {
   margin: 0;
-  font: 750 .64rem/1.2 var(--body-font);
-  letter-spacing: .16em;
+  font: 500 .59rem/1.2 var(--body-font);
+  letter-spacing: .11em;
+  white-space: nowrap;
   text-transform: uppercase;
-  color: #485851;
+  color: #ead9b6;
 }
 .atlas-heading__ink h1 {
   margin: 2px 0 0;
-  color: #273831;
+  color: #fff2d7;
   font: 400 clamp(28px,6.4vmin,52px)/1.05 var(--brush-font);
 }
 .valley-atlas .atlas-wallet {
   display: flex;
+  flex: 0 0 auto;
+  align-items: center;
   gap: 5px;
   width: auto;
   min-height: 34px;
-  padding: 3px 8px 3px 4px;
-  color: #263833;
-  background: #f6f0e1bc;
+  padding: 3px 9px 3px 5px;
+  color: #fff1d6;
+  background: #302820e8;
   border: 0;
   border-radius: 11px 8px 9px 7px;
-  box-shadow: 0 2px 10px #495a4a18;
-  text-shadow: none;
+  box-shadow: none;
+  text-shadow: 0 1px 3px #241911;
 }
 .valley-atlas .atlas-wallet::before,
 .valley-atlas .atlas-wallet::after { content: none; }
 .valley-atlas .atlas-wallet .main-game-hud__stone-icon { width: 23px; filter: none; }
-.valley-atlas .atlas-wallet :is(.main-game-hud__label,.main-game-hud__balance) { color: #263833; }
+.valley-atlas .atlas-wallet :is(.main-game-hud__label,.main-game-hud__balance) { color: #fff1d6; }
+.valley-atlas .atlas-wallet .main-game-hud__label { white-space: nowrap; letter-spacing: 0; }
 .valley-atlas .atlas-wallet .main-game-hud__balance { font-size: .98rem; }
 .valley-atlas .atlas-hint {
   position: absolute;
@@ -245,8 +281,8 @@
   padding: 4px 9px;
   border: 0;
   border-radius: 9px;
-  color: #26342f;
-  background: #f1eddfc9;
+  color: #fff1da;
+  background: #322823e8;
   text-shadow: none;
   box-shadow: none;
   font-size: .7rem;
@@ -256,6 +292,5 @@
   .valley-atlas .atlas-wallet .main-game-hud__label { font-size: .64rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .valley-atlas .atlas-flight, .valley-atlas .atlas-crane img { animation: none; }
   .valley-atlas :is(.atlas-sky,.atlas-mist) { transform: none; }
 }
