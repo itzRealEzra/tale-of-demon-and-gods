@@ -75,7 +75,7 @@
     radial-gradient(ellipse 45% 30% at 50% 39%,#17201da3 10%,#19231e68 56%,transparent 100%),
     radial-gradient(ellipse 50% 42% at 50% 55%,#242c2664 20%,#28332b2f 66%,transparent 100%);
 }
-.cultivation-view[data-hall-art="stone-floor"] :is(.hall-character,.hall-actor-webgl) {
+.cultivation-view[data-hall-art="stone-floor"] :is(.hall-character,.hall-actor-painted-canvas) {
   filter: saturate(.87) brightness(.95);
   filter: url("./assets/gemini/rain-ink-environments/hall-materials.svg?v=hall-materials-1#cloth");
 }

@@ -21,12 +21,9 @@ export const GAMEPLAY_ASSETS=Object.freeze({
       A+"ui/game-icon-180.png",
       ...files("rework/sigils/",["path-orthodox","path-demonic","path-unorthodox"],"webp","chronicle-2"),
 
-      // Every gender/path combination, including the two prior versions that
-      // the visible img's error handler can choose.
-      ...files("gemini/ink-characters-recast/",poses(characters,["standing","seated"]),"webp","ink-recast-1"),
-      ...files("gemini/ink-characters/",poses(characters,["stand","sit"]),"webp","rain-characters-1"),
-      ...files("cultivators/",characters,"webp","front-facing-r4"),
-      ...files("rework/characters/",poses(characters,["sit"]),"webp","front-facing-r4"),
+      // Approved standing and refreshed seated art for every path and gender. Earlier paintings
+      // are genuine error fallbacks and are not eagerly downloaded.
+      ...files("characters/tutorial-2_5d/",poses(characters,["standing","seated"]),"webp","tutorial-2d-2"),
 
       // Gemini Reroll Studio: URLs shared by the renderer and the root result.
       ...files("root-reroll/vfx/",["sanctuary_stage","cloud_vortex","ink_burst"],"jpg","root-gemini-pack-2"),

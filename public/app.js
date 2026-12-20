@@ -1,3 +1,4 @@
+import { TUTORIAL_ACTORS } from "./character-tutorial-anchors.js?v=tutorial-2d-2";
 import "./cultivation-engine.js?v=meridian-2";
 import { loadBootBytes, makeAssetJobs, runWelcomeBoot } from "./welcome-boot.js?v=boot-1";
 import { rootRitualTiming, breakthroughTiming, breakthroughPhase, warmInk, newInkPlayback, nextInkFrame, realmBand, mountDantian } from "./root-ritual.js?v=root-studio-audio-1-boot-1";
@@ -262,12 +263,26 @@ function warmArt(paths) {
 }
 
 
-// Current drawings stay visible until an optional recast has decoded at its
-// registered size. The native DOM picture remains the accessibility/fallback path.
-const ACTOR_RECAST_DIRECTORY = "./assets/gemini/ink-characters-recast/";
-const recastStanding = Object.freeze([
-  "orthodox-female", "orthodox-male", "demonic-female", "demonic-male", "unorthodox-female", "unorthodox-male"
-]);
+// New tutorial-reference art owns the first paint and the Canvas2D source.
+// Older generations load only after an image failure and keep their own anchors.
+const TUTORIAL_ACTOR_DIRECTORY = "./assets/characters/tutorial-2_5d/";
+const PRIOR_RECAST_DIRECTORY = "./assets/gemini/ink-characters-recast/";
+function tutorialPainting(key, pose) {
+  return TUTORIAL_ACTOR_DIRECTORY + key + "-" + pose + ".webp?v=tutorial-2d-2";
+}
+function actorSources(key, pose) {
+  const [path, gender] = key.split("-");
+  const seated = pose === "seated";
+  return [
+    ["tutorial",tutorialPainting(key,pose)],
+    ["recast",PRIOR_RECAST_DIRECTORY + key + "-" + pose + ".webp?v=ink-recast-1"],
+    ["original",seated ? meditationPose(path,gender) : portraitPath(path,gender)],
+    ["legacy",seated ? legacyMeditationPose(path,gender) : legacyPortraitPath(path,gender)]
+  ];
+}
+function actorPaintingAttrs(key, pose) {
+  return `src="${tutorialPainting(key,pose)}" data-actor-key="${key}" data-actor-pose="${pose}" data-actor-paint="tutorial"`;
+}
 // Measured on the registered 576 x 648 recast paintings, not inferred from old poses.
 const recastSeatedWaists = Object.freeze(Object.fromEntries(Object.entries({
   "orthodox-female":[.50073,.70801], "orthodox-male":[.49913,.72068],
@@ -277,52 +292,11 @@ const recastSeatedWaists = Object.freeze(Object.fromEntries(Object.entries({
 let paintedActor = null;
 let paintedActorModule = null;
 function warmPaintedActor() {
-  if (!paintedActorModule) paintedActorModule = import("./hall-actor.js?v=ink-recast-1").catch(() => {
+  if (!paintedActorModule) paintedActorModule = import("./hall-actor.js?v=ink-2d-1").catch(() => {
     paintedActorModule = null;
     return null;
   });
   return paintedActorModule;
-}
-
-function recastPainting(key, pose) {
-  const seated = pose === "seated";
-  if (!(seated ? Object.hasOwn(recastSeatedWaists, key) : recastStanding.includes(key))) return null;
-  return ACTOR_RECAST_DIRECTORY + key + "-" + pose + ".webp?v=ink-recast-1";
-}
-
-// A visible actor must not wait for the low-priority, whole-game artwork warmup.
-// Only usable images are retained. A new visit can retry a failed request.
-const requestedRecasts = new Map();
-function requestRecast(src, pose, priority = "low") {
-  const existing = requestedRecasts.get(src);
-  if (existing) {
-    if (priority === "high") existing.image.fetchPriority = "high";
-    return existing.ready;
-  }
-  const image = new Image();
-  image.fetchPriority = priority;
-  const [width,height] = pose === "seated" ? [576,648] : [512,768];
-  let resolve;
-  const ready = new Promise(done => { resolve = done; });
-  const record = { image, ready };
-  requestedRecasts.set(src,record);
-  let finished = false;
-  function finish(loaded) {
-    if (finished) return;
-    finished = true;
-    clearTimeout(timeout);
-    image.onload = image.onerror = null;
-    const valid = loaded && image.naturalWidth === width && image.naturalHeight === height;
-    if (!valid && requestedRecasts.get(src) === record) requestedRecasts.delete(src);
-    resolve(Boolean(valid));
-  }
-  // onload provides intrinsic dimensions: no detached decode() dependency.
-  image.onload = () => finish(true);
-  image.onerror = () => finish(false);
-  const timeout = setTimeout(() => finish(false),30000);
-  image.src = src;
-  if (image.complete && image.naturalWidth) finish(true);
-  return ready;
 }
 
 function releaseActorRenderer(binding) {
@@ -334,7 +308,6 @@ function releaseActorRenderer(binding) {
 
 function detachPaintedActor() {
   if (!paintedActor) return;
-  clearTimeout(paintedActor.fallbackTimer);
   paintedActor.events.abort();
   releaseActorRenderer(paintedActor);
   paintedActor = null;
@@ -342,41 +315,12 @@ function detachPaintedActor() {
 
 function positionPaintedSeat(image, key) {
   const kind = image.dataset.actorPaint;
-  const waist = kind === "recast" ? recastSeatedWaists[key] :
-    kind === "legacy" ? legacyLowerBelly[key] : lowerBelly[key];
+  const waist = actorSeatWaist(kind,key);
   const figure = image.closest(".hall-figure");
   if (!waist || !figure) return;
   for (const [property, value] of Object.entries(hallSeatRegistration(waist,kind,key))) {
     figure.style.setProperty(property, value);
   }
-}
-
-function activateRecast(binding) {
-  if (!binding.recastReady || binding.recastUsed || (binding.pose === "seated" && hallFx)) return;
-  binding.recastUsed = true;
-  const { image, key, pose } = binding;
-  releaseActorRenderer(binding);
-  // Keep both prior generations available if the main image request is interrupted.
-  image.dataset.paintFallback = pose === "seated" ? meditationPose() : portraitPath();
-  image.dataset.paintLegacy = pose === "seated" ? legacyMeditationPose() : legacyPortraitPath();
-  image.dataset.actorPaint = "recast";
-  image.src = binding.recast;
-  if (pose === "seated") positionPaintedSeat(image, key);
-}
-
-function upgradeActorThumbnail(image) {
-  const key = image.dataset.actorThumbnail;
-  const src = recastPainting(key, "standing");
-  if (!src || image.dataset.actorPaint === "recast") return;
-  void requestRecast(src,"standing").then(loaded => {
-    if (!loaded || !image.isConnected ||
-        image.dataset.actorThumbnail !== key || image.dataset.actorPaint === "recast") return;
-    const [path, gender] = key.split("-");
-    image.dataset.paintFallback = portraitPath(path, gender);
-    image.dataset.paintLegacy = legacyPortraitPath(path, gender);
-    image.dataset.actorPaint = "recast";
-    image.src = src;
-  });
 }
 
 function bindPaintedActor() {
@@ -388,46 +332,35 @@ function bindPaintedActor() {
   const key = portraitKey();
   if (paintedActor?.image === image && paintedActor.key === key) return;
   detachPaintedActor();
-  const recast = recastPainting(key, pose);
-  const binding = paintedActor = { image, host, key, pose, recast, events: new AbortController() };
+  host.dataset.modelId = key;
+  host.dataset.modelPose = pose;
+  const binding = paintedActor = { image, host, key, pose, events: new AbortController() };
   image.addEventListener("load", syncPaintedActor, { signal: binding.events.signal });
-  if (recast) {
-    // Keep the old native picture visible instead of compiling two WebGL actors
-    // back-to-back. A slow/failed new painting may still animate the fallback.
-    binding.waitingForPaint = true;
-    binding.fallbackTimer = setTimeout(() => {
-      if (paintedActor !== binding) return;
-      binding.waitingForPaint = false;
-      syncPaintedActor();
-    }, 1500);
-    void requestRecast(recast,pose,"high").then(loaded => {
-      clearTimeout(binding.fallbackTimer);
-      if (paintedActor !== binding || !image.isConnected) return;
-      binding.waitingForPaint = false;
-      binding.recastReady = loaded;
-      syncPaintedActor();
-    });
-  }
-  if (pose === "standing") app.querySelectorAll("[data-actor-thumbnail]").forEach(upgradeActorThumbnail);
   syncPaintedActor();
 }
 
 function actorCanMove() {
-  return typeof window.WebGL2RenderingContext === "function" && !document.hidden && !app.inert &&
+  return typeof window.CanvasRenderingContext2D === "function" && !document.hidden && !app.inert &&
     !app.querySelector("dialog[open]") && !reducedMotion.matches;
 }
 
+function actorSeatWaist(kind,key) {
+  if (kind === "tutorial") return TUTORIAL_ACTORS[key].seated.waist;
+  return (kind === "recast" ? recastSeatedWaists : kind === "legacy" ? legacyLowerBelly : lowerBelly)[key];
+}
 function actorLandmark({ image, key, pose }) {
-  if (pose === "standing") return { x: .5, y: .63 };
   const kind = image.dataset.actorPaint;
-  const [x,y] = (kind === "recast" ? recastSeatedWaists : kind === "legacy" ? legacyLowerBelly : lowerBelly)[key];
+  if (pose === "standing") {
+    const waist = kind === "tutorial" ? TUTORIAL_ACTORS[key].standing?.waist : null;
+    return waist ? {x:waist[0]/512,y:waist[1]/768} : {x:.5,y:.63};
+  }
+  const [x,y] = actorSeatWaist(kind,key);
   return { x:x/576, y:y/648 };
 }
 
 function syncPaintedActor() {
   const binding = paintedActor;
   if (!binding?.image.isConnected) return;
-  activateRecast(binding);
   const active = actorCanMove();
   const { image, host, pose } = binding;
   // The optional image and its renderer are independent: a usable prior pose
@@ -441,7 +374,7 @@ function syncPaintedActor() {
     });
     return;
   }
-  if (!active || binding.waitingForPaint || binding.mounting || binding.unavailable || !image.complete || !image.naturalWidth) return;
+  if (!active || binding.mounting || binding.unavailable || !image.complete || !image.naturalWidth) return;
   const source = image.currentSrc, requested = image.getAttribute("src");
   if (source && source !== image.src) return; // A source swap has not painted the new resource yet.
   binding.mounting = true;
@@ -453,7 +386,7 @@ function syncPaintedActor() {
     try {
       binding.renderer = module.mountHallActor({
         image, host, ...actorLandmark(binding), mode:pose,
-        onMode: mode => image.classList.toggle("painted-actor-source-hidden", mode === "webgl")
+        onMode: mode => image.classList.toggle("painted-actor-source-hidden", mode === "canvas2d")
       });
     } catch { binding.unavailable = true; }
     if (binding.renderer) syncPaintedActor();
@@ -512,8 +445,8 @@ function renderCharacter() {
       </header>
       <aside class="cultivator-display" aria-label="Cultivator preview">
         <div class="portrait-stage">
-          <img id="character-portrait" src="${portraitPath()}" data-paint-fallback="${legacyPortraitPath()}" alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" width="512" height="768" fetchpriority="high" draggable="false" data-actor-paint="original">
-          <div class="painted-actor creation-actor-webgl" data-actor-mode="static" aria-hidden="true"></div>
+          <img id="character-portrait" ${actorPaintingAttrs(portraitKey(),"standing")} alt="${portraitAlt()} cultivator wearing ${PATHS[state.path].label} robes" width="512" height="768" fetchpriority="high" draggable="false">
+          <div class="painted-actor creation-actor-canvas" data-actor-mode="static" aria-hidden="true"></div>
         </div>
       </aside>
       ${identity ? renderIdentityPanel() : renderPathPanel()}
@@ -548,7 +481,7 @@ function renderIdentityPanel() {
           ${["female", "male"].map((gender) => `
             <label class="medallion choice-card">
               <input class="visually-hidden" type="radio" name="gender" value="${gender}" ${gender === state.gender ? "checked" : ""}>
-              <span class="medallion-art"><img src="${portraitPath(state.path, gender)}" data-paint-fallback="${legacyPortraitPath(state.path, gender)}" data-actor-thumbnail="${state.path}-${gender}" alt=""></span>
+              <span class="medallion-art"><img ${actorPaintingAttrs(state.path+"-"+gender,"standing")} alt=""></span>
               <span>${gender === "female" ? "Female" : "Male"}</span>
             </label>`).join("")}
         </div>
@@ -859,8 +792,8 @@ function warmHallGraphics() {
 function meditationPose(path = state.path, gender = state.gender) {
   return INK_CHARACTERS + path + "-" + gender + "-sit.webp" + INK_CHARACTER_VERSION;
 }
-function legacyMeditationPose() {
-  return MEDITATION_CHARACTERS + portraitKey() + "-sit.webp?v=front-facing-r4";
+function legacyMeditationPose(path = state.path, gender = state.gender) {
+  return MEDITATION_CHARACTERS + path + "-" + gender + "-sit.webp?v=front-facing-r4";
 }
 
 // Preserve the legacy coordinates; they only apply if the new image cannot load.
@@ -875,8 +808,9 @@ const lowerBelly = Object.freeze({
   "demonic-female":[288,464], "demonic-male":[288,446],
   "unorthodox-female":[288,464], "unorthodox-male":[288,470]
 });
-// Opaque contact measured on each 576 x 648 seated cutout, in native pixels:
-// median lower cloth row and the left/right extent of its near-contact band.
+// Contact registered per seated image in native 576 x 648 pixels. Current
+// values come from the same geometry/camera as the live model; older paintings
+// retain their own measured fallbacks.
 const seatedContact = {
   recast: {
     "orthodox-female":[629,106,478], "orthodox-male":[627,103,473],
@@ -895,7 +829,7 @@ const seatedContact = {
   }
 };
 function hallSeatRegistration([x,y],kind,key) {
-  const [hem,left,right] = seatedContact[kind][key];
+  const [hem,left,right] = kind === "tutorial" ? TUTORIAL_ACTORS[key].seated.contact : seatedContact[kind][key];
   // Fit the effect buffer between the abdomen and the stage boundary.
   const floorSpan = 2 * (150/768 + .8*(612-y)/576);
   return {
@@ -924,7 +858,7 @@ function renderCultivation() {
   hallPaintKey = "";
   const band = realmBand(cultivation.snapshot().realmIndex);
   const key = portraitKey();
-  const registration = Object.entries(hallSeatRegistration(lowerBelly[key],"original",key)).map(([key,value]) => `${key}:${value}`).join(";");
+  const registration = Object.entries(hallSeatRegistration(actorSeatWaist("tutorial",key),"tutorial",key)).map(([key,value]) => `${key}:${value}`).join(";");
   return `
     <section class="cultivation-view" data-realm="${band}" aria-labelledby="hall-title">
       <img class="hall-background hall-mountains" src="${hallBackdrop}" alt="" draggable="false">
@@ -949,9 +883,9 @@ function renderCultivation() {
         <div class="hall-seat">
           <img class="hall-mat" src="${hallMat}" width="768" height="300" alt="" draggable="false">
           <div class="hall-figure" style="${registration}">
-            <img class="hall-character" src="${meditationPose()}" data-paint-fallback="${legacyMeditationPose()}" width="576" height="648" fetchpriority="high" draggable="false"
-              alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating" data-actor-paint="original">
-            <div class="painted-actor hall-actor-webgl" data-actor-mode="static" aria-hidden="true"></div>
+            <img class="hall-character" ${actorPaintingAttrs(key,"seated")} width="576" height="648" fetchpriority="high" draggable="false"
+              alt="${portraitAlt()} cultivator in ${PATHS[state.path].label} robes meditating">
+            <div class="painted-actor hall-actor-painted-canvas" data-actor-mode="static" aria-hidden="true"></div>
             <div class="hall-origin" aria-hidden="true">
               <span class="hall-dantian" data-mode="fallback" data-realm="${band}">
                 <canvas class="dantian-loop" width="96" height="96" hidden></canvas>
@@ -1079,11 +1013,9 @@ function showValley(returning = false) {
   if (!returning) {
     prepareStoneHall();
     prepareRainInkScene("hall");
-    const recast=recastPainting(portraitKey(), "seated");
-    if (recast) void requestRecast(recast,"seated");
     warmInk("dantian");
     if (!reducedMotion.matches) void warmHallGraphics();
-    warmArt([meditationPose(), hallBackdrop, hallBackground, hallMat, WORLD+"hall-back.webp?v=chronicle-2",
+    warmArt([tutorialPainting(portraitKey(),"seated"), hallBackdrop, hallBackground, hallMat, WORLD+"hall-back.webp?v=chronicle-2",
       ...["qi-frame","qi-fill","cultivate-button","breakthrough-button"].map(id=>WORLD+id+".webp?v=chronicle-2")]);
   }
   announce(returning ? "Back in the Valley." : "The Valley opens.");
@@ -1388,7 +1320,7 @@ function startWelcomeBoot() {
     try {
       if (!manifest) {
         const result = await runWelcomeBoot([{id:"manifest",load:async signal=>{
-          const module = await import("./gameplay-asset-manifest.js?v=boot-1");
+          const module = await import("./gameplay-asset-manifest.js?v=boot-tutorial-2d-2");
           if (signal.aborted || !module.GAMEPLAY_ASSETS) return false;
           manifest = module.GAMEPLAY_ASSETS;
           return true;
@@ -1743,10 +1675,9 @@ function updateCharacterPreview() {
   const path = PATHS[state.path];
   if (paintedActor?.key !== portraitKey()) {
     detachPaintedActor();
-    portrait.dataset.paintFallback = legacyPortraitPath();
-    delete portrait.dataset.paintLegacy;
-    portrait.dataset.actorPaint = "original";
-    portrait.src = portraitPath();
+    portrait.dataset.actorKey = portraitKey();
+    portrait.dataset.actorPaint = "tutorial";
+    portrait.src = tutorialPainting(portraitKey(),"standing");
   }
   portrait.alt = portraitAlt() + " cultivator wearing " + path.label + " robes";
   app.dataset.gender = state.gender;
@@ -1809,7 +1740,7 @@ document.addEventListener("submit", (event) => {
   state.characterStep = "path";
   render();
   gameAudio?.cue("button");
-  warmArt(Object.keys(PATHS).map((path) => portraitPath(path)));
+  warmArt(Object.keys(PATHS).map(path=>tutorialPainting(path+"-"+state.gender,"standing")));
   prepareRollArt();
   announce("Name and gender set. Select a cultivation path.");
   focusCreationControl(document.querySelector('input[name="path"]:checked'));
@@ -2077,18 +2008,19 @@ app.addEventListener("lostpointercapture", (event) => {
 app.addEventListener("error", event => {
   const img=event.target;
   if (!(img instanceof HTMLImageElement)) return;
-  if (img.dataset.paintFallback) {
-    const src=img.dataset.paintFallback;
-    if (img.dataset.paintLegacy) {
-      img.dataset.paintFallback=img.dataset.paintLegacy;
-      delete img.dataset.paintLegacy;
-      img.dataset.actorPaint="original";
-    } else {
-      delete img.dataset.paintFallback;
-      img.dataset.actorPaint="legacy";
-    }
+  if (img.dataset.actorKey && img.dataset.actorPose) {
+    const {actorKey:key,actorPose:pose,actorPaint:kind} = img.dataset;
+    const sources = actorSources(key,pose);
+    const from = sources.findIndex(([name])=>name===kind);
+    const next = from >= 0 ? sources[from+1] : null;
     if (paintedActor?.image === img) releaseActorRenderer(paintedActor);
-    if (img.classList.contains("hall-character")) positionPaintedSeat(img,portraitKey());
+    if (!next) return;
+    img.dataset.actorPaint=next[0];
+    if (pose === "seated") positionPaintedSeat(img,key);
+    img.src=next[1];
+  } else if (img.dataset.paintFallback) {
+    const src=img.dataset.paintFallback;
+    delete img.dataset.paintFallback;
     img.src=src;
   } else if (img.matches(".world-structures,.world-ridge,.hall-chamber,.hall-mountains,.hall-mat,.hall-entry img")) {
     img.style.visibility="hidden";

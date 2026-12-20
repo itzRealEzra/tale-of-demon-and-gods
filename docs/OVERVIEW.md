@@ -21,9 +21,10 @@ A portrait-first browser cultivation game: **Welcome → Character Creation → 
 
 ## State as of 2026-12-20
 
-- **Latest local breakthrough (`hall-dantian-1`):** the Dantian shines, then layered smoke streams inward from the edges. On success, an original fracture opens and a wave leaves the Dantian before its color settles to the new realm; on failure, the smoke dissipates and the old color stays. The character remains seated. Not deployed. See [[VFX-AND-ANIMATION#Breakthrough score]] and [[QA-AND-RELEASE#Release ledger]].
+- **2.5D character update (`tutorial-2d-2`):** the refreshed art uses the Tutorial for concepts rather than facial likeness. All six meditation poses now face forward, and the three men have calmer original faces in both poses. The approved standing women stay unchanged. Canvas2D animates the painted art; reduced motion keeps the same pose still. The earlier mesh prototype is not in the active character pipeline. See [[ARTWORK-AND-UI]] and [[QA-AND-RELEASE#Release ledger]].
+- **GitHub Pages breakthrough (`hall-dantian-1`):** the Dantian shines, then layered smoke streams inward from the edges. On success, an original fracture opens and a wave leaves the Dantian before its color settles to the new realm; on failure, the smoke dissipates and the old color stays. The character remains seated. GitHub Pages published this effect in `7e70a6f`; Cloudflare did not change. See [[VFX-AND-ANIMATION#Breakthrough score]] and [[QA-AND-RELEASE#Release ledger]].
 - **Previous local baseline:** `f4b85b3` introduced the carved Meridian Seal after `0d3b138` introduced a rising success and a falling failure. These are historical art studies, not the specification for the new effect.
-- **Last verified public releases, not assertions about today's network:** Cloudflare `9f18d7f` (realm colors and touch-border fix); GitHub Pages `d33bf09` (Stone Hall and game-wide boot). [[QA-AND-RELEASE#Release ledger]] records what those checks mean. A local change is not automatically published.
+- **Last verified public releases, not assertions about today's network:** Cloudflare `9f18d7f` (realm colors and touch-border fix); GitHub Pages `7e70a6f` (Dantian effects, after the Stone Hall and startup release `d33bf09`). [[QA-AND-RELEASE#Release ledger]] records what those checks mean. A local change is not automatically published.
 
 ## Maintaining this memory
 
