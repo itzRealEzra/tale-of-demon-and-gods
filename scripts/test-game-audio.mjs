@@ -14,8 +14,20 @@ function events() {
 }
 function fixture(options={}) {
   const doc=events(), store=new Map(), requests=[], playing=[], stopped=[], pending=new Map();
+  const voices=[], synthBuffers=[];
   if (options.muted) store.set("tdg:sound-muted:v1","1");
   let clock=0, contexts=0, crash=false;
+  function param(initial=0) {
+    return {value:initial,changes:[],
+      setValueAtTime(value,time){this.value=value;this.changes.push([value,time]);},
+      linearRampToValueAtTime(value,time){this.value=value;this.changes.push([value,time]);},
+      exponentialRampToValueAtTime(value,time){this.value=value;this.changes.push([value,time]);},
+      setTargetAtTime(value,time,constant){this.value=value;this.changes.push([value,time,constant]);},
+      cancelScheduledValues(){},cancelAndHoldAtTime(){}};
+  }
+  function signal(values={}) {
+    return {...values,connections:[],connect(node){this.connections.push(node);return node;},disconnect(){this.disconnected=true;}};
+  }
   const host={...events(),document:doc,
     performance:{now:()=>clock}, localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     async fetch(url) {
@@ -25,17 +37,31 @@ function fixture(options={}) {
       return {ok:true, arrayBuffer:async()=>({id})};
     },
     AudioContext:class {
-      constructor() { this.state="suspended"; this.currentTime=0; this.destination={}; contexts++; }
+      constructor() { this.state="suspended"; this.sampleRate=48000; this.destination={}; contexts++; }
+      get currentTime() { return clock/1000; }
       async resume() { if (options.denied) throw Error("gesture denied"); this.state="running"; }
       async suspend() { this.state="suspended"; }
       async close() { this.state="closed"; }
       async decodeAudioData(buf) { if (crash) throw Error("bad MP3"); return buf; }
-      createGain() { const gain={value:0,setValueAtTime(v){this.value=v;},cancelScheduledValues(){},linearRampToValueAtTime(v){this.value=v;}}; return {gain,connect(){},disconnect(){}}; }
-      createBufferSource() { return {connect(){},disconnect(){},start(){playing.push({id:this.buffer.id,loop:!!this.loop});},stop(){stopped.push(this.buffer.id);this.onended?.();}}; }
+      createGain() { return signal({gain:param()}); }
+      createBiquadFilter() { return signal({frequency:param(350),Q:param(1)}); }
+      createBuffer(channels,length,sampleRate) {
+        const data=Array.from({length:channels},()=>new Float32Array(length));
+        const buffer={id:"hall-intake-synth",length,sampleRate,duration:length/sampleRate,numberOfChannels:channels,getChannelData:i=>data[i]};
+        synthBuffers.push(buffer); return buffer;
+      }
+      createBufferSource() {
+        const source=signal({playbackRate:param(1),eventListeners:new Map(),stopTimes:[],
+          addEventListener(name,fn){this.eventListeners.set(name,fn);},
+          start(time){this.startedAt=time??clock/1000;playing.push({id:this.buffer.id,loop:!!this.loop});},
+          stop(time){this.stopTimes.push(time??clock/1000);stopped.push(this.buffer.id);this.onended?.();this.eventListeners.get("ended")?.();}
+        });
+        voices.push(source);return source;
+      }
     } };
   if (options.unsupported) delete host.AudioContext;
   const audio=createGameAudio(host);
-  return {audio,doc,host,requests,playing,stopped,pending,store, tick(ms){clock+=ms;}, get contexts(){return contexts;}, failDecode(){crash=true;}};
+  return {audio,doc,host,requests,playing,stopped,pending,store,voices,synthBuffers,tick(ms){clock+=ms;}, get contexts(){return contexts;}, failDecode(){crash=true;}};
 }
 
 test("cold/blocked input does not allocate or fetch; trusted unlock starts one bed, not all scene assets",async()=>{
@@ -102,6 +128,91 @@ test("missing/denied audio never throws or blocks other tracks; decode failures 
     f.audio.scene("root"); await f.audio.unlock(); await f.audio.cue("roll",{}); await flush();
     assert.ok(!f.playing.some(s=>s.id==="roll")); if(options.missing) assert.ok(f.playing.some(s=>s.id==="music"));
     f.audio.destroy();
+  }
+});
+
+const hallVoices=f=>f.voices.filter(v=>v.buffer?.id==="hall-intake-synth"&&v.startedAt!==undefined);
+function connectedGraph(source) {
+  const seen=new Set();
+  const visit=node=>{
+    if(!node||seen.has(node))return;
+    seen.add(node);
+    node.connections?.forEach(visit);
+  };
+  visit(source);
+  return [...seen];
+}
+
+test("the Hall intake follows one trusted continuous noise voice and drains on the zero frame",async()=>{
+  const f=fixture(), attempt={};
+  f.audio.scene("cultivation");
+  f.doc.fire("touchend",{isTrusted:false});
+  f.audio.hallIntake(attempt,.8);
+  await flush();
+  assert.equal(f.contexts,0);
+  assert.equal(hallVoices(f).length,0);
+  assert.deepEqual(f.requests,[]);
+  f.doc.fire("touchend",{isTrusted:true}); await flush();
+  assert.equal(f.contexts,1);
+  assert.equal(hallVoices(f).length,0,"warmup never starts the intake");
+  f.audio.hallIntake(attempt,.18); await flush();
+  const [source]=hallVoices(f);
+  assert.ok(source?.loop,"one loop persists through the incoming ink");
+  assert.equal(f.synthBuffers.length,1);
+  const payload=source.buffer.getChannelData(0);
+  assert.ok(payload.some(v=>v<-.001)&&payload.some(v=>v>.001),"the renderer generated actual signed audible samples");
+  assert.ok(payload.every(Number.isFinite));
+  assert.ok(connectedGraph(source).some(node=>node.type==="lowpass"||node.type==="bandpass"),"the noise is shaped through a real filter");
+  const gains=connectedGraph(source).map(node=>node.gain).filter(Boolean);
+  const initialSchedules=gains.reduce((sum,g)=>sum+g.changes.length,0);
+  for(const power of [.21,.38,.84,.64,.42,.18]){
+    f.tick(41); f.audio.hallIntake(attempt,power);
+  }
+  await flush();
+  assert.equal(hallVoices(f).length,1,"a changing level never starts a second voice");
+  assert.ok(gains.reduce((sum,g)=>sum+g.changes.length,0)>initialSchedules+2,"changes reach the live gain envelope");
+  const stoppedAt=f.host.performance.now()/1000;
+  f.audio.hallIntake(attempt,0); await flush();
+  assert.equal(source.stopTimes.length,1);
+  assert.ok(source.stopTimes[0]>stoppedAt&&source.stopTimes[0]<stoppedAt+.15,
+    "final absorption audibly drains, without persisting into the result");
+  assert.ok(gains.some(g=>g.changes.some(([value,time])=>value===0&&time>stoppedAt)));
+  f.audio.hallIntake(attempt,0); f.audio.stopHallIntake(); await flush();
+  assert.equal(hallVoices(f).length,1);
+  assert.equal(source.stopTimes.length,1);
+  assert.ok(!f.requests.some(n=>/intake|stream/.test(n)),"no network asset is required by intake");
+  f.audio.destroy();
+});
+
+test("the Hall intake stops on exit, mute, hide or blocking without stale restart",async()=>{
+  for(const policy of ["scene","mute","hidden","page","orientation","destroy"]){
+    const f=fixture(), attempt={}; f.audio.scene("cultivation");
+    f.doc.fire("pointerup",{isTrusted:true}); await flush();
+    f.audio.hallIntake(attempt,.6); await flush();
+    assert.equal(hallVoices(f).length,1,policy);
+    const [original]=hallVoices(f);
+    if(policy==="scene")f.audio.scene("main");
+    if(policy==="mute")f.audio.mute(true);
+    if(policy==="hidden"){f.doc.hidden=true;f.doc.fire("visibilitychange");}
+    if(policy==="page")f.host.fire("pagehide");
+    if(policy==="orientation")f.audio.blocked(true);
+    if(policy==="destroy")f.audio.destroy();
+    await flush();
+    assert.equal(original.stopTimes.length,1,policy);
+    f.audio.hallIntake(attempt,.55); await flush();
+    assert.equal(hallVoices(f).length,1,"a gated frame must stay silent: "+policy);
+    if(policy==="scene")f.audio.scene("cultivation");
+    if(policy==="mute")f.audio.mute(false);
+    if(policy==="hidden"){f.doc.hidden=false;f.doc.fire("visibilitychange");}
+    if(policy==="page")f.host.fire("pageshow");
+    if(policy==="orientation")f.audio.blocked(false);
+    await flush();
+    assert.equal(hallVoices(f).length,1,"unblocking alone must not replay intake: "+policy);
+    if(policy!=="destroy"){
+      f.audio.hallIntake({},.35); await flush();
+      assert.equal(hallVoices(f).length,2,"fresh positive Hall frame can start after recovery: "+policy);
+      f.audio.destroy();
+    }
   }
 });
 

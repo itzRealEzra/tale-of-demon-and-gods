@@ -22,9 +22,9 @@ A portrait-first browser cultivation game: **Welcome → Character Creation → 
 ## State as of 2026-12-20
 
 - **2.5D character update (`tutorial-2d-2`):** the refreshed art uses the Tutorial for concepts rather than facial likeness. All six meditation poses now face forward, and the three men have calmer original faces in both poses. The approved standing women stay unchanged. Canvas2D animates the painted art; reduced motion keeps the same pose still. The earlier mesh prototype is not in the active character pipeline. See [[ARTWORK-AND-UI]] and [[QA-AND-RELEASE#Release ledger]].
-- **Breakthrough update (`hall-major-crack-1`):** four separate ink streams start in distant parts of the Hall and finish with a direct pull into the Dantian. On major success, the crack and outward shell precede the new realm color. Minor success settles in the same realm; failure fades. See [[VFX-AND-ANIMATION#Breakthrough score]] and [[QA-AND-RELEASE#Release ledger]].
+- **Breakthrough update (`hall-front-stream-3`):** four separate wet-ink streams travel from distant parts of the Hall in front of the cultivator. The upper-left stream curves around the face, and the four streams drain into the Dantian in sync with the intake sound. Only a major success cracks space and sends an outward shell before changing the realm color. See [[VFX-AND-ANIMATION#Breakthrough score]] and [[QA-AND-RELEASE#Release ledger]].
 - **Previous local baseline:** `f4b85b3` introduced the carved Meridian Seal after `0d3b138` introduced a rising success and a falling failure. These are historical art studies, not the specification for the new effect.
-- **Last verified public releases, not assertions about today’s network:** Cloudflare `9f18d7f` (realm colors and touch-border fix); GitHub Pages `7d5d533` (quieter seated breathing, following the earlier Dantian release `7e70a6f`). [[QA-AND-RELEASE#Release ledger]] records what those checks mean. A local change is not automatically published.
+- **Last verified public releases before this source update:** GitHub Pages `7f2ba72` (direct absorption and major-only fracture) and Cloudflare `9f18d7f` (realm colors and touch-border fix). The [[QA-AND-RELEASE#Release ledger]] distinguishes candidate testing from a verified deployment.
 
 ## Maintaining this memory
 

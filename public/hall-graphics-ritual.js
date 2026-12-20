@@ -1,6 +1,6 @@
 /* Presentation-only bridge between the existing Hall score and native Canvas2D. */
 import "./breakthrough-palettes.js";
-import { HALL_GRAPHIC_FRAMES, drawHallBreakthroughGraphics, hallDantianPhases } from "./hall-breakthrough-graphics.js?v=hall-major-crack-1";
+import { HALL_GRAPHIC_FRAMES, drawHallBreakthroughGraphics, hallDantianPhases } from "./hall-breakthrough-graphics.js?v=hall-front-stream-3";
 
 const clamp = (value, min, max) => Math.min(max,Math.max(min,value));
 
@@ -18,6 +18,13 @@ export function hallGraphicFrame(progress,timing) {
 export function hallGraphicOutcomeVisible(progress,timing){
   const sample=hallGraphicFrame(progress,timing);
   return sample.revealed&&(timing.kind==="failure"||hallDantianPhases(sample).resolved);
+}
+
+// Measure sound from exactly the frame the player just saw.
+export function hallGraphicIntakeLevel(progress,timing) {
+  const sample = hallGraphicFrame(progress,timing);
+  const {intake,feed} = hallDantianPhases({...sample,durationMs:timing.durationMs});
+  return .38*intake + .62*(feed ?? 0);
 }
 
 export function createHallGraphicClock(timing) {
@@ -90,7 +97,11 @@ export function mountHallGraphics(rearSurface,frontSurface,origin,timing) {
     paint(progress) {
       const sample = hallGraphicFrame(progress,timing);
       const pin = origin.getBoundingClientRect(), body = figure.getBoundingClientRect();
-      const hem = parseFloat(window.getComputedStyle(figure).getPropertyValue("--hall-hem")) / 100;
+      const style = window.getComputedStyle(figure);
+      const hem = parseFloat(style.getPropertyValue("--hall-hem")) / 100;
+      const [faceLeft,faceTop,faceRight,faceBottom] = ["left","top","right","bottom"]
+        .map(side=>parseFloat(style.getPropertyValue("--hall-face-"+side))/100);
+      const registeredFace = faceRight > faceLeft && faceBottom > faceTop;
       const floor = body.top + body.height * (Number.isFinite(hem) ? hem : .96);
       const artwork={...sample,durationMs:timing.durationMs};
       const {promoted}=hallDantianPhases(artwork);
@@ -104,13 +115,22 @@ export function mountHallGraphics(rearSurface,frontSurface,origin,timing) {
         const width = Math.max(1,Math.floor(bounds.width * scale)), height = Math.max(1,Math.floor(bounds.height * scale));
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
+        // Face registration belongs to the current seated painting; refit
+        // it on a resize or when a failed image selects a fallback.
+        const sx = width / bounds.width, sy = height / bounds.height;
+        const faceBounds = index === 1 && registeredFace ? {
+          x:(body.left+body.width*faceLeft-bounds.left)*sx,
+          y:(body.top+body.height*faceTop-bounds.top)*sy,
+          width:body.width*(faceRight-faceLeft)*sx,
+          height:body.height*(faceBottom-faceTop)*sy
+        } : undefined;
         context.save();
         try {
           clearLayer(target);
           drawHallBreakthroughGraphics(context,{
             ...artwork, layer:index === 0 ? "rear" : "front",
-            x:(pin.left-bounds.left)*width/bounds.width, y:(pin.top-bounds.top)*height/bounds.height,
-            floorY:(floor-bounds.top)*height/bounds.height,
+            x:(pin.left-bounds.left)*sx, y:(pin.top-bounds.top)*sy,
+            floorY:(floor-bounds.top)*sy, faceBounds,
             radius:Math.min(width*.48,height*.35), realm:sourcePalette, targetRealm:targetPalette
           });
         } finally { context.restore(); }

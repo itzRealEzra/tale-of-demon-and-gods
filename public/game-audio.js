@@ -21,9 +21,9 @@ export function createGameAudio(host = globalThis) {
   const doc = host.document;
   const now = () => host.performance?.now() ?? Date.now();
   const bufferLoads = new Map(), retryAfter = new Map(), loops = new Map(), active = new Set(), recent = new Map();
-  const eventCues = new WeakMap();
+  const eventCues = new WeakMap(), hallVoices = new Set();
   let room = "welcome", muted = false, gated = false, pageAway = false, unlocked = false, dead = false;
-  let ctx = null, bus = null, rootSound = null, resumePending = null, generation = 0, visibilityEpoch = 0;
+  let ctx = null, bus = null, rootSound = null, hallSound = null, hallWash = null, resumePending = null, generation = 0, visibilityEpoch = 0;
   try { muted = host.localStorage?.getItem(MUTE_KEY) === "1"; } catch { /* Storage can be disabled. */ }
   const mayPlay = () => unlocked && !dead && !muted && !gated && !pageAway && !doc?.hidden;
   const apple=/iPad|iPod|iPhone/i.test(host.navigator?.userAgent ?? "") || (/Mac/.test(host.navigator?.platform ?? "") && host.navigator?.maxTouchPoints>1);
@@ -49,7 +49,7 @@ export function createGameAudio(host = globalThis) {
   function switchToMedia(trusted=false) {
     if (!media.possible || dead) { if (mayPlay()) setStatus("retry"); return false; }
     onlyMedia=true; useMediaBed=true;
-    stopRootRitualSound();
+    stopRootRitualSound(); stopHallIntake();
     for (const v of active) stop(v,0);
     for (const v of loops.values()) stop(v,0);
     active.clear(); loops.clear();
@@ -150,7 +150,7 @@ export function createGameAudio(host = globalThis) {
   }
   function silence() {
     visibilityEpoch++;
-    stopRootRitualSound();
+    stopRootRitualSound(); stopHallIntake();
     if(watch!==null) host.clearTimeout?.(watch); watch=null;
     media.stop();
     for (const v of active) stop(v,0);
@@ -165,6 +165,7 @@ export function createGameAudio(host = globalThis) {
     const next = Object.hasOwn(SCENES,value) ? SCENES[value] : "welcome";
     if (next === room) return;
     if (room === "roots") stopRootRitualSound();
+    if (room === "hall") stopHallIntake();
     room = next; generation++; media.scene(room);
     for (const voice of active) if (voice.id !== "button") stop(voice,.07);
     maintainLoops(); warmRoom();
@@ -215,6 +216,91 @@ export function createGameAudio(host = globalThis) {
       return route;
     } catch { return null; }
   }
+  // A seamless colored-noise bed, built only once Web Audio is already
+  // unlocked. The visible stream clock owns level and life, not this buffer.
+  function inkWashBuffer() {
+    if (hallWash) return hallWash;
+    const rate = 24000, count = 38400;
+    const buffer = ctx.createBuffer(1,count,rate), data = buffer.getChannelData(0);
+    let seed = 0x619fc20d, smooth = 0, slow = 0;
+    for (let i=0; i<count; i++) {
+      seed ^= seed<<13; seed ^= seed>>>17; seed ^= seed<<5;
+      const white = (seed>>>0)/0x100000000*2-1;
+      smooth += .23*(white-smooth); slow += .024*(white-slow);
+      const phase = i/count*Math.PI*2;
+      const grain = .69+.20*Math.sin(3*phase+.7)+.11*Math.sin(7*phase);
+      data[i] = (.75*smooth+.42*slow+.10*white)*grain;
+    }
+    const blend = 144;
+    for (let i=0;i<blend;i++) {
+      const k = i/blend, m = .5*(data[i]+data[count-1-i]);
+      data[i] = data[i]*k+m*(1-k);
+      data[count-1-i] = data[count-1-i]*k+m*(1-k);
+    }
+    return hallWash = buffer;
+  }
+  function settleHallVoice(voice) {
+    if (hallSound === voice) hallSound = null;
+    hallVoices.delete(voice);
+    for (const node of [voice.source,voice.filter,voice.gain]) {
+      try { node.disconnect(); } catch {}
+    }
+  }
+  function stopHallIntake(fade=0) {
+    const current = hallSound;
+    hallSound = null;
+    if (fade > 0 && current) {
+      try {
+        const t = ctx.currentTime, level = current.gain.gain;
+        if (level.cancelAndHoldAtTime) level.cancelAndHoldAtTime(t);
+        else { const held = level.value; level.cancelScheduledValues(t); level.setValueAtTime(held,t); }
+        level.linearRampToValueAtTime(0,t+fade);
+        current.source.stop(t+fade+.005);
+        return;
+      } catch { /* Disconnect immediately if the clock is unavailable. */ }
+    }
+    if (fade > 0 && !current) return;
+    for (const voice of hallVoices) {
+      settleHallVoice(voice);
+      try { voice.source.stop(); } catch {}
+    }
+  }
+  function hallIntake(token, intensity) {
+    const amount = Math.max(0,Math.min(1,Number(intensity)||0));
+    if (!token || room!=="hall" || !ready()) { stopHallIntake(); return false; }
+    if (amount < .004) {
+      if (hallSound?.token === token) stopHallIntake(.055);
+      return false;
+    }
+    if (hallSound?.token !== token) {
+      stopHallIntake();
+      let voice;
+      try {
+        const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+        voice = {token,source,filter,gain};
+        source.buffer = inkWashBuffer(); source.loop = true;
+        filter.type = "bandpass"; filter.Q.value = .58;
+        filter.frequency.value = 510;
+        gain.gain.value = 0;
+        source.connect(filter); filter.connect(gain); gain.connect(bus);
+        source.onended = () => settleHallVoice(voice);
+        hallSound = voice; hallVoices.add(voice);
+        source.start();
+      } catch {
+        if (voice) settleHallVoice(voice);
+        return false;
+      }
+    }
+    try {
+      const {gain,filter} = hallSound, t = ctx.currentTime;
+      gain.gain.setTargetAtTime(.25*amount,t,.028);
+      filter.frequency.setTargetAtTime(360+1070*amount,t,.045);
+      return true;
+    } catch {
+      stopHallIntake();
+      return false;
+    }
+  }
   function cue(name, token) {
     const id = name === "breakFail" ? "breakFinish" : name;
     if (!Object.hasOwn(deadlines,id) || !mayPlay() || (effectScene[id] && room !== effectScene[id])) return;
@@ -261,6 +347,7 @@ export function createGameAudio(host = globalThis) {
   host.addEventListener?.("pagehide",hide);
   host.addEventListener?.("pageshow",show);
   return Object.freeze({ scene, cue, mute, toggle:() => mute(!muted), blocked, unlock, rootRitualSound, stopRootRitualSound,
+    hallIntake, stopHallIntake,
     get muted() { return muted; },
     get status() { return status; },
     get supported() { return Boolean(AudioCtor || media.possible); },

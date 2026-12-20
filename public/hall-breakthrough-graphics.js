@@ -2,6 +2,7 @@
    sculpture are original Canvas2D geometry: no sprites or readbacks. */
 export const HALL_GRAPHIC_FRAMES = 192;
 const LAST = HALL_GRAPHIC_FRAMES - 1, PI = Math.PI, TAU = PI * 2;
+const FIRST_CONTACT = .512, INK_SPENT = .944;
 const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
 const unit = v => clamp(v,0,1);
 const lerp = (a,b,t) => a+(b-a)*t;
@@ -74,21 +75,23 @@ export function hallDantianPhases({frame=0,revealFrame=149,revealed,kind="major"
   const failed=release&&kind==="failure", won=release&&!failed, alive=frame>0&&frame<LAST;
   const majorWon=won&&kind==="major", minorWon=won&&kind==="minor";
   const pulse=.72+.28*(.5+.5*Math.cos(TAU*2.8*frame*durationMs/(LAST*1000)));
-  const arrive=smooth(.040,.203,q), pull=smooth(.275,.680,q);
-  const radialLock=smooth(.465,.655,q), finish=smooth(.868,.944,q), absorbed=q>=.944;
-  const convergence=.94*smooth(.46,.944,q);
+  const arrive=smooth(.039,.175,q), pull=smooth(.115,FIRST_CONTACT+.035,q);
+  const radialLock=1, finish=smooth(.870,INK_SPENT,q), absorbed=q>=INK_SPENT;
+  const convergence=.94*smooth(.57,INK_SPENT,q);
+  const contact=q>=FIRST_CONTACT;
+  const feed=alive&&!release?smooth(FIRST_CONTACT,FIRST_CONTACT+.045,q)*(1-smooth(.795,INK_SPENT,q)):0;
   // The last brush tips cross the pearl's footprint before vanishing;
   // no spent ink may reappear on either side of the result.
   const intake=alive&&!release?arrive*(1-finish):0;
-  const caught=smooth(.480,.864,q);
-  const supply=intake*(1-smooth(.48,.66,q));
+  const caught=smooth(FIRST_CONTACT,.808,q);
+  const supply=intake*(1-smooth(.585,.781,q));
   const surface=intake*smooth(.252,.487,q);
   const flow=intake*smooth(.303,.515,q);
   const flash=majorWon&&alive?smooth(.086,.18,t)*(1-smooth(.20,.37,t)):0;
   const settle=minorWon&&alive?smooth(0,.115,t)*(1-smooth(.24,.61,t)):0;
   return {
     q, tail:t, intake, carpet:intake, convergence, failed, majorWon, minorWon,
-    supply, surface, flow, pull, caught, radialLock, finish, absorbed, settle,
+    supply, surface, flow, pull, caught, contact, feed, radialLock, finish, absorbed, settle,
     orbit:surface, armSpan:lerp(1.10,.018,convergence),
     glint:alive?caught*pulse:0,
     glow:alive?(release?lerp(.90,.30,smooth(.23,.92,t))*pulse*(.93+.15*settle):
@@ -106,44 +109,59 @@ export function hallDantianPhases({frame=0,revealFrame=149,revealed,kind="major"
   };
 }
 
-// The four Hall launch points share an affine projection, not pigment.
-// Their initial angles put two low and two farther back. Re-spacing those
-// angles and adding the SAME radius-wise twist to each lane keeps four dry
-// channels open, even while the tips curl faster than the draining tails.
+// The sketch gives four inward, clockwise hooks, a broad wet belly and
+// a tucked point. The circular guide in the drawing is NOT a painted rail.
+// Each fixed path still starts at its own distant Hall source.
 const INLETS=[
-  {angle:-.920,radius:1.478,delay:.004},
-  {angle:.870,radius:1.480,delay:.022},
-  {angle:2.370,radius:1.432,delay:0},
-  {angle:4.110,radius:1.532,delay:.015}
+  {angle:-.920,radius:1.478,delay:.004,sweep:1.03,rake:.11},
+  {angle:.870,radius:1.480,delay:.022,sweep:1.14,rake:-.13},
+  {angle:2.370,radius:1.432,delay:0,sweep:1.06,rake:-.10},
+  {angle:4.110,radius:1.532,delay:.015,sweep:1.17,rake:.09}
 ];
-// Soft walls contain the silhouettes without chopping off tips. This is
-// a monotonic projection shared by every point, so it cannot join lanes.
 function roomBound(v,lo,hi){
   const sign=v<0?-1:1, cap=v<0?lo:hi, r=Math.abs(v);
   const shoulder=cap*.88, edge=cap-shoulder;
   return r<=shoulder?v:sign*(shoulder+edge*Math.tanh((r-shoulder)/edge));
 }
-function projected(L,a,r){
-  const [x,y]=ellipse(a,r,L.sy,L.tilt);
+function farOrigin(L,source){
+  const [x,y]=ellipse(source.angle,source.radius,L.sy,L.tilt);
   return [roomBound(x,L.left,L.right),roomBound(y,.83,.656)];
 }
-function laneBearing(L,f,r){
-  const bend=t=>unit((1.555-t)/1.51)**1.28;
-  const tangent=L.twist*bend(r);
-  // Past the last bend all four radial approaches keep their own bearing.
-  // The source pearl is the only place the four projected axes can meet.
-  const straight=L.twist*bend(.315);
-  const lead=L.radialLock*(1-smooth(.315,.62,r));
-  return f.angle+L.spin+lerp(tangent,straight,lead);
+function pathBearing(f,r){
+  const t=1-unit(r/f.distance), eased=t*t*(3-2*t);
+  return f.angle+f.sweep*(eased+f.rake*eased*(1-eased));
+}
+function inkFaceShift(L,f,r,angle){
+  // Shift the whole cross-section of the upper-left path, not its tips
+  // separately. The contour rounds the measured west cheek, then rejoins
+  // the original route below it while the face mask remains a fail-safe.
+  const h=L.head;
+  if(f.i!==3||!h)return 0;
+  const px=Math.cos(angle)*r, py=Math.sin(angle)*r*L.heightScale;
+  const v=Math.abs(py-h.cy)/h.rh;
+  if(v>=1.70)return 0;
+  const crossSection=Math.min(r*.22,f.width*.83);
+  const left=h.cx-h.rw*(.628+.625*(1-smooth(.28,1.27,v)))-crossSection;
+  const pull=px-left;
+  if(pull<=0)return 0;
+  return Math.min(.245,pull)*smooth(0,.052,pull)*(1-smooth(1.16,1.70,v))*
+    smooth(.085,.17,r)*(1-smooth(.79,.96,r/f.distance));
 }
 function wetPoint(L,f,r,side=0){
-  const u=unit((r-f.lo)/(f.hi-f.lo));
-  const taper=Math.sin(PI*u**.83)**.83;
-  const grain=.92+.070*Math.sin(u*36.7+f.i*1.11)+.042*Math.sin(u*67.9-f.i*.73);
-  const bow=.047*Math.sin(u*6.8+f.i*.62)*taper;
-  const edge=.11*Math.cos(u*15.4+f.i*2.1)+.038*Math.sin(u*42.5-f.i);
-  const wash=taper*(f.width*grain*side*(1+edge*side)+bow);
-  return projected(L,laneBearing(L,f,r)+clamp(wash,-f.cap,f.cap),r);
+  const angle=pathBearing(f,r), bend=inkFaceShift(L,f,r,angle);
+  if(!side)return [Math.cos(angle)*r-bend,Math.sin(angle)*r];
+  const u=unit((r-f.lo)/(f.hi-f.lo)), shape=Math.sin(PI*u**1.03)**.51;
+  // The two rims curve together but their pigment pressure is unequal:
+  // a heavy convex wash, a less saturated throat, and no metal outline.
+  const grain=.88+.114*Math.sin(u*44.1+f.i*1.31-r*8.9+L.q*5.4)
+    +.063*Math.sin(u*84.7-f.i*.83+L.q*9.3);
+  const pressure=.76+.24*Math.sin(r*3.84+f.i*.71+L.q*15.6)**2;
+  const edge=.102*Math.sin(u*18.4+f.i*1.5-L.q*6.8)+.058*Math.sin(u*43.2-f.i);
+  const heel=.56+.44*smooth(.065,.41,r);
+  const belly=.72+.28*smooth(.19,.70,u);
+  const body=Math.min(.230,f.width*grain*pressure*heel*belly/Math.max(r,.012));
+  const offset=clamp(shape*body*side*(1+(.135+edge)*side),-.27,.27);
+  return [Math.cos(angle+offset)*r-bend,Math.sin(angle+offset)*r];
 }
 function wetEdges(L,f,lo,hi,left,right,segments=13){
   return [left,right].map(side=>smoothSamples(lo,hi,segments,r=>wetPoint(L,f,r,side)));
@@ -158,53 +176,53 @@ function pathStrip(ctx,L,f,lo,hi,left,right,n=11){
   band(ctx,...sides);
   return true;
 }
-function planOrbit(p,{left=1.024,right=1.024}={}){
-  const sy=.53, tilt=-.078;
-  const open=smooth(.27,.53,p.q);
-  const spin=.09*smooth(.15,.35,p.q)+.83*smooth(.315,.645,p.q);
-  const twist=.24+1.99*smooth(.195,.632,p.q);
-  const angles=INLETS.map((d,i)=>lerp(d.angle,-.79+i*TAU/4,open));
-  const gap=angles.map((a,i)=>(angles[(i+1)%4]-a+TAU)%TAU);
-  const plan={sy,tilt,spin,twist,radialLock:p.radialLock,left,right};
+function planOrbit(p,{left=1.024,right=1.024}={},showPath=false,head,heightScale=1){
+  const plan={sy:.53,tilt:-.078,q:p.q,left,right,radialLock:1,head,heightScale};
   const streams=INLETS.map((d,i)=>{
-    const head=smooth(.175+d.delay,.594+d.delay,p.q)**1.12;
-    const drain=smooth(.257+d.delay,.909-.006*i,p.q)**1.42;
-    const lo=lerp(d.radius-.174-.039*seed(i,4),.013+.006*seed(i,8),head);
-    const hi=Math.max(lo+.006,lerp(d.radius,.018+.007*seed(i,6),drain));
-    const cap=Math.min(.411,gap[i]*.34,gap[(i+3)%4]*.34);
-    const width=.266*(.56+.44*smooth(.16,.45,p.q))*(.90+.24*seed(i,2))*(1-.54*p.radialLock*(1-smooth(.095,.46,hi)));
-    const gain=p.intake*smooth(.041+d.delay,.146+d.delay,p.q);
-    const law={i,lane:i,lo,hi,angle:angles[i],cap,width,gain,head,drain};
+    const origin=farOrigin(plan,d), distance=Math.hypot(...origin);
+    const axis=origin.map(v=>v/distance);
+    const contactAt=FIRST_CONTACT+.67*d.delay;
+    const head=smooth(.089+.52*d.delay,contactAt,p.q)**1.18;
+    const drain=smooth(.583+.51*d.delay,.928+.005*i,p.q)**1.16;
+    const lo=lerp(distance-.127-.026*seed(i,4),.013+.005*seed(i,8),head);
+    const hi=Math.max(lo+.007,lerp(distance,.019+.006*seed(i,6),drain));
+    const width=(.077+.033*seed(i,2))*(.74+.26*smooth(.13,.37,p.q));
+    const gain=p.intake*smooth(.043+d.delay,.148+d.delay,p.q);
+    const law={i,lane:i,lo,hi,angle:Math.atan2(axis[1],axis[0]),origin,axis,distance,
+      sweep:d.sweep,rake:d.rake,width,gain,head,drain,contacted:p.q>=contactAt};
     const center=smoothSamples(lo,hi,24,r=>wetPoint(plan,law,r));
-    const [left,right]=wetEdges(plan,law,lo,hi,-1,1,38);
-    // The actual fill is one nonzero contour, with fine sampling instead
-    // of extra curves overshooting the next angular lane at the torn edge.
-    const outline=left.concat(right.slice(1,-1).reverse());
+    const [a,b]=wetEdges(plan,law,lo,hi,-1,1,44);
+    const outline=a.concat(b.slice(1,-1).reverse());
     const midpoint=center[12], depth=smooth(-.19,.24,midpoint[1]);
-    return {...law,center,outline,depth};
+    const path=showPath?smoothSamples(0,distance,48,r=>{
+      const [x,y]=wetPoint(plan,law,r);return {r,x,y};
+    }):undefined;
+    return {...law,center,outline,depth,path};
   });
-  const sources=streams.map((f,i)=>{
-    const d=INLETS[i], launch=projected(plan,d.angle,d.radius);
+  const gap=streams.map(({angle},i)=>(streams[(i+1)%4].angle-angle+TAU)%TAU);
+  const sources=streams.map(f=>{
     const [x,y]=f.center[14];
-    return {id:"hall-source-"+i,i,launch,x,y,radius:Math.hypot(x,y),lo:f.lo,hi:f.hi,
+    return {id:"hall-source-"+f.i,i:f.i,launch:f.origin,x,y,radius:Math.hypot(x,y),lo:f.lo,hi:f.hi,
       travel:f.head,alpha:f.gain,rear:f.depth<.5};
   });
-  const flowMarks=streams.flatMap(f=>Array.from({length:5},(_,j)=>{
-    const u=fract(p.q*1.99+f.i*.178+j*.184);
+  const flowMarks=streams.flatMap(f=>Array.from({length:6},(_,j)=>{
+    const u=fract(p.q*3.04+f.i*.168+j*.157);
     const t=lerp(f.hi,f.lo,u**1.13);
-    const side=-.61+1.15*seed(f.i*5+j,6);
+    const side=-.62+1.19*seed(f.i*6+j,6);
     const [x,y]=wetPoint(plan,f,t,side);
-    return {id:f.i+"-"+j,fold:f.i,lane:f.i,t,side,cycle:u,x,y};
+    return {id:f.i+"-"+j,mark:j,fold:f.i,lane:f.i,t,side,cycle:u,x,y};
   }));
   return {...plan,gap,streams,flowMarks,sources};
 }
 /* Same native-coordinate contours consumed by Canvas; no seam, shared
    floor coat, outer halo, or scattering is part of the moving ink. */
 export function hallOrbitLayout(options={}){
-  return planOrbit(hallDantianPhases(options),options.room);
+  return planOrbit(hallDantianPhases(options),options.room,true);
 }
-function drawStream(ctx,p,L,f,P,front){
-  const opacity=f.gain*(front?lerp(.49,.96,f.depth):lerp(1,.69,f.depth));
+function drawStream(ctx,p,L,f,P){
+  // All incoming pigment is on the foreground canvas now; retain the
+  // pressure of the previous paired coats without laying a second wash.
+  const opacity=f.gain*lerp(.88,.97,f.depth);
   if(opacity<.012)return;
   const [deep,shade,body,rim,light]=P, dark=color(deep,VOID,.14), silver=color(body,rim,.53);
   const mid=f.hi-f.lo, pick=(q,side=0)=>wetPoint(L,f,lerp(f.lo,f.hi,q),side);
@@ -213,8 +231,8 @@ function drawStream(ctx,p,L,f,P,front){
   // Solid graphite pooling sets the profile. Tapered, notched hems come
   // from the moving position function; shape remains even without glints.
   points(ctx,f.outline);
-  fill(ctx,linear(ctx,...from,...to,[[0,shade,.08],[.13,shade,.61],[.29,dark,.93],
-    [.47,shade,.96],[.63,dark,.97],[.78,body,.84],[.92,shade,.67],[1,body,.17]]),opacity);
+  fill(ctx,linear(ctx,...from,...to,[[0,body,.44],[.11,shade,.87],[.25,dark,.96],
+    [.44,shade,.97],[.64,dark,.98],[.81,body,.90],[.94,shade,.72],[1,body,.21]]),opacity);
   ctx.clip();
   const strip=(lo,hi,l,r)=>pathStrip(ctx,L,f,lerp(f.lo,f.hi,lo),lerp(f.lo,f.hi,hi),l,r);
   // Two uneven pools trade values across the wash. Dim hematite and
@@ -232,17 +250,17 @@ function drawStream(ctx,p,L,f,P,front){
   // current. They vanish inside its clip, never float into the dry space.
   for(const m of L.flowMarks){
     if(m.lane!==f.lane)continue;
-    const end=Math.min(f.hi-.014*mid,m.t+mid*(.075+.13*seed(f.i,m.cycle*9)));
+    const end=Math.min(f.hi-.014*mid,m.t+mid*(.075+.13*seed(f.i,m.mark+9)));
     if(end-m.t<.003)continue;
     const hue=seed(f.i,m.side+7)>.56?silver:body;
     if(pathStrip(ctx,L,f,m.t,end,m.side-.21,m.side+.20,7)){
       const [x,y]=pick(unit((m.t-f.lo)/mid),m.side);
       fill(ctx,linear(ctx,x,y,...wetPoint(L,f,end,m.side),[
         [0,deep,.06],[.19,shade,.60],[.46,hue,.78],[.69,body,.60],[1,deep,0]]),
-        opacity*(.33+.38*Math.sin(PI*m.cycle))*(1-.55*p.dissolve));
+        opacity*(.34+.44*Math.sin(PI*m.cycle))*(.86+.14*p.feed));
     }
   }
-  const grains=front?14:11;
+  const grains=14;
   for(let j=0;j<grains;j++){
     const key=f.i*17+j, r0=.11+.78*seed(key,3);
     const r1=Math.min(.987,r0+.013+.071*seed(key,5)),side=-.96+1.86*seed(key,7);
@@ -276,11 +294,34 @@ function fadeInkAtHallEdge(ctx,room){
   }
   ctx.restore();
 }
-function drawWash(ctx,p,P,front,room){
-  if(p.intake<.008)return;
-  const L=planOrbit(p,room);
-  for(const f of L.streams)drawStream(ctx,p,L,f,P,front);
+function drawWash(ctx,p,P,room,head,heightScale){
+  const L=planOrbit(p,room,false,head,heightScale);
+  for(const f of L.streams)drawStream(ctx,p,L,f,P);
   if(room)fadeInkAtHallEdge(ctx,room);
+}
+function inkFaceAperture(face,x,y,radius){
+  const measured=face&&[face.x,face.y,face.width,face.height].every(Number.isFinite)&&
+    face.width>0&&face.height>0;
+  // Canvas backing-pixel registration is supplied by the mounted actor.
+  // The fallback is a conservative portrait aperture for direct callers.
+  const cx=measured?(face.x+face.width/2-x)/radius:0;
+  const cy=measured?(face.y+face.height/2-y)/radius:-.455;
+  const guard=clamp(5.0/radius,.010,.040);
+  const rw=Math.SQRT2*((measured?face.width/(2*radius):.12)+guard);
+  const rh=Math.SQRT2*((measured?face.height/(2*radius):.15)+guard);
+  return {cx,cy,rw,rh,measured};
+}
+function protectFaceFromInk(ctx,{cx,cy,rw,rh}){
+  // The full padded rect fits inside the solid ellipse; feather only
+  // outside it. The mask erases the incoming ink, never the actor or pearl.
+  const edge=1.245, gx=cx/rw, gy=cy/rh;
+  ctx.save();
+  ctx.scale(rw,rh);
+  ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=1;
+  ctx.fillStyle=radial(ctx,gx,gy,edge,[[0,VOID,1],[1/edge,VOID,1],
+    [.893,VOID,.67],[.957,VOID,.145],[1,VOID,0]]);
+  ctx.fillRect(gx-edge,gy-edge,2*edge,2*edge);
+  ctx.restore();
 }
 
 // Uneven, angular crystal clefts. Stagger their growth and add narrow bright
@@ -436,11 +477,8 @@ function drawPearl(ctx,p,P){
   fill(ctx,flare,l*(.64+.23*p.glint));
 }
 
-/* The orbit reaches upward in screen space, but its upper strands travel
-   behind the performer. Feather the clear window on the cleared front
-   surface only; the matching rear bodies keep the arc continuous outside
-   the sitter. A waist-to-floor fraction keeps the transition above the
-   center animation but below the face, including short portrait views. */
+/* Keep the existing face-height protection for the two-layer release.
+   Intake instead has its own narrowly registered face-only aperture. */
 function sendUpperBandsBehind(ctx,floor){
   const back=-(.273+floor*.075), fade=back+.121;
   ctx.save();
@@ -452,7 +490,7 @@ function sendUpperBandsBehind(ctx,floor){
 }
 
 export function drawHallBreakthroughGraphics(ctx,options={}){
-  const {layer,x,y,radius,frame,realm,targetRealm,floorY}=options;
+  const {layer,x,y,radius,frame,realm,targetRealm,floorY,faceBounds}=options;
   if(!ctx||![x,y,radius,frame].every(Number.isFinite)||radius<=0||frame<=0||frame>=LAST||
     (layer!=="front"&&layer!=="rear"))return;
   const p=hallDantianPhases(options),front=layer==="front",source=palette(realm);
@@ -468,15 +506,21 @@ export function drawHallBreakthroughGraphics(ctx,options={}){
   ctx.save();
   try{
     ctx.translate(x,y);ctx.scale(radius,radius);ctx.globalCompositeOperation="source-over";
-    ctx.save();
-    ctx.scale(1,clamp(.83+floor*.25,.85,1));
-    drawWash(ctx,p,source,front,room);
+    const heightScale=clamp(.83+floor*.25,.85,1);
+    if(front&&p.intake>=.008){
+      const aperture=inkFaceAperture(faceBounds,x,y,radius);
+      ctx.save();ctx.scale(1,heightScale);
+      drawWash(ctx,p,source,room,aperture.measured?aperture:undefined,heightScale);
+      ctx.restore();
+      protectFaceFromInk(ctx,aperture);
+    }
+    ctx.save();ctx.scale(1,heightScale);
     drawWave(ctx,p,source,front);
     drawShards(ctx,p,source,front);
     drawTrailingFilaments(ctx,p,source,front);
     if(front){
       drawFracture(ctx,p,source);drawFlash(ctx,p,source);
-      if(p.surface>.008||p.flow>.008||p.burst>.007||p.fragments>.008||p.crack>.006||p.flash>.004||
+      if(p.burst>.007||p.fragments>.008||p.crack>.006||p.flash>.004||
         (p.majorWon&&p.resolved&&p.tail<.985))sendUpperBandsBehind(ctx,floor);
     }
     ctx.restore();

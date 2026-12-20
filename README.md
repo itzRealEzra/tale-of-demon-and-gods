@@ -24,7 +24,7 @@ The playable journey continues from root selection to the Valley and Inner Hall.
 
 The seated cultivator breathes more subtly while idle and while cultivating. See [Dantian and character motion](docs/VFX-AND-ANIMATION.md#other-animation-systems).
 
-Four separate ink streams start in distant parts of the Inner Hall and pull directly into the Dantian on their final approach. Only major success cracks space, releases an outward shell, and changes the realm. Minor success settles in the same realm; on failure, the Dantian glow fades. See the [breakthrough score](docs/VFX-AND-ANIMATION.md#breakthrough-score).
+Four separate ink streams follow the hand sketch’s tapered curves in front of the cultivator. The upper-left stream bends around the face without breaking, and all four feed the Dantian until the supply runs out. A synchronized intake sound follows the flow. Only major success cracks space, releases an outward shell, and changes the realm. Minor success stays in the same realm; on failure, the Dantian glow fades. See the [breakthrough score](docs/VFX-AND-ANIMATION.md#breakthrough-score).
 
 ## Earlier art builds
 

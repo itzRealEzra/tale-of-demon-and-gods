@@ -778,7 +778,7 @@ let hallPaintKey = "";
 let hallGraphicsModule = null, hallGraphicsLoading = null;
 function warmHallGraphics() {
   if (!hallGraphicsLoading) {
-    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-major-crack-1").then(module => {
+    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-front-stream-3").then(module => {
       hallGraphicsModule = module;
       return module;
     },() => {
@@ -828,14 +828,41 @@ const seatedContact = {
     "unorthodox-female":[599,69,506], "unorthodox-male":[596,69,506]
   }
 };
+// Facial features (hairline through chin, including ears) in the native
+// 576 × 648 seated paintings. Keep separate registrations for fallbacks.
+const seatedFace = {
+  tutorial: {
+    "orthodox-female":[246,127,319,230], "orthodox-male":[249,205,318,280],
+    "unorthodox-female":[254,233,321,314], "unorthodox-male":[254,244,324,315],
+    "demonic-female":[244,183,316,272], "demonic-male":[251,178,320,263]
+  },
+  recast: {
+    "orthodox-female":[247,173,330,276], "orthodox-male":[245,170,333,273],
+    "unorthodox-female":[247,169,330,275], "unorthodox-male":[246,170,326,275],
+    "demonic-female":[248,172,331,276], "demonic-male":[248,151,333,270]
+  },
+  original: {
+    "orthodox-female":[249,156,326,249], "orthodox-male":[247,154,327,255],
+    "unorthodox-female":[248,150,327,251], "unorthodox-male":[247,151,325,247],
+    "demonic-female":[249,166,328,255], "demonic-male":[249,147,329,249]
+  },
+  legacy: {
+    "orthodox-female":[249,109,328,201], "orthodox-male":[248,116,329,213],
+    "unorthodox-female":[248,106,329,203], "unorthodox-male":[247,113,329,210],
+    "demonic-female":[248,109,327,204], "demonic-male":[245,114,329,213]
+  }
+};
 function hallSeatRegistration([x,y],kind,key) {
   const [hem,left,right] = kind === "tutorial" ? TUTORIAL_ACTORS[key].seated.contact : seatedContact[kind][key];
+  const [faceLeft,faceTop,faceRight,faceBottom] = seatedFace[kind][key];
   // Fit the effect buffer between the abdomen and the stage boundary.
   const floorSpan = 2 * (150/768 + .8*(612-y)/576);
   return {
     "--dantian-x": 100*x/576 + "%", "--dantian-y": 100*y/648 + "%", "--wave-room": floorSpan,
     "--hall-hem": 100*hem/648 + "%", "--hall-contact-x": 100*(left+right)/1152 + "%",
-    "--hall-contact-width": 100*(right-left+20)/576 + "%"
+    "--hall-contact-width": 100*(right-left+20)/576 + "%",
+    "--hall-face-left": 100*faceLeft/576 + "%", "--hall-face-top": 100*faceTop/648 + "%",
+    "--hall-face-right": 100*faceRight/576 + "%", "--hall-face-bottom": 100*faceBottom/648 + "%"
   };
 }
 function prepareHallWindowRain() {
@@ -1062,13 +1089,13 @@ function revealHallOutcome(fx, leaving = false) {
 
 // Paint captions and room lighting only on a dramatic beat. They never enter
 // the live region, select a realm, or charge qi. The real outcome is announced once.
-const sharedBeats = { gather:"Qi gathers outside", pressure:"Qi spirals inward", release:"At the threshold" };
+const sharedBeats = { gather:"Qi gathers outside", pressure:"Qi streams inward", release:"At the threshold" };
 function setHallCinema(fx,t) {
   const score=fx.timing;
   const phase=breakthroughPhase(t), known=t>=score.revealAt;
   const kind=known ? score.kind : score.major ? "major" : "minor";
   const displayOutcome=hallGraphicsModule.hallGraphicOutcomeVisible(t,score);
-  if (!fx.soundStarted) { fx.soundStarted=true; gameAudio?.cue("breakStart",fx.event); }
+  fx.paintedAtLeastOnce = true;
   const {view,caption}=fx;
   if (!view || !caption) return;
   if (fx.lastPhase===phase && fx.known===known && fx.displayOutcome===displayOutcome) return;
@@ -1096,6 +1123,7 @@ function setHallCinema(fx,t) {
   }
 }
 function clearHallCinema(fx) {
+  gameAudio?.stopHallIntake();
   if (!fx.view) return;
   delete fx.view.dataset.cinema; delete fx.view.dataset.phase;
   fx.view.style.removeProperty("--cinema-from"); fx.view.style.removeProperty("--cinema-to");
@@ -1117,7 +1145,7 @@ function finishHallFx(fx, leaving = false) {
   fx.owner.finish(fx.event.id);
   if (!leaving && fx.owner === cultivation && state.screen === "cultivation") {
     syncStoneHall(fx.view);
-    if (fx.soundStarted || fx.event.kind!=="major" || !fx.event.success) {
+    if (fx.paintedAtLeastOnce || fx.event.kind!=="major" || !fx.event.success) {
       gameAudio?.cue(fx.event.success ? "breakFinish" : "breakFail",fx.event);
     }
     syncHallPanel(true);
@@ -1135,6 +1163,7 @@ function stepHallFx(fx, now) {
       if (!fx.graphics.paint(t)) { finishHallFx(fx); return; }
       fx.view.dataset.paintedRite = "graphics";
     } catch { finishHallFx(fx); return; }
+    if (fx.trustedInput) gameAudio?.hallIntake(fx.event,hallGraphicsModule.hallGraphicIntakeLevel(t,fx.timing));
     setHallCinema(fx,t);
     if (fx.displayOutcome) revealHallOutcome(fx);
   }
@@ -1196,7 +1225,7 @@ function beginCultivating() {
   announce("Cultivation begun. Qi will continue to gather throughout this session.");
 }
 
-function attemptBreakthrough() {
+function attemptBreakthrough(trustedInput=false) {
   if (state.screen !== "cultivation" || !cultivation || hallFx) return;
   const before = cultivation.snapshot();
   const event = cultivation.attempt();
@@ -1215,7 +1244,7 @@ function attemptBreakthrough() {
   if (!reducedMotion.matches && caption) {
     const fx = hallFx = {owner:cultivation,event,before,outcome,ledgerOutcome,revealed:false,view,caption,
       kicker:caption.querySelector(".breakthrough-kicker"),beat:caption.querySelector(".breakthrough-beat"),
-      timing:breakthroughTiming(options),frame:null};
+      timing:breakthroughTiming(options),frame:null,trustedInput};
     announce("Gathering qi.");
     if (hallGraphicsModule) startHallGraphics(fx,hallGraphicsModule);
     else {
@@ -1290,7 +1319,7 @@ function openWelcome() {
   syncGameOrientation();
   // Sound attaches only after the loading controls are gone. Their Retry
   // and Continue gestures must never unlock a game AudioContext or player.
-  void import("./game-audio.js?v=soundscape-3").then(module=>{
+  void import("./game-audio.js?v=soundscape-3-hall-straight-stream-1").then(module=>{
     gameAudio=module.gameAudio;
     audioUnavailable=!gameAudio.supported;
     gameAudio.observe(syncSoundControl);
@@ -1337,7 +1366,7 @@ function startWelcomeBoot() {
           await entry.ready;
           return !entry.failed;
         }})),
-        ...["./game-audio.js?v=soundscape-3","./media-audio.js?v=soundscape-2"].map(url=>({id:url,load:signal=>loadBootBytes(url,signal)}))
+        ...["./game-audio.js?v=soundscape-3-hall-straight-stream-1","./media-audio.js?v=soundscape-2"].map(url=>({id:url,load:signal=>loadBootBytes(url,signal)}))
       ];
       const fontJobs = [
         ["400 36px \"Ma Shan Zheng\"","ma-shan-zheng-latin"],
@@ -1844,7 +1873,7 @@ document.addEventListener("click", (event) => {
       beginCultivating();
       break;
     case "breakthrough":
-      if (event.detail <= 1) attemptBreakthrough();
+      if (event.detail <= 1) attemptBreakthrough(event.isTrusted);
       break;
 
     case "back-valley":
@@ -1933,6 +1962,7 @@ app.addEventListener("touchend", event => {
   hold.target.focus({preventScroll:true});
   // Only the originating physical tap can authorize this ritual sound.
   if (hold.target.dataset.action === "reroll") beginRoll(event.isTrusted);
+  else if (hold.target.dataset.action === "breakthrough") attemptBreakthrough(event.isTrusted);
   else hold.target.click();
 }, { passive: false });
 
