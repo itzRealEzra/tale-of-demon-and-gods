@@ -486,7 +486,7 @@ test("four fixed blade-shaped curves paint unbroken inward streams until their s
     if(pair)assert.equal(actualPaint(pair[0]).length,0,
       `the rear canvas never paints any intake ink while the four streams move (F${frame})`);
     const body=pair?paintBeforePearl(pair).filter(r=>r.alpha>.025).map(prepareRegion):[];
-    const depthScale=pair?.[0].find(([op,x,y])=>op==="scale"&&x===1&&y>0&&y<=1)?.[2]??1;
+    const depthScale=pair?.[1].find(([op,x,y])=>op==="scale"&&x===1&&y>0&&y<=1)?.[2]??1;
     for(const track of plan.streams){
       const points=track.center,r=Math.hypot(...points.at(-1));
       let prev=identity.get(track.i);
@@ -764,9 +764,14 @@ test("the paired mounted surfaces follow the real live Dantian and clear on tear
       assert.equal(item.dataset.hallGraphicPromoted,String(promoted));
       assert.equal(item.dataset.hallGraphicRevealed,String(t >= scores[0].revealAt));
       assert.ok(item.canvas.width*item.canvas.height<=520000);
-      assert.ok(item.operations.some(([op,x,z])=>op==="translate" &&
-        Math.abs(x-(201-rect.left)*item.canvas.width/rect.width)<1e-8 &&
-        Math.abs(z-(y-rect.top)*item.canvas.height/rect.height)<1e-8));
+      if(paints(item.operations)){
+        assert.ok(item.operations.some(([op,x,z])=>op==="translate" &&
+          Math.abs(x-(201-rect.left)*item.canvas.width/rect.width)<1e-8 &&
+          Math.abs(z-(y-rect.top)*item.canvas.height/rect.height)<1e-8));
+      } else {
+        assert.equal(item.operations.some(([op])=>op==="translate"),false,
+          "an idle layer still reports the sample without entering the painter");
+      }
       assert.equal(item.ctx.stateDepth,0);
     }
     // The stationary pearl halo is painted after the release itself. Its
@@ -809,6 +814,157 @@ test("the paired mounted surfaces follow the real live Dantian and clear on tear
   }
   next.destroy();
   assert.equal(styleValues.has("visibility"),false,"do not leave a new inline override if the resting pearl had none before");
+});
+
+test("the near-waist vortex adds one same-handed bend without moving the four remote sources",()=>{
+  const streams=hallOrbitLayout({frame:93,revealFrame:GATE,kind:"major",revealed:false}).streams;
+  assert.equal(streams.length,4);
+  for(const stream of streams){
+    const {path,distance,angle,sweep,rake}=stream;
+    const baseAt=r=>{
+      const t=1-r/distance, eased=t*t*(3-2*t);
+      return angle+sweep*(eased+rake*eased*(1-eased));
+    };
+    const extra=({r,x,y})=>angularTravel([Math.cos(baseAt(r)),Math.sin(baseAt(r))],[x,y]);
+    const remote=path.filter(p=>p.r>=.460);
+    assert.ok(remote.length>20&&remote.every(p=>Math.abs(extra(p))<1e-9),
+      "the true remote brush hooks and initial registration stay fixed");
+    const inward=path.filter(p=>p.r>=.06&&p.r<.460).reverse();
+    const extraTurn=inward.map(extra);
+    assert.ok(extraTurn.at(-1)-extraTurn[0]>.55&&extraTurn.at(-1)<.66,
+      "the visible end curves clockwise into the pearl at close range");
+    assert.ok(extraTurn.slice(1).every((a,i)=>a>=extraTurn[i]-1e-9&&a-extraTurn[i]<.13),
+      "the inner swirl grows smoothly; all four shapes keep their own fixed channels");
+  }
+});
+
+test("the celestial engraving follows the crack and holds a local realm afterglow only on major victory",()=>{
+  const t=timeline("major");
+  const crack=first(t,p=>p.crack>.1), seal=first(t,p=>p.seal>.1), ring=first(t,p=>p.burst>.1);
+  assert.ok(crack<seal&&seal<ring,"the seal does not reveal the result early or replace the crack or expanding shockwave");
+  assert.ok(t.slice(crack,seal).every(p=>p.afterglow===0));
+  const engraved=both(seal+3,"major",true,"mortal","refinement");
+  const groups=engraved.map(trace=>actualPaint(trace).filter(group=>
+    group.contours.length>=4&&group.contours.some(path=>path.length>=9)));
+  assert.ok(groups.every(layer=>layer.length>=3),"both halves paint multi-petal, shaped decorative geometry");
+  for(const p of timeline("minor").concat(timeline("failure"))){
+    assert.equal(p.seal,0);assert.equal(p.afterglow,0);
+  }
+  const hold=t.map((p,frame)=>({p,frame})).filter(({p})=>p.afterglow>.85);
+  assert.ok(hold.length>=5&&hold.every(({p})=>p.promoted),"calm glow holds with the late result, rather than flashing");
+  const local=snapshot("front",hold[1].frame,"major",true)
+    .find(([op,bound,stops])=>op==="createRadialGradient"&&bound[5]>.1&&bound[5]<.18&&
+      stops.some(([,c])=>/rgba[(](?:75,151,98|151,210,138|219,245,190),/.test(c)));
+  assert.ok(local,"the destination green settles at the waist, not across the screen");
+});
+
+test("the engraved geometry builds once with Path2D and otherwise replays without it",()=>{
+  const old=globalThis.Path2D, all=[];
+  class ProbePath {
+    constructor(){this.commands=[];all.push(this);}
+  }
+  for(const op of ["moveTo","lineTo","bezierCurveTo","closePath"]){
+    ProbePath.prototype[op]=function(...args){this.commands.push([op,...args]);};
+  }
+  try{
+    const snapshotFrame=GATE+17;
+    const fallback=snapshot("front",snapshotFrame,"major",true);
+    globalThis.Path2D=ProbePath;
+    const a=snapshot("front",snapshotFrame,"major",true);
+    const b=snapshot("rear",snapshotFrame+1,"major",true);
+    assert.equal(all.length,8,"four bounded path groups per half, none rebuilt per frame");
+    for(const trace of [a,b]){
+      const paths=trace.filter(([kind,what])=>kind==="fill"&&what instanceof ProbePath).map(([,path])=>path);
+      assert.equal(paths.length,4);
+      assert.ok(paths.every(path=>all.includes(path)&&path.commands.length>12));
+    }
+    const frontPaths=a.filter(([kind,what])=>kind==="fill"&&what instanceof ProbePath).map(([,p])=>p.commands);
+    for(const commands of frontPaths){
+      assert.ok(fallback.some((_,i)=>JSON.stringify(fallback.slice(i,i+commands.length))===JSON.stringify(commands)),
+        "native Path2D is the same set of drawing commands, not an alternate illustration");
+    }
+  } finally {
+    if(old===undefined)delete globalThis.Path2D;
+    else globalThis.Path2D=old;
+  }
+});
+
+test("quantized painting keeps empty rear surfaces off the raster path and clears the prior final pixels once",()=>{
+  const rect={width:390,height:844,left:0,top:0};
+  const stage=()=>{
+    let reads=0;const canvas={width:480,height:720,getBoundingClientRect(){reads++;return rect;}};
+    const {ctx,operations}=tracedContext(canvas);canvas.getContext=()=>ctx;
+    return {canvas,ctx,operations,rectReads:()=>reads,hidden:true,dataset:{},querySelector:()=>canvas};
+  };
+  const rear=stage(), front=stage();
+  const origin={ownerDocument:{defaultView:{devicePixelRatio:3,getComputedStyle:()=>({getPropertyValue:()=>"94%"})}},
+    closest:()=>({getBoundingClientRect:()=>({top:330,left:50,width:280,height:310})}),
+    getBoundingClientRect:()=>({left:195,top:560})};
+  const score=scores[0], effect=mountHallGraphics(rear,front,origin,score);
+  let rearEmpty=0, rearWarm=0;
+  for(let i=0;i<=LAST;i++){
+    rear.operations.length=0;
+    assert.equal(effect.paint(i/LAST),true);
+    assert.equal(rear.dataset.hallGraphicFrame,front.dataset.hallGraphicFrame);
+    if(i/LAST<score.revealAt){
+      assert.ok(!paints(rear.operations),"there is never a rear brush now or at any earlier point");
+      rearEmpty+=rear.operations.filter(([op])=>op==="clearRect").length;
+    }else if(paints(rear.operations))rearWarm++;
+  }
+  assert.equal(rearEmpty,1,"first clear removes any prior stale bitmap; no per-slot blank fills");
+  assert.ok(rearWarm>20&&rearWarm<45);
+  assert.equal(rear.rectReads(),rearWarm,"native rear bounds are measured only on drawable samples");
+  for(const stage of [front,rear]){
+    stage.operations.length=0;
+    effect.paint(1);effect.paint(1);
+    assert.ok(!stage.operations.some(([op])=>op==="clearRect"),"a blank slot remains a no-op after the final clear");
+  }
+  effect.destroy();
+});
+
+test("the scene alone dims on the active score, leaves the isolated waist lit and restores on teardown",()=>{
+  const read=path=>readFileSync(new URL("../public/"+path,import.meta.url),"utf8");
+  const panelSource=read("app.js"), index=read("index.html"), css=read("ink-hall.css");
+  const room=panelSource.match(/<div class="hall-stage">([\s\S]*?)<section class="hall-practice"/)?.[1]??"";
+  assert.match(room,/<div class="hall-origin"[\s\S]*?<div class="hall-rite-dim" aria-hidden="true"><\/div>\s*<div class="breakthrough-atmosphere" data-hall-vfx-layer="front"/);
+  const rules=css.match(/\.cultivation-view \.hall-rite-dim\s*\{([^}]+)/)?.[1]??"";
+  assert.match(rules,/position:\s*absolute;\s*inset:\s*0;\s*z-index:\s*1;/);
+  assert.match(rules,/opacity:\s*0;/);
+  assert.match(rules,/pointer-events:\s*none;/);
+  assert.doesNotMatch(rules,/filter|animation|transition/);
+  assert.match(css,/\.hall-practice\s*\{\s*z-index:\s*2/);
+  assert.match(css,/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.hall-rite-dim[^}]*display:\s*none/);
+  assert.match(index,/ink-hall\.css\?v=[^"]*hall-divine-polish-1/);
+
+  const expected=timeline("major"), misses=timeline("failure");
+  for(let i=0;i<GATE;i++)assert.equal(expected[i].dim,misses[i].dim,"no visual verdict from the room before reality");
+  const dark=expected.findIndex(p=>p.dim>.67&&p.absorbed&&p.glow>.5&&!p.intake);
+  assert.ok(dark>0&&dark<GATE,"there is a sampled moment with a dark Hall and isolated lit Dantian");
+  assert.equal(expected[dark].crack,0);
+  assert.ok(expected.find(p=>p.crack>.8).dim>.66,"the fracture happens while the room is dark");
+  assert.equal(expected.at(-1).dim,0);
+
+  const rect={width:390,height:844,top:0,left:0};
+  const stage=()=>{
+    const canvas={width:480,height:720,getBoundingClientRect:()=>rect};
+    canvas.getContext=()=>ctx;
+    const {ctx}=tracedContext(canvas);
+    return {canvas,hidden:true,dataset:{},querySelector:()=>canvas};
+  };
+  const front=stage(),rear=stage(), changes=[];
+  let lit=null;
+  front.previousElementSibling={matches:s=>s===".hall-rite-dim",style:{
+    set opacity(value){lit=Number(value);changes.push(lit);},
+    removeProperty(key){assert.equal(key,"opacity");lit=null;}
+  }};
+  const pin={ownerDocument:{defaultView:{devicePixelRatio:3,getComputedStyle:()=>({getPropertyValue:()=>"96%"})}},
+    getBoundingClientRect:()=>({left:195,top:560}),
+    closest:()=>({getBoundingClientRect:()=>({left:64,top:340,width:255,height:280})})};
+  const score=scores[0], graphic=mountHallGraphics(rear,front,pin,score);
+  graphic.paint(0);graphic.paint(0);graphic.paint(dark/LAST);
+  assert.ok(lit>.67&&changes.length===2,"one shade write per distinct quantized level");
+  graphic.paint(.98);assert.ok(lit<.17,"room light returns as the promoted pearl calms");
+  graphic.paint(dark/LAST);graphic.destroy();assert.equal(lit,null,"leave during darkness restores original scene");
 });
 
 test("the mounted face aperture follows live actor registration and backing-pixel resize",()=>{
@@ -891,9 +1047,9 @@ test("the foreground intake paints above the actor without intercepting the Hall
 
 test("production Hall does not instantiate an old sprite-backed performer or alter Root timing", () => {
   const read = path => readFileSync(new URL("../public/"+path,import.meta.url),"utf8");
-  assert.match(read("index.html"),/app\.js\?v=[^"]*hall-front-stream-3/);
-  assert.match(read("app.js"),/hall-graphics-ritual\.js\?v=hall-front-stream-3/);
-  assert.match(read("hall-graphics-ritual.js"),/hall-breakthrough-graphics\.js\?v=hall-front-stream-3/);
+  assert.match(read("index.html"),/app\.js\?v=[^"]*hall-divine-polish-1/);
+  assert.match(read("app.js"),/hall-graphics-ritual\.js\?v=hall-divine-polish-1/);
+  assert.match(read("hall-graphics-ritual.js"),/hall-breakthrough-graphics\.js\?v=hall-divine-polish-1/);
   assert.doesNotMatch(read("app.js"),/hall-atmosphere\.js|warmInk\("breakthrough"\)|newInkPlayback\(breakthroughTiming|hall-breakthrough-grades/);
   assert.match(read("app.js"),/attempt\.playback\s*=\s*newInkPlayback\(\{\s*\.\.\.attempt\.timing/);
   assert.doesNotMatch(read("hall-breakthrough-graphics.js")+read("hall-graphics-ritual.js"),/drawImage|new Image|new OffscreenCanvas|fetch\(/);

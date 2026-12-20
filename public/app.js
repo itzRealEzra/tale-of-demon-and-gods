@@ -751,7 +751,7 @@ let hallPaintKey = "";
 let hallGraphicsModule = null, hallGraphicsLoading = null;
 function warmHallGraphics() {
   if (!hallGraphicsLoading) {
-    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-front-stream-3").then(module => {
+    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-divine-polish-1").then(module => {
       hallGraphicsModule = module;
       return module;
     },() => {
@@ -894,6 +894,7 @@ function renderCultivation() {
           </div>
         </div>
       </div>
+      <div class="hall-rite-dim" aria-hidden="true"></div>
       <div class="breakthrough-atmosphere" data-hall-vfx-layer="front" aria-hidden="true" hidden><canvas width="480" height="720"></canvas></div>
       <section class="hall-practice" aria-labelledby="hall-realm">
         <h2 id="hall-realm" tabindex="-1"></h2>

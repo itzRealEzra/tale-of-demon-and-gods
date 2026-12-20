@@ -471,6 +471,16 @@
 }
 /* The near wash follows the equal-z Hall stage in DOM paint order; the
    caption, controls and ledger retain their existing higher stacking. */
+/* Composited above the room and seated actor, but below foreground ink,
+   the waist pearl, and every Hall control. Opacity is sampled by the rite. */
+.cultivation-view .hall-rite-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #111114;
+  opacity: 0;
+  pointer-events: none;
+}
 .cultivation-view .breakthrough-atmosphere[data-hall-vfx-layer="front"]:not([hidden]) { z-index: 1; }
 .cultivation-view .breakthrough-atmosphere canvas {
   display: block;
@@ -481,5 +491,5 @@
 .cultivation-view .hall-practice { z-index: 2; }
 .cultivation-view[data-painted-rite] .hall-vfx { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .cultivation-view .breakthrough-atmosphere:not([hidden]) { display: none; }
+  .cultivation-view :is(.hall-rite-dim,.breakthrough-atmosphere:not([hidden])) { display: none; }
 }

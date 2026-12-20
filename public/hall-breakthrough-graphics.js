@@ -3,6 +3,7 @@
 export const HALL_GRAPHIC_FRAMES = 192;
 const LAST = HALL_GRAPHIC_FRAMES - 1, PI = Math.PI, TAU = PI * 2;
 const FIRST_CONTACT = .512, INK_SPENT = .944;
+const VORTEX_EDGE=.460, VORTEX_THROAT=.105, VORTEX_SWEEP=.635;
 const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
 const unit = v => clamp(v,0,1);
 const lerp = (a,b,t) => a+(b-a)*t;
@@ -104,6 +105,11 @@ export function hallDantianPhases({frame=0,revealFrame=149,revealed,kind="major"
     burst:majorWon&&alive?smooth(.30,.43,t)*(1-smooth(.53,.91,t)):0,
     spread:majorWon?out((t-.28)/.64):0,
     fragments:majorWon&&alive?smooth(.15,.25,t)*(1-smooth(.56,.96,t)):0,
+    seal:majorWon&&alive?smooth(.135,.29,t)*(1-smooth(.71,.985,t)):0,
+    afterglow:majorWon&&alive?smooth(.66,.76,t)*(1-smooth(.88,1,t)):0,
+    // The room falls away while the ink is swallowed, then returns after
+    // the decision. There is no branch hint before the real outcome gate.
+    dim:alive?.68*(release?1-smooth(majorWon?.27:.10,majorWon?.83:.62,t):smooth(.53,.951,q)):0,
     resolved:majorWon?t>=.66:minorWon&&t>=.19,
     promoted:majorWon&&t>=.66
   };
@@ -129,7 +135,11 @@ function farOrigin(L,source){
 }
 function pathBearing(f,r){
   const t=1-unit(r/f.distance), eased=t*t*(3-2*t);
-  return f.angle+f.sweep*(eased+f.rake*eased*(1-eased));
+  // The four remote trajectories keep their prior launch and receive the
+  // same clockwise steering only once inside the near-waist pocket. Each
+  // still has its own dry channel and feeds the same fixed pearl.
+  const vortex=VORTEX_SWEEP*(1-smooth(VORTEX_THROAT,VORTEX_EDGE,r));
+  return f.angle+f.sweep*(eased+f.rake*eased*(1-eased))+vortex;
 }
 function inkFaceShift(L,f,r,angle){
   // Shift the whole cross-section of the upper-left path, not its tips
@@ -159,7 +169,8 @@ function wetPoint(L,f,r,side=0){
   const edge=.102*Math.sin(u*18.4+f.i*1.5-L.q*6.8)+.058*Math.sin(u*43.2-f.i);
   const heel=.56+.44*smooth(.065,.41,r);
   const belly=.72+.28*smooth(.19,.70,u);
-  const body=Math.min(.230,f.width*grain*pressure*heel*belly/Math.max(r,.012));
+  const throat=1-smooth(VORTEX_THROAT,VORTEX_EDGE,r);
+  const body=Math.min(lerp(.230,.174,throat),f.width*grain*pressure*heel*belly/Math.max(r,.012));
   const offset=clamp(shape*body*side*(1+(.135+edge)*side),-.27,.27);
   return [Math.cos(angle+offset)*r-bend,Math.sin(angle+offset)*r];
 }
@@ -441,17 +452,95 @@ function drawShards(ctx,p,P,front){
     }
   }
 }
-function drawTrailingFilaments(ctx,p,P,front){
-  if(!p.majorWon||!p.resolved||p.tail>.985)return;
-  const [deep,,body,rim,light]=P;
-  const phase=front?.10:PI+.10;
-  const strength=smooth(.64,.77,p.tail)*(1-smooth(.80,.986,p.tail));
-  for(let i=0;i<3;i++){
-    const a=phase+i*1.02, r=.76+i*.063+.025*p.spread;
-    const b=a+.82+.16*seed(i,6),w=(.008+.006*(i%2))*(1-p.tail*.54);
-    orbitBand(ctx,a,b,r,w,.42,-.12,.011);
-    fill(ctx,linear(ctx,-r,0,r,0,[[0,deep,0],[.23,body,.64],[.49,rim,.91],[.62,light,.95],[.86,rim,.54],[1,deep,0]]),strength*(front?.52:.34));
+// A thin celestial engraving, drawn in the plane of the floor only after
+// the fracture starts. Its eight fixed petal wedges and metal relief are
+// original paths, not glyph textures or another loop of incoming ink.
+const sealGeometry=(()=>{
+  const halves=[];
+  for(const front of [false,true]){
+    const azimuth=front?0:PI, petal=[], inset=[], gild=[], etch=[];
+    const at=(a,r)=>ellipse(a,r,.415,-.085);
+    const point=(commands,operation,p)=>commands.push([operation,...p]);
+    function ribbon(list,a,b,r,w){
+      // Build static smooth Bézier contours once, reused under the current
+      // seat transform. The tapered gaps remain visible at portrait scale.
+      const commands=list;
+      const collect={
+        beginPath(){},
+        moveTo:(...p)=>commands.push(["moveTo",...p]),
+        lineTo:(...p)=>commands.push(["lineTo",...p]),
+        bezierCurveTo:(...p)=>commands.push(["bezierCurveTo",...p]),
+        closePath:()=>commands.push(["closePath"])
+      };
+      orbitBand(collect,a,b,r,w,.415,-.085,0);
+    }
+    for(let i=0;i<4;i++){
+      const a=azimuth+(i+.5)*PI/4;
+      ribbon(etch,a-.36,a+.36,.522,.012);
+      ribbon(etch,a-.28,a+.28,.346,.010);
+      ribbon(inset,a-.31,a+.31,.485,.027);
+      point(petal,"moveTo",at(a,.401));
+      petal.push(["bezierCurveTo",...at(a-.23,.426),...at(a-.13,.541),...at(a,.620)]);
+      petal.push(["bezierCurveTo",...at(a+.065,.556),...at(a+.218,.460),...at(a,.401)],["closePath"]);
+      point(gild,"moveTo",at(a,.455));
+      gild.push(["bezierCurveTo",...at(a-.098,.491),...at(a-.052,.548),...at(a,.586)]);
+      gild.push(["bezierCurveTo",...at(a+.051,.532),...at(a+.076,.492),...at(a,.455)],["closePath"]);
+      const gap=a+PI/8;
+      point(gild,"moveTo",at(gap-.019,.488));point(gild,"lineTo",at(gap,.522));
+      point(gild,"lineTo",at(gap+.019,.488));point(gild,"lineTo",at(gap,.453));gild.push(["closePath"]);
+    }
+    halves.push([etch,petal,inset,gild]);
   }
+  return halves;
+})();
+let sealPaths;
+function fillEngraving(ctx,half,pass,paint,alpha){
+  if(alpha<.006)return;
+  const parts=sealGeometry[half][pass];
+  // Path2D is only a cached representation of the same vector commands.
+  // Keep the direct Canvas2D path for renderers without Path2D.
+  if(typeof globalThis.Path2D==="function"){
+    sealPaths??=sealGeometry.map(list=>list.map(commands=>{
+      const path=new Path2D();
+      for(const [op,...args] of commands)path[op](...args);
+      return path;
+    }));
+    ctx.fillStyle=paint;ctx.globalAlpha=unit(alpha);ctx.fill(sealPaths[half][pass]);
+  }else{
+    ctx.beginPath();
+    for(const [op,...args] of parts)ctx[op](...args);
+    fill(ctx,paint,alpha);
+  }
+}
+function drawCelestialSeal(ctx,p,P,front){
+  if(p.seal<.007)return;
+  const [deep,shade,body,rim,light]=P, half=front?1:0;
+  const alpha=p.seal*(front?.88:.86);
+  const form=lerp(.66,1,smooth(.135,.51,p.tail));
+  ctx.save();ctx.translate(0,.071);ctx.scale(form,form);
+  fillEngraving(ctx,half,0,rgba(color(rim,IVORY,.20)),alpha*.72);
+  fillEngraving(ctx,half,1,rgba(shade),alpha*.90);
+  fillEngraving(ctx,half,2,linear(ctx,-.54,-.17,.54,.17,[[0,body,.58],[.23,rim,.88],
+    [.46,light,1],[.67,IVORY,.86],[.85,rim,.87],[1,body,.60]]),alpha);
+  fillEngraving(ctx,half,3,rgba(color(GILT,IVORY,.36)),alpha*.88);
+  ctx.restore();
+}
+
+function drawCalmAfterglow(ctx,p,P){
+  if(p.afterglow<.006)return;
+  const [deep,,body,rim,light]=P;
+  const r=.130+smooth(.70,1,p.tail)*.048;
+  ctx.save();ctx.scale(1,.61);
+  circle(ctx,0,0,r);
+  fill(ctx,radial(ctx,0,0,r,[[0,light,.31],[.31,rim,.33],[.60,body,.16],[1,deep,0]]),p.afterglow*.77);
+  ctx.restore();
+}
+
+// Even on the success beat a layer can be genuinely empty. The adapter
+// uses exactly these gates to avoid raster work until a layer has paint.
+export function hallGraphicsLayerActive(p,front){
+  const ring=p.seal>=.007||p.burst>=.007||p.fragments>=.008;
+  return ring||front&&(p.intake>=.008||p.glow>=.007||p.crack>=.006||p.flash>=.004||p.afterglow>=.006);
 }
 
 function drawPearl(ctx,p,P){
@@ -493,7 +582,8 @@ export function drawHallBreakthroughGraphics(ctx,options={}){
   const {layer,x,y,radius,frame,realm,targetRealm,floorY,faceBounds}=options;
   if(!ctx||![x,y,radius,frame].every(Number.isFinite)||radius<=0||frame<=0||frame>=LAST||
     (layer!=="front"&&layer!=="rear"))return;
-  const p=hallDantianPhases(options),front=layer==="front",source=palette(realm);
+  const p=options.phases??hallDantianPhases(options),front=layer==="front",source=palette(realm);
+  if(!hallGraphicsLayerActive(p,front))return;
   // The painted pearl stays exactly at the waist; only the outer ornament
   // is limited relative to floor contact. Never move the origin to fit art.
   const floor=Number.isFinite(floorY)?clamp((floorY-y)/radius,.23,.83):.48;
@@ -515,15 +605,22 @@ export function drawHallBreakthroughGraphics(ctx,options={}){
       protectFaceFromInk(ctx,aperture);
     }
     ctx.save();ctx.scale(1,heightScale);
+    // The fracture reads ahead of this seal; the fast outer shell overtakes
+    // its etched petals while the quieter central shape remains behind.
+    drawCelestialSeal(ctx,p,source,front);
     drawWave(ctx,p,source,front);
     drawShards(ctx,p,source,front);
-    drawTrailingFilaments(ctx,p,source,front);
     if(front){
       drawFracture(ctx,p,source);drawFlash(ctx,p,source);
-      if(p.burst>.007||p.fragments>.008||p.crack>.006||p.flash>.004||
-        (p.majorWon&&p.resolved&&p.tail<.985))sendUpperBandsBehind(ctx,floor);
+      if(p.burst>=.007||p.fragments>=.008||p.crack>=.006||p.flash>=.004||p.seal>=.007)
+        sendUpperBandsBehind(ctx,floor);
     }
     ctx.restore();
-    if(front)drawPearl(ctx,p,pearl);
+    if(front){
+      if(p.majorWon&&(p.burst>=.007||p.fragments>=.008||p.crack>=.006||p.flash>=.004||p.seal>=.007))
+        protectFaceFromInk(ctx,inkFaceAperture(faceBounds,x,y,radius));
+      drawCalmAfterglow(ctx,p,pearl);
+      drawPearl(ctx,p,pearl);
+    }
   }finally{ctx.restore();}
 }
