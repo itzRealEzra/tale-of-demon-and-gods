@@ -72,6 +72,18 @@ const state = {
 
 const app = document.querySelector("#game");
 const announcer = document.querySelector("#announcer");
+// The tap fallback and screen transitions intentionally move focus. Keep
+// that focus for navigation, but don't carry a keyboard ring over a tap.
+const gameDocument = document.documentElement;
+function markPointerInput(event) {
+  if (event.isTrusted && event.target.closest?.("#game")) gameDocument.dataset.gameInput = "pointer";
+}
+document.addEventListener("pointerdown", markPointerInput, {capture:true, passive:true});
+document.addEventListener("touchstart", markPointerInput, {capture:true, passive:true});
+document.addEventListener("keydown", event => {
+  if (event.isTrusted && !["Shift","Control","Alt","Meta"].includes(event.key)) delete gameDocument.dataset.gameInput;
+}, true);
+
 function isAppleMobile() {
   const { userAgent, platform, maxTouchPoints } = navigator;
   // iPadOS can report a desktop Mac user agent. A multi-touch Mac report
@@ -833,7 +845,7 @@ let hallPaintKey = "";
 let hallGraphicsModule = null, hallGraphicsLoading = null;
 function warmHallGraphics() {
   if (!hallGraphicsLoading) {
-    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-graphics-2").then(module => {
+    hallGraphicsLoading = import("./hall-graphics-ritual.js?v=hall-dantian-1").then(module => {
       hallGraphicsModule = module;
       return module;
     },() => {
@@ -1118,27 +1130,28 @@ function revealHallOutcome(fx, leaving = false) {
 
 // Paint captions and room lighting only on a dramatic beat. They never enter
 // the live region, select a realm, or charge qi. The real outcome is announced once.
-const sharedBeats = { gather:"Qi draws inward", pressure:"The sanctuary closes in", release:"At the threshold" };
+const sharedBeats = { gather:"The Dantian stirs", pressure:"Qi rushes inward", release:"At the threshold" };
 function setHallCinema(fx,t) {
   const score=fx.timing;
   const phase=breakthroughPhase(t), known=t>=score.revealAt;
   const kind=known ? score.kind : score.major ? "major" : "minor";
+  const displayOutcome=hallGraphicsModule.hallGraphicOutcomeVisible(t,score);
   if (!fx.soundStarted) { fx.soundStarted=true; gameAudio?.cue("breakStart",fx.event); }
   const {view,caption}=fx;
   if (!view || !caption) return;
-  if (fx.lastPhase===phase && fx.known===known) return;
-  fx.lastPhase=phase; fx.known=known;
+  if (fx.lastPhase===phase && fx.known===known && fx.displayOutcome===displayOutcome) return;
+  fx.lastPhase=phase; fx.known=known; fx.displayOutcome=displayOutcome;
   const colors=globalThis.BreakthroughPalettes?.transition(score.fromRealm,score.toRealm,score.kind,score.success);
   if (colors) {
     const setColor=(key,tone)=>view.style.setProperty(key,tone.split(",").join(" "));
     setColor("--cinema-from",colors.source.body);
-    setColor("--cinema-to",known ? colors.target.light : colors.source.light);
+    setColor("--cinema-to",displayOutcome ? colors.target.light : colors.source.light);
   }
   view.dataset.cinema=kind;
   view.dataset.phase=phase;
   syncPaintedActor();
   caption.hidden=false;
-  if (known && fx.event.success && fx.event.kind === "major") {
+  if (displayOutcome && fx.event.success && fx.event.kind === "major") {
     caption.dataset.outcome = "realm-advanced";
     fx.kicker.textContent = "Realm Advanced";
     fx.beat.textContent = fx.event.to;
@@ -1146,8 +1159,8 @@ function setHallCinema(fx,t) {
     delete caption.dataset.outcome;
     fx.kicker.textContent = score.major ? "Major breakthrough" : "Minor breakthrough";
     fx.beat.textContent = !known ? sharedBeats[phase] :
-      kind === "failure" ? (phase === "settle" ? "The hall falls still" : "The ink folds inward") :
-      phase === "settle" ? "The flow steadies" : "The channels open";
+      kind === "failure" ? (phase === "settle" ? "The hall falls still" : "The qi disperses") :
+      displayOutcome ? "The flow steadies" : "Space fractures";
   }
 }
 function clearHallCinema(fx) {
@@ -1191,7 +1204,7 @@ function stepHallFx(fx, now) {
       fx.view.dataset.paintedRite = "graphics";
     } catch { finishHallFx(fx); return; }
     setHallCinema(fx,t);
-    if (t >= fx.timing.revealAt) revealHallOutcome(fx);
+    if (fx.displayOutcome) revealHallOutcome(fx);
   }
   fx.frame = requestAnimationFrame(time => stepHallFx(fx,time));
 }

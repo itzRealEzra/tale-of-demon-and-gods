@@ -165,7 +165,8 @@ button { color: inherit; }
 .screen-view :where(h1,h2,p)[tabindex="-1"]:focus { outline: none; }
 .screen-view img { user-select: none; pointer-events: none; }
 .screen-view button, .screen-view summary, .medallion { touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
-.screen-view :is(button,summary):focus-visible, .medallion:has(:focus-visible) {
+:where(html:not([data-game-input="pointer"])) .screen-view :is(button,summary):focus-visible,
+:where(html:not([data-game-input="pointer"])) .medallion:has(:focus-visible) {
   outline: 2px solid var(--chalk);
   outline-offset: 2px;
   box-shadow: 0 0 0 5px var(--ink);
@@ -1086,7 +1087,7 @@ button { color: inherit; }
 :root { --cream:#fff1d4; --honey:#f5d09a; --lamp:#292428; }
 .ink-command, #game>.sound-control { color:#30271e; text-shadow:0 1px 1px #fff0cc92; }
 :where(.character-view,.root-view,.cultivation-view) button:focus-visible,
-.medallion:has(input:focus-visible) { outline:2px solid #ffe1aa; outline-offset:3px; }
+:where(html:not([data-game-input="pointer"])) .medallion:has(input:focus-visible) { outline:2px solid #ffe1aa; outline-offset:3px; }
 .character-view .choice-fieldset,.character-view .inscription {
   border:8px solid transparent;
   border-image:url("./assets/rework/ui/sheet.webp?v=chronicle-2") 26 38 fill / 8px 11px / 0 stretch;
@@ -1163,3 +1164,9 @@ button { color: inherit; }
   background:#26352d; color:#fff3d9; font:600 .9rem/1.2 system-ui,sans-serif; cursor:pointer;
 }
 .startup-view :is(button,a):focus-visible { outline:2px solid #fff3d9; outline-offset:3px; }
+
+/* Pointer focus still exists semantically. Suppress only its outline on game
+   controls and programmatically focused destinations, not editable fields. */
+html[data-game-input="pointer"] #game[data-screen] :is(button,summary,a,.main-game-world,#hall-realm,input[type="radio"],input[type="checkbox"]):focus {
+  outline: none;
+}

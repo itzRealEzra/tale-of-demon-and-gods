@@ -1,0 +1,32 @@
+---
+title: Artwork, assets and UI
+tags: [tale, art, ui]
+---
+# Artwork, assets and UI
+
+[[OVERVIEW]] · [[GAMEPLAY-AND-RUNTIME]] · [[VFX-AND-ANIMATION]] · [[QA-AND-RELEASE]]
+
+## Recognizable project look
+
+The Welcome painting is the style reference: ink wash, mountain haze, painted timber and stone, readable paper/light lettering and restrained brass accents. Reuse its light, edges and scale, not its layout. The Inner Hall keeps its prior HUD character; **green belongs to Qi Refinement, not to a jade recolor of the whole HUD**. The Hall is not the Root sanctuary. Backgrounds fill the portrait without stretching; controls, results and menus remain live accessible elements, not text painted into the background.
+
+| Family | Runtime / provenance | Keep |
+| --- | --- | --- |
+| Welcome / Creation | `public/assets/gemini/rain-gate-welcome.webp`, `public/assets/rework/opening/` | Original portrait composition on phone, live titles and a single Continue. |
+| Valley | `public/assets/gemini/rain-ink-environments/jade-valley-wide.webp`, `public/assets/rework/world/`, `public/assets/valley/` | Register layers to the same camera. Keep the bottom Inner Hall command legible and tappable. |
+| Stone Hall | `public/assets/gemini/rain-ink-environments/inner-hall-stone-chamber.webp` and `inner-hall-stone-chamber-wide.webp` in the same folder | The current enclosed chamber has continuous stone support; do not superimpose a separate rush mat on the new painting. The older Hall and mat remain possible fallback assets. |
+| Characters | `public/assets/gemini/ink-characters-recast/`; older `ink-characters/`, `cultivators/` and `rework/characters/` under `public/assets/` | Standing and seated recasts for all six identities. Maintain opaque robe-to-floor contact, character-specific Dantian position and a stationary floor shadow during deliberate animation. |
+| HUD, controls and sigils | `public/assets/gemini/rain-ink-ui/`, `public/assets/rework/ui/`, `public/assets/rework/sigils/`, `public/assets/ui/` | Legible labels, unblocked actions and safe areas on iPhone. Keep keyboard focus visible; don't paint an unwanted border on tap. Sound belongs inside Settings. |
+| Root sanctuary / roots / VFX | Source `gemini/root-reroll-animation/`; runtime `public/assets/root-reroll/{roots,vfx}/` | Use the supplied studio animation, root images and audio cues. No studio controls imported. |
+| Source and retired art | `artwork/source/` and `artwork/archive/legacy-public/` | Preserve provenance; do not ship reference boards, proofs or disconnected source sheets as gameplay assets. An archived asset is not a live dependency. |
+
+## Blend and scale checks
+
+Freeze the same camera, viewport, actor identity, pose **and animation time** for both frames. At phone size first: the face, hands, anchor, floor contact and HUD must read. At 1:1 next: look for bright fringe under the robe, drifting shadow, doubled ground, seams around the art or abruptly ending transparent layers. Verify static and WebGL paths. For newly introduced URLs, compare final case, extension and cache query against the startup manifest and actual browser requests. A fallback that loads only after an error is still in use.
+
+## Older notebooks
+
+- [[painted-atlas]] records registration, original art families and validation tools. Its original cel sequences are not the current Hall renderer.
+- [[painted-scenes-and-sound]] documents camera, gesture and audio decisions. Its open-window room and rush mat describe the previous chamber, not the current Stone Hall.
+- [[art-direction-brief]] documents an earlier character treatment, not a mandate to replace today's art.
+- [[solar-ink-vfx]] records an older effect score. Use [[VFX-AND-ANIMATION]] for the current Hall direction.

@@ -1,427 +1,292 @@
-/* Original Hall spell graphics. All silhouettes are drawn from closed, seekable
-   vector geometry. No image fetches, random state, filters, or extra canvases. */
-export const HALL_GRAPHIC_FRAMES = 192;
-const LAST = HALL_GRAPHIC_FRAMES - 1;
-const TAU = Math.PI * 2;
-const unit = n => Math.min(1, Math.max(0,n));
-const bend = (a,b,n) => { const t=unit((n-a)/(b-a)); return t*t*(3-2*t); };
-const lerp = (a,b,t) => a+(b-a)*t;
-const easeOut = t => 1-(1-t)*(1-t)*(1-t);
-const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
-
-const DEFAULT = {
-  light:[249,218,164], mid:[177,141,96], dark:[28,32,34],
-  paper:[222,208,181], smoke:[83,83,75]
+/* Original, seekable Hall art, drawn at the registered Dantian and stone floor.
+   No stock textures, sprite atlases, off-screen buffers or pixel readbacks. */
+export const HALL_GRAPHIC_FRAMES=192;
+const LAST=HALL_GRAPHIC_FRAMES-1, PI=Math.PI, TAU=PI*2;
+const unit=x=>Math.min(1,Math.max(0,x));
+const mix=(a,b,t)=>a+(b-a)*t;
+const smooth=(a,b,x)=>{const t=unit((x-a)/(b-a));return t*t*(3-2*t);};
+const ease=x=>1-(1-x)**3;
+const C={
+  mortal:[[24,24,24],[55,55,55],[123,123,123],[205,205,205],[242,242,242]],
+  refinement:[[13,37,25],[29,74,51],[75,151,98],[151,210,138],[219,245,190]],
+  foundation:[[21,30,65],[42,76,106],[88,141,185],[164,219,238],[221,245,253]],
+  core:[[26,19,48],[65,39,100],[126,82,173],[194,155,232],[242,220,255]],
+  nascent:[[40,21,32],[89,35,67],[162,72,101],[233,132,162],[255,219,226]]
 };
-function readColor(value, fallback) {
-  if (typeof value !== "string") return fallback;
-  const hex=value.match(/^#([\da-f]{3}|[\da-f]{6})$/i)?.[1];
-  if (hex) {
-    const full=hex.length===3 ? hex.replace(/./g,c=>c+c) : hex;
-    return [0,2,4].map(i=>parseInt(full.slice(i,i+2),16));
-  }
-  const rgb=value.match(/^rgba?\(\s*([\d.]+)[, ]+\s*([\d.]+)[, ]+\s*([\d.]+)/i);
-  return rgb ? rgb.slice(1,4).map(n=>clamp(+n,0,255)) : fallback;
-}
-function pigment(palette) {
-  const gold=readColor(palette?.light,DEFAULT.light);
-  const ash=readColor(palette?.mid,DEFAULT.mid);
-  const ink=readColor(palette?.dark,DEFAULT.dark);
-  const blend=(a,b,f)=>a.map((n,i)=>Math.round(lerp(n,b[i],f)));
-  return {
-    light:blend(DEFAULT.light,gold,.58),
-    mid:blend(DEFAULT.mid,ash,.65),
-    dark:blend(DEFAULT.dark,ink,.37),
-    paper:blend(DEFAULT.paper,gold,.29),
-    smoke:blend(DEFAULT.smoke,ash,.34)
-  };
-}
-const rgba = ([r,g,b],a) => "rgba("+r+","+g+","+b+","+unit(a)+")";
-function gradient(ctx,x0,y0,x1,y1,stops) {
+const rgba=([r,g,b],a=1)=>"rgba("+r+","+g+","+b+","+unit(a)+")";
+function shade(ctx,x0,y0,x1,y1,stops){
   const g=ctx.createLinearGradient(x0,y0,x1,y1);
-  for (const [p,c,a] of stops) g.addColorStop(p,rgba(c,a));
+  for(const [at,c,a] of stops) g.addColorStop(at,rgba(c,a));
   return g;
 }
-function closed(ctx, pts) {
-  const tail=pts[pts.length-1], head=pts[0];
-  ctx.moveTo((head[0]+tail[0])*.5,(head[1]+tail[1])*.5);
-  for (let i=0;i<pts.length;i++) {
-    const p=pts[i], next=pts[(i+1)%pts.length];
-    ctx.quadraticCurveTo(p[0],p[1],(p[0]+next[0])*.5,(p[1]+next[1])*.5);
-  }
-  ctx.closePath();
+function radial(ctx,x,y,r,stops){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  for(const [at,c,a] of stops) g.addColorStop(at,rgba(c,a));
+  return g;
 }
-function aperture(ctx,x,y,rx,ry,turn) {
-  const c=Math.cos(turn), s=Math.sin(turn);
-  ctx.moveTo(x+c*rx,y+s*rx);
-  ctx.ellipse(x,y,rx,ry,turn,0,TAU);
-  ctx.closePath();
+function fill(ctx,paint,alpha=1,rule){
+  ctx.fillStyle=paint;ctx.globalAlpha=alpha;rule?ctx.fill(rule):ctx.fill();
+}
+function poly(ctx,points){
+  ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.closePath();
+}
+const disk=(ctx,x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,TAU);};
+
+/* One frame owns all art and both gates. Before reveal the two outcomes
+   are identical. On failure some material is rejected and unravels. */
+export function hallDantianPhases({frame,revealFrame=149,revealed,kind="major",durationMs=7800}){
+  const gate=Math.min(190,Math.max(1,revealFrame));
+  const released=revealed??frame>=gate;
+  const q=unit(frame/gate), t=released?unit((frame-gate)/(LAST-gate)):0;
+  const failed=released&&kind==="failure", wins=released&&!failed;
+  const alive=frame>0&&frame<LAST;
+  const pulse=.68+.32*(.5+.5*Math.cos(TAU*2.8*frame*durationMs/(LAST*1000)));
+  const glow=alive?smooth(0,.15,q)*(released?mix(.83,.32,smooth(.17,.79,t))*pulse:(.52+.48*smooth(.3,.95,q))*pulse):0;
+  return {
+    glow,
+    carpet:alive?(failed? .48*(1-smooth(.04,.79,t)) : !released ?
+      smooth(.12,.34,q)*(1-.52*smooth(.76,1,q)):.48*(1-smooth(0,.115,t))):0,
+    convergence:released ? (failed?mix(.94,.49,smooth(.01,.67,t)):mix(.94,1,smooth(0,.12,t))) : .94*smooth(.24,1,q),
+    dissolve:failed?smooth(.01,.82,t):0,
+    crack:wins&&alive?smooth(0,.115,t)*(1-smooth(.31,.54,t)):0,
+    crackReach:wins?ease(unit(t/.255)):0,
+    burst:wins&&alive?smooth(.30,.42,t)*(1-smooth(.53,.85,t)):0,
+    spread:wins?ease(unit((t-.30)/.62)):0,
+    promoted:wins&&t>=.64,
+    tail:t
+  };
 }
 
-/* A brush pull is a moving filled silhouette, not a stroke with a blur. Shape,
-   twist, cross section and scallop frequencies evolve independently. */
-function knot(style,u) {
-  const {x,y,rx,ry,start,sweep,seed,turn,spread}=style;
-  const a=start+sweep*u;
-  const rough=spread*(.43*Math.sin(u*15.4+turn*2.1+seed)
-    +.23*Math.sin(u*35.7-turn*2.9+seed*.51));
-  const px=x+Math.cos(a)*rx*(1+rough);
-  const py=y+Math.sin(a)*ry*(1+rough)+spread*.15*Math.sin(u*10.8+turn);
-  return [px,py];
+// Actual scene-sized ink lobes. The five control silhouettes are reshaped
+// each frame; interference and gradient deposits form folds, not line art.
+function wedge(ctx,at,span,inner,outer,offset){
+  function v(a,k,b=0){return [Math.cos(a)*k,Math.sin(a)*k+b];}
+  ctx.moveTo(...v(at,inner,offset));
+  ctx.bezierCurveTo(...v(at-.30*span,outer*.65,offset),...v(at+.10*span,outer*.99,offset),...v(at+.53*span,outer,offset));
+  ctx.bezierCurveTo(...v(at+1.00*span,outer*.98,offset),...v(at+1.16*span,outer*.74,offset),...v(at+1.42*span,inner*.91,offset));
+  ctx.bezierCurveTo(...v(at+1.08*span,inner*.80,offset),...v(at+.81*span,inner*.55,offset),...v(at+.65*span,inner*.78,offset));
+  ctx.bezierCurveTo(...v(at+.32*span,inner*1.07,offset),...v(at+.23*span,inner*.87,offset),...v(at,inner,offset));
+  ctx.closePath();
 }
-function crossSection(style,u) {
-  const p=knot(style,u);
-  const a=knot(style,Math.max(0,u-.014)), b=knot(style,Math.min(1,u+.014));
-  const dx=b[0]-a[0],dy=b[1]-a[1],hyp=Math.hypot(dx,dy)||1;
-  const taper=Math.pow(Math.max(0,Math.sin(Math.PI*u)),.53);
-  const roll=.73+.20*Math.sin(u*13.7-style.turn*2.7+style.seed)
-    +.081*Math.sin(u*30.1+style.turn*3.6+style.seed*.84);
-  return [p[0],p[1],-dy/hyp,dx/hyp,style.thick*(.035+.965*taper)*roll];
-}
-function brush(ctx,style,fill,alpha,{inner=false,holes=false}={}) {
-  if (alpha<.009 || style.thick<.002) return;
-  const out=[], inside=[], sections=18;
-  for (let i=0;i<=sections;i++) {
-    const u=i/sections;
-    const [x,y,nx,ny,w]=crossSection(style,u);
-    if (inner) {
-      const offset=.12+.28*Math.sin(u*8.8+style.turn+style.seed*.64);
-      const width=w*(.31+.16*Math.sin(u*15.9-style.turn*1.7));
-      out.push([x+nx*w*offset+nx*width,y+ny*w*offset+ny*width]);
-      inside.push([x+nx*w*offset-nx*width,y+ny*w*offset-ny*width]);
-    } else {
-      const rough=.22*Math.sin(u*25.4+style.seed+style.turn*3)
-        +.09*Math.sin(u*55.3-style.seed-style.turn*5);
-      const r=w*(1+rough), l=w*(.71-rough*.55);
-      out.push([x+nx*r,y+ny*r]);
-      inside.push([x-nx*l,y-ny*l]);
-    }
-  }
-  ctx.beginPath();
-  closed(ctx,out.concat(inside.reverse()));
-  if (holes) {
-    const shifts=[.35+.045*Math.sin(style.turn*2+style.seed),.66-.05*Math.sin(style.turn*2.4+style.seed)];
-    for (const [i,u] of shifts.entries()) {
-      const [x,y,nx,ny,w]=crossSection(style,u);
-      const len=Math.max(.006,Math.min(.051,w*(1.03-i*.24)));
-      aperture(ctx,x-nx*w*.08,y-ny*w*.08,len,w*(i?.195:.24),Math.atan2(-nx,ny));
-    }
-  }
-  ctx.globalAlpha=alpha;
-  ctx.fillStyle=fill;
-  // Only the actual paper/show-through gaps are transparent. Alternate
-  // strokes are nested so the mass keeps soft apparent depth.
-  ctx.fill(holes ? "evenodd" : "nonzero");
-}
-const slipPatterns=[
-  [-2.97,3.49,.59,.27,-.082,.112,.26],
-  [-4.56,3.02,.54,.225,.006,.091,2.84],
-  [-2.40,2.89,.46,.30,-.100,.086,5.17],
-  [.11,2.91,.57,.101,.083,.083,2.18],
-  [-.20,2.47,.44,.116,.111,.061,5.28],
+const FOLDS=[
+  [-2.76,1.41,.94,.40],[-1.78,1.11,1.11,.30],[-.76,1.46,.87,.34],
+  [.33,1.47,1.08,.38],[1.42,1.23,.97,.38],[2.43,1.35,.93,.30]
 ];
-function cloudPass(ctx,clock,front,P) {
-  const {intake:q,tail,energy,failed,revealed}=clock;
-  const grow=bend(.014,.29,q);
-  const wind=bend(.045,.89,q);
-  const packed=bend(.54,.96,q);
-  const sink=failed&&revealed?bend(.01,.56,tail):0;
-  const disperse=revealed?bend(0,.81,tail):0;
-  const angle=q*3.8+wind*.58+Math.sin(q*TAU*1.35)*.15;
-  const squeeze=1-.41*packed;
-  const hold=failed?1-.49*sink:1-.18*disperse;
-  const pressX=lerp(.012,-.004,bend(.47,1,q));
-  const opacity=energy*(1-bend(.79,.999,tail));
-  const strands=front ? [3,4] : [0,1,2];
-  for (const i of strands) {
-    const [start,sweep,rx,ry,y,thick,seed]=slipPatterns[i];
-    const delay=bend(i===0?.025:i===1?.10:i===2?.18:i===3?.105:.22,
-      i===0?.25:i===1?.39:i===2?.49:i===3?.37:.53,q);
-    if (delay<.003) continue;
-    const side=i%2===0?1:-1;
-    const drift=front?.085:.16;
-    const motion=q*1.13+tail*.58+seed*.14;
-    const style={
-      x:pressX+(1-packed)*drift*Math.sin(angle+seed)*(.52+.48*grow)+
-         (revealed?side*(failed?.035:.105)*disperse:0),
-      y:y+Math.sin(motion*2.1)*.017*(1-packed)
-        +(failed?sink*.22:disperse*.10),
-      rx:rx*(.82+.18*grow)*squeeze*hold*(1+.30*disperse),
-      ry:ry*(.65+.35*grow)*(1-.35*packed)*(1-.76*sink),
-      start:start+(front?.19:.68)*angle*side+Math.sin(q*13+seed)*.15*(1-packed),
-      sweep:changingSweep(sweep,packed,i,q),
-      thick:thick*(.57+.43*grow)*(1+.18*packed)*hold*(1-.20*disperse),
-      seed,turn:motion,spread:lerp(.085,.16,grow)*(1-.48*packed)
-    };
-    const weight=opacity*delay*(front?(i===3?.79:.53):(i===0?.86:i===1?.83:.64));
-    const fill=gradient(ctx,-style.rx*.74,style.y-style.ry*.64,style.rx*.74,style.y+style.ry*.74,[
-      [0,P.dark,.19],[.15,P.dark,.89],[.34,P.smoke,.75],[.49,P.dark,.94],
-      [.66,P.mid,.74],[.83,P.dark,.89],[1,P.dark,.25]
-    ]);
-    brush(ctx,style,fill,weight,{holes:true});
-    const glaze=gradient(ctx,style.rx*.69,style.y-style.ry*.48,-style.rx*.52,style.y+style.ry*.61,[
-      [0,P.paper,0],[.14,P.mid,.37],[.36,P.paper,.68],[.52,P.dark,.26],
-      [.69,P.light,.57],[.85,P.paper,.25],[1,P.mid,0]
-    ]);
-    const veins={...style,rx:style.rx*.94,y:style.y-.011,sweep:style.sweep*.88,thick:style.thick*.72};
-    brush(ctx,veins,glaze,weight*.82,{inner:true});
+const speck=(i,s)=>((i*73+s*31)%131)/131;
+function drawCarpet(ctx,p,front,floor,P,frame){
+  if(p.carpet<.008)return;
+  const [deep,shadow,body,rim,light]=P;
+  const xR=mix(.99,.115,p.convergence), yR=mix(.218,.066,p.convergence);
+  const y=mix(floor+.064,.005,p.convergence);
+  ctx.save();
+  // Separate near and far lobes through the sitter, not in front of the face.
+  const seam=y+.015;
+  ctx.beginPath();ctx.rect(-1.12,front?seam:-1,2.24,front?.73:1+seam);
+  ctx.clip();ctx.translate(0,y);ctx.scale(1,yR/xR);
+  const A=p.carpet*(front?.98:.9);
+  const fragments=p.dissolve;
+  let angle=frame*.026;
+  for(const [i,[turn,span,size,core]] of FOLDS.entries()){
+    const a=turn+angle+fragments*(i%2?-.33:.40), shell=xR*size*(1+fragments*.16);
+    const inset=xR*core*(1+fragments*.60);
+    const dy=fragments*Math.sin(i*3.4)*shell*.49;
+    const s=span*(1-fragments*.49);
+    const tone=shade(ctx,Math.cos(a)*shell,Math.sin(a)*shell+dy,Math.cos(a+s)*shell,Math.sin(a+s)*shell+dy,
+      [[0,deep,.01],[.17,shadow,.82],[.31,body,.83],[.44,shadow,.95],[.62,deep,.93],[.83,shadow,.74],[1,deep,0]]);
+    ctx.beginPath();wedge(ctx,a,s,inset,shell,dy);fill(ctx,tone,A);
+    ctx.beginPath();wedge(ctx,a+.095,s*.88,inset*.99,shell*.82,dy+.018*shell);
+    fill(ctx,shade(ctx,-shell,shell-dy,shell,-shell+dy,[[0,deep,.28],[.30,shadow,.75],
+      [.57,body,.76],[.74,body,.40],[1,deep,.04]]),A*.89);
+    // Wet rim, broken by irregular inner ribbons and low-alpha outer creases.
+    ctx.beginPath();wedge(ctx,a+.34,s*.71,inset*.99,shell*.65,dy);
+    fill(ctx,shade(ctx,-shell,dy,shell,dy+.019,[[0,shadow,.08],[.33,rim,.65],
+      [.49,body,.65],[.62,deep,.44],[.8,rim,.51],[1,shadow,0]]),A*.84);
+    ctx.beginPath();wedge(ctx,a+.45,s*.66,inset*.78,shell*.43,dy);
+    fill(ctx,shade(ctx,0,-shell,0,shell,[[0,deep,.04],[.50,deep,.78],[.76,deep,.91],[1,deep,.1]]),A*.8);
+    for(let j=0;j<8;j++){
+      const a0=a+.1+s*(.10+speck(j,i)*.94);
+      const r=shell*mix(.43,.89,speck(j+7,i)), w=(.004+.008*speck(j+4,i))*xR;
+      const x=Math.cos(a0)*r, yy=Math.sin(a0)*r+dy;
+      ctx.beginPath();poly(ctx,[[x-w*3,yy-w],[x+w,yy-w*.4],[x+w*2,yy+w],[x-w,yy+w*.6]]);
+      fill(ctx,rgba(j%4===0?light:deep,.77),A*(1-fragments*.26));
+    }
   }
-}
-function changingSweep(sweep,packed,i,q) {
-  return sweep+packed*(i<3?.50:.31)+.23*Math.sin(q*9.7+i*1.04)*(1-packed);
-}
+  ctx.restore();
 
-/* A cloud body has an irregular pigment edge and several smaller internal
-   deposits. Clouds do not share an evenly blurred circular outline. */
-function cloud(ctx,{x,y,w,h,seed,age,alpha,hot},P) {
-  if (alpha<.008 || w<.002 || h<.002) return;
-  const shape=[];
-  for (let i=0;i<17;i++) {
-    const a=TAU*i/17;
-    const n=1+.17*Math.sin(a*3+seed+age*2.4)+.115*Math.sin(a*6-seed*1.7-age*3.3)
-      +.07*Math.cos(a*9+seed*.61+age*3.6);
-    shape.push([x+Math.cos(a)*w*n,y+Math.sin(a)*h*n]);
-  }
-  const fog=ctx.createRadialGradient(x-w*.20,y-h*.27,w*.018,x,y,Math.max(w,h)*1.19);
-  fog.addColorStop(0,rgba(hot?P.paper:P.dark,hot?.83:.89));
-  fog.addColorStop(.32,rgba(hot?P.mid:P.smoke,.74));
-  fog.addColorStop(.65,rgba(P.dark,.57));
-  fog.addColorStop(1,rgba(P.dark,0));
-  ctx.beginPath(); closed(ctx,shape);
-  ctx.globalAlpha=alpha; ctx.fillStyle=fog; ctx.fill();
-  if (alpha>.14 && hot) {
-    ctx.beginPath();
-    closed(ctx,[
-      [x-w*.77,y-h*.16],[x-w*.34,y-h*.50],[x+w*.20,y-h*.55],
-      [x+w*.60,y-h*.12],[x+w*.16,y-h*.18],[x-w*.19,y+h*.02]
-    ]);
-    ctx.globalAlpha=alpha*.36; ctx.fillStyle=rgba(P.paper,.74); ctx.fill();
+  // Several curled free tips lift from the carpet into the center. Each
+  // short stretched fold physically shrinks into the absorbing pearl.
+  const feed=smooth(.16,.60,p.convergence)*p.carpet*(1-p.dissolve);
+  if(!front||feed<.01)return;
+  for(const [i,side] of [-1,1,-1].entries()){
+    const x=side*xR*(.36+i*.13), bottom=mix(floor+.11,.034,p.convergence), w=xR*(.18-i*.034);
+    ctx.beginPath();ctx.moveTo(x+w,bottom);
+    ctx.bezierCurveTo(x-w,bottom+.08*xR,x*.42,-.12*yR,.016*side,.008);
+    ctx.bezierCurveTo(x*.32,.018+xR*.026,x*.41,bottom-.19*xR,x-w,bottom-.046*xR);
+    ctx.bezierCurveTo(x+w*.31,bottom+.015,x+w*.65,bottom-.02,x+w,bottom);ctx.closePath();
+    fill(ctx,shade(ctx,0,0,x,bottom,[[0,light,.26],[.13,rim,.89],[.40,body,.82],[.81,deep,.71],[1,deep,.03]]),feed*.94);
   }
 }
 
-/* Gemini's two-lobed ink gesture begins with a hanging drop. The moving
-   narrow waist and offset lobes produce a real silhouette change as the
-   drop compresses. Rear only, so the sitter stays readable. */
-function splitGourd(ctx,clock,P) {
-  const {intake:q,tail,failed,revealed,energy}=clock;
-  const show=bend(.035,.32,q)*(revealed?1-bend(0,failed?.38:.18,tail):1);
-  if (show<.008) return;
-  const gather=bend(.13,.78,q);
-  const neck=bend(.46,.95,q);
-  const gravity=failed&&revealed?bend(.01,.56,tail):0;
-  // Keep the upper wash beside the shoulder where the rear plane remains
-  // visible, then curl the heavier lower lobe back to the fixed waist.
-  const retention=bend(.38,.87,q);
-  const x=lerp(-.244,-.090,gather)+.022*Math.sin(q*10)-.150*retention;
-  const top=lerp(-.472,-.145,gather)+gravity*.27;
-  const height=lerp(.447,.234,gather)*(1-.56*gravity);
-  const width=lerp(.129,.162,bend(.14,.73,q))*(1-.27*neck);
-  const spine=u=>x+(height*lerp(.30,-.045,gather)*u
-    +.036*Math.sin((u*.96+q*.26)*TAU)*(1-.38*neck)
-    +.102*neck*bend(.43,.89,u));
-  const near=[],far=[];
-  for(let i=0;i<=22;i++){
-    const u=i/22;
-    const taper=Math.pow(Math.max(0,Math.sin(u*Math.PI)),.64);
-    const belly=Math.exp(-Math.pow((u-.72)/.243,2));
-    const shoulder=Math.exp(-Math.pow((u-.265)/.153,2));
-    const rough=.091*Math.sin(u*39-q*8.4)+.052*Math.sin(u*61+q*11.7);
-    const profile=(.15+1.06*belly+shoulder*(.13+.86*neck)+rough)*taper;
-    const px=spine(u),py=top+height*u;
-    near.push([px+width*profile*(.77+.22*Math.sin(q*9.6+u*TAU)),py]);
-    far.push([px-width*profile*(1.12+.13*Math.sin(q*11.3-u*8.2)),py]);
-  }
-  ctx.beginPath();closed(ctx,near.concat(far.reverse()));
-  if(neck>.11) {
-    aperture(ctx,spine(.30)-width*.045,top+height*.30,width*.097*neck,height*.040*neck,-.42);
-    aperture(ctx,spine(.73)-width*.070,top+height*.73,width*.22*neck,height*.063*neck,.73);
-  }
-  ctx.globalAlpha=show*energy*.82;
-  ctx.fillStyle=gradient(ctx,x-width*.68,top,x+width*.83,top+height,[
-    [0,P.dark,.25],[.22,P.dark,.82],[.39,P.smoke,.91],[.53,P.mid,.63],
-    [.62,P.dark,.95],[.78,P.smoke,.77],[.91,P.dark,.74],[1,P.dark,.12]
-  ]);
-  ctx.fill("evenodd");
-  cloud(ctx,{x:lerp(x,spine(.71),retention)-width*.23,y:top+height*.71,w:width*.46,h:height*.114,
-    seed:7.83,age:q*1.31,alpha:show*energy*.54,hot:true},P);
-}
-
-function fan(ctx,clock,P) {
-  const {tail,major}=clock;
-  if (!major || tail>.44) return;
-  const flare=(.58+.42*bend(0,.075,tail))*(1-bend(.16,.43,tail));
-  const extension=easeOut(unit(tail/.27));
-  for (const side of [-1,1]) {
-    const lean=side*(.13+.053*extension);
-    const span=lerp(.25,side<0?.68:.57,extension);
-    const lift=lerp(.15,side<0?.38:.31,extension);
-    const shape=[
-      [lean*.22,-.018],[lean*.89,-.094],[side*(span*.42),-lift*.53],
-      [side*(span*.72),-lift*.73],[side*span,-lift*.93],
-      [side*(span*.93),-lift*.57],[side*(span*.68),-lift*.30],
-      [side*(span*.96),-lift*.43],[side*(span*.75),-lift*.092],
-      [side*(span*.45),.014],[lean*.19,.041]
-    ];
-    ctx.beginPath();closed(ctx,shape);
-    const g=gradient(ctx,lean*.15,.015,side*span,-lift,[
-      [0,P.light,.65],[.21,P.dark,.95],[.40,P.smoke,.95],
-      [.53,P.paper,.82],[.67,P.dark,.92],[.82,P.mid,.65],[1,P.dark,.03]
-    ]);
-    ctx.globalAlpha=flare*.91;ctx.fillStyle=g;ctx.fill();
-    for(let i=0;i<3;i++){
-      const n=i+1;
-      cloud(ctx,{x:side*span*(.35+.17*n),y:-lift*(.24+.153*n),
-        w:(.067+.021*n)*(1+.26*extension),h:.024+.011*n,seed:(side+4)*n*.74,
-        age:tail*1.8,alpha:flare*(.46-.041*n),hot:i!==1},P);
+// Wispy sails roll above the perspective ring. Each is a filled,
+// tapered fold with a second reflected rim and a perforated dark pocket.
+function liftedMist(ctx,p,front,floor,P,frame){
+  const lift=p.carpet*(1-smooth(.64,.96,p.convergence));
+  if(lift<.015)return;
+  const [deep,shadow,body,rim,light]=P;
+  for(const [i,side] of [-1,1].entries()){
+    for(const j of [0,1]){
+      if(front !== Boolean(j))continue;
+      const breath=Math.sin(frame*.085+i*2.7+j*1.3);
+      const x=side*mix(.83+j*.005,.13,p.convergence);
+      const y=mix(floor+(front?.12:-.033),.04,p.convergence);
+      const scale=mix(.92,.31,p.convergence)*(1+p.dissolve*.14);
+      const thick=(.76+breath*.16)*(1-p.dissolve*.27);
+      ctx.save();ctx.translate(x,y);ctx.scale(-side*scale,scale*thick);
+      const opacity=lift*(front?.84:.97);
+      ctx.beginPath();ctx.moveTo(-.23,.051);
+      ctx.bezierCurveTo(-.145,.022,-.14,-.004,-.091,-.042);
+      ctx.bezierCurveTo(-.034,-.088,-.01,-.096,.049,-.11);
+      ctx.bezierCurveTo(.123,-.128,.225,-.138,.248,-.184);
+      ctx.bezierCurveTo(.260,-.214,.209,-.228,.164,-.215);
+      ctx.bezierCurveTo(.238,-.262,.331,-.249,.329,-.184);
+      ctx.bezierCurveTo(.327,-.117,.244,-.081,.198,-.072);
+      ctx.lineTo(.279,-.077);ctx.lineTo(.243,-.058);
+      ctx.bezierCurveTo(.169,-.033,.258,-.014,.415,-.047);
+      ctx.bezierCurveTo(.309,.035,.255,.056,.194,.047);
+      ctx.bezierCurveTo(.121,.035,.074,.092,-.122,.080);ctx.closePath();
+      ctx.moveTo(.075,-.039);ctx.bezierCurveTo(.094,-.07,.183,-.104,.235,-.126);
+      ctx.bezierCurveTo(.201,-.088,.181,-.053,.075,-.039);ctx.closePath();
+      fill(ctx,shade(ctx,0,-.23,.05,.078,[[0,deep,.20],[.19,rim,.69],[.31,body,.88],
+        [.52,shadow,.97],[.77,deep,.90],[1,deep,0]]),opacity,"evenodd");
+      ctx.beginPath();ctx.moveTo(-.132,.029);
+      ctx.bezierCurveTo(-.031,-.048,.12,-.093,.199,-.108);
+      ctx.bezierCurveTo(.247,-.116,.257,-.145,.280,-.161);
+      ctx.bezierCurveTo(.274,-.075,.176,-.065,.128,-.054);
+      ctx.bezierCurveTo(.051,-.036,-.058,.023,-.132,.029);ctx.closePath();
+      fill(ctx,shade(ctx,-.11,.024,.225,-.13,[[0,deep,0],[.32,body,.52],[.49,rim,.93],
+        [.71,light,.56],[1,shadow,.02]]),opacity*.92);
+      ctx.beginPath();ctx.moveTo(.111,.011);
+      ctx.bezierCurveTo(.170,-.014,.219,.019,.315,-.012);
+      ctx.bezierCurveTo(.280,.024,.193,.032,.111,.011);ctx.closePath();
+      fill(ctx,shade(ctx,.12,.02,.31,-.014,[[0,deep,.02],[.43,rim,.60],[1,shadow,0]]),opacity*.7);
+      for(let k=0;k<13;k++){
+        const x=.01+.29*speck(k,i), yy=.043-x*.71+(.035+.02*breath)*speck(k+9,j);
+        ctx.beginPath();poly(ctx,[[x-.018,yy+.008],[x+.009,yy-.006],[x+.026,yy-.003],[x+.012,yy+.003]]);
+        fill(ctx,rgba(k%4===0?light:deep,.75),opacity);
+      }
+      ctx.restore();
     }
   }
 }
-function releaseFloor(ctx,clock,front,floor,P) {
-  const {tail,major}=clock;
-  // Major releases throw a dense leading mass into the bay, then the
-  // outermost pigment continues more slowly across the stone. A minor
-  // uses only the original smaller arc and never acquires this impulse.
-  const travel=major
-    ? .76*easeOut(unit(tail/.43))+.24*bend(.08,.85,tail)
-    : easeOut(unit(tail/.75));
-  const initial=bend(0,.095,tail);
-  const strength=major
-    ? (.74+.26*initial)*(1-bend(.28,.98,tail))
-    : (.56+.44*initial)*(1-bend(.24,.97,tail));
-  if (strength<.008) return;
-  const span=major?lerp(.23,.89,travel):lerp(.11,.55,travel);
-  const depth=lerp(.038,major?.117:.102,travel)*(1-.56*bend(.41,1,tail));
-  // The two arcs belong to one perspective-flattened floor event. Their
-  // differing path erosion is what breaks the annulus into discrete waves.
-  const turns=front ? [0.046,1.13,2.19] : [3.11,4.18,5.27];
-  const layerGain=major?(front?1:.86):(front?.93:.72);
-  for (const [i,start] of turns.entries()) {
-    const style={x:.011*Math.sin(tail*6+i*.46),y:floor-.013*(1-travel),
-      rx:span*(1+.042*Math.sin(i*6.1+tail*5)),ry:depth*(.91+.076*i),
-      start:start+(i===1?-.018:.041)*Math.sin(tail*9+i),
-      sweep:1.12+.21*Math.sin(i*1.9-tail*5.1),
-      thick:(major?lerp(.061,.083,initial):lerp(.035,.052,initial))*(1-.76*tail)*(front?1:.79),
-      seed:5.1+i*1.78+(front?0:3.5),turn:tail*2.9,spread:.16-.07*travel};
-    const fill=gradient(ctx,-span*.78,floor-depth*.7,span*.6,floor+depth,major?[
-      [0,P.dark,.41],[.17,P.dark,.96],[.37,P.smoke,.94],[.49,P.paper,.87],
-      [.59,P.mid,.86],[.69,P.dark,.97],[.85,P.smoke,.88],[1,P.dark,.29]
-    ]:[
-      [0,P.dark,.31],[.16,P.dark,.88],[.38,P.mid,.79],
-      [.54,P.light,.86],[.63,P.smoke,.91],[.78,P.dark,.81],[1,P.dark,.22]
-    ]);
-    brush(ctx,style,fill,strength*layerGain,{holes:true});
-    if (initial>.1) brush(ctx,{...style,ry:style.ry*.92,y:style.y-.011,sweep:style.sweep*.93},
-      rgba(P.paper,major?.77:.82),strength*layerGain*(major?.67:.78),{inner:true});
-  }
-  // Broader pigment banks bridge the moving cut silhouettes rather than
-  // resolving to a smooth ring with a single uniform outline.
-  for (let i=0;i<5;i++) {
-    const n=i/4, side=front?1:-1;
-    const a=(front?.27:3.41)+n*2.51+(i%2?.091:-.08)*travel;
-    const lobes=.43+.57*bend(.01,.14+(.025*i),tail);
-    cloud(ctx,{x:Math.cos(a)*span*.97,
-      y:floor+Math.sin(a)*depth+side*.014*travel,
-      w:((major?.061:.042)+(major?.035:.028)*Math.sin(n*3.14))*(1+.42*travel),
-      h:((major?.025:.019)+(major?.013:.010)*Math.sin(n*3.14))*(1-.43*tail),
-      seed:4.7+i*2.2+side,age:tail*3,
-      alpha:strength*lobes*(major?(front?.76:.64):(front?.65:.53)),hot:i!==1},P);
+
+// Irregular network, radial from the pearl but pulled away from the face.
+// Angular fissures are filled wedges with a lit bevel, not a uniform web.
+const CUTS=[
+ [[-.065,-.034],[-.13,-.071],[-.23,-.058],[-.34,-.134],[-.52,-.104],[-.69,-.190]],
+ [[-.045,-.047],[-.08,-.084],[-.08,-.16],[-.13,-.232],[-.121,-.285]],
+ [[.040,-.051],[.087,-.079],[.148,-.175],[.235,-.182],[.327,-.249],[.456,-.276]],
+ [[.065,-.012],[.13,-.038],[.242,-.016],[.304,-.072],[.487,-.055],[.675,-.138]],
+ [[.062,.043],[.13,.069],[.258,.065],[.316,.128],[.444,.123],[.588,.219]],
+ [[.016,.060],[.036,.124],[.15,.158],[.13,.215],[.224,.306]],
+ [[-.029,.046],[-.097,.084],[-.139,.164],[-.246,.193],[-.314,.288],[-.45,.30]],
+ [[-.078,.009],[-.177,.037],[-.206,.093],[-.383,.13],[-.49,.117],[-.62,.184]]
+];
+const TWIGS=[
+ [[-.23,-.058],[-.29,-.014],[-.383,-.019],[-.488,.035],[-.64,.032]],
+ [[.148,-.175],[.188,-.111],[.304,-.072]],
+ [[.242,-.016],[.227,.032],[.258,.065]],
+ [[.444,.123],[.488,.071],[.56,.068],[.64,.026]],
+ [[-.139,.164],[-.206,.093],[-.30,.075],[-.338,.036]],
+ [[.036,.124],[-.001,.163],[-.074,.176],[-.13,.231]]
+];
+function fissure(ctx,path,a,reach,weight,P,scale){
+  const [deep,,body,rim,light]=P;
+  if(reach<=0)return;
+  const pairs=[[0,0],...path], length=pairs.length-1, last=Math.min(length,Math.ceil(length*reach));
+  const xs=pairs.slice(0,last+1).map(([x,y],i)=>{
+    if(i===last && last>0){
+      const [px,py]=pairs[i-1], f=length*reach-i+1;
+      return [mix(px,x,f)*scale,mix(py,y,f)*scale];
+    }
+    return [x*scale,y*scale];
+  });
+  for(let i=1;i<xs.length;i++){
+    const [x,y]=xs[i-1], [xx,yy]=xs[i], len=Math.hypot(xx-x,yy-y)||1;
+    const dx=(yy-y)/len,dy=(x-xx)/len;
+    const w=weight*(1-(i-1)/(length+.8))*(i===last?.83:1);
+    ctx.beginPath();poly(ctx,[[x+dx*w,y+dy*w],[xx+dx*w*.42,yy+dy*w*.42],
+      [xx-dx*w*.66,yy-dy*w*.66],[x-dx*w,y-dy*w]]);
+    fill(ctx,rgba(deep,.98),a);
+    ctx.beginPath();poly(ctx,[[x+dx*w,y+dy*w],[xx+dx*w*.44,yy+dy*w*.44],
+      [xx+dx*w*.13,yy+dy*w*.13],[x+dx*w*.45,y+dy*w*.45]]);
+    fill(ctx,rgba(i%3===0?rim:light,i%3===0?.79:.97),a);
+    if(i===2||i===4){
+      ctx.beginPath();poly(ctx,[[x,y],[x+dx*w*4,y+dy*w*4],[xx,yy],[xx-dx*w*1.1,yy-dy*w*1.1]]);
+      fill(ctx,rgba(body,.48),a*.73);
+    }
   }
 }
-function failureClouds(ctx,clock,front,floor,P) {
-  const {tail}=clock;
-  const present=bend(.04,.32,tail)*(1-bend(.49,.98,tail));
-  if (present<.004) return;
-  const fall=bend(.06,.57,tail);
-  // Weight drops inward and downward. The small spill cannot form an
-  // expanding success ring; each pocket lingers briefly on the stone.
-  for(let i=0;i<(front?5:4);i++) {
-    const p=front?(i-2)/2:(i-1.5)/1.5;
-    const wave=Math.sin(i*2.64);
-    cloud(ctx,{
-      x:p*(.25-.12*fall+.051*bend(.62,.9,tail))+.020*wave*fall,
-      y:lerp(front?.077:-.044,floor+.019*wave,fall),
-      w:(.051+.020*(1-Math.abs(p)))*(.70+.5*fall), h:(.039+.019*wave)*(1-.51*fall),
-      seed:i*3.1+(front?1.7:6.3),age:tail*2.4,alpha:present*(front?.72:.64),hot:false
-    },P);
-  }
-}
-const FRACTIONS=Array.from({length:38},(_,i)=>{
-  const seed=i+1;
-  const val=k=>{const m=Math.sin((seed*23.47+k*91.77)*.71)*40391.111;return m-Math.floor(m);};
-  return {n:val(1),a:val(2),b:val(3),c:val(4),d:val(5),e:val(6)};
-});
-function flecks(ctx,clock,front,floor,P) {
-  const {intake:q,tail,failed,revealed,major,energy}=clock;
-  const show=energy*(1-bend(.58,.995,tail));
-  const drift=revealed?easeOut(tail):0;
-  for(let i=(front?21:0);i<(front?38:21);i++) {
-    const s=FRACTIONS[i];
-    const b=bend(.05+s.a*.32,.20+s.a*.42,q);
-    const a=s.n*TAU+q*(1.6+s.b*2.9)+Math.sin(q*9.3+s.e*TAU)*.23;
-    const r=lerp(.58,.18,bend(.1,.98,q))*(.43+s.c*.74);
-    const force=revealed&&!failed ? (.16+s.b*.30)*(major?1:.87)*drift : 0;
-    const x=Math.cos(a)*(r+force)+.09*(1-q)*Math.sin(s.a*TAU);
-    const y=front
-      ? Math.min(floor+.045,lerp(.034,floor*.84,s.d)+Math.sin(a)*r*.12+drift*.061)
-      : Math.sin(a)*(r+force)*.68+(failed?drift*floor*.78:drift*.065);
-    if ((i%4===3 && s.d+q*.80<.8)||b<.02) continue;
-    const shine=failed&&revealed ? false : i%4===0||front&&i%5===1;
-    const scale=(.0019+.0048*s.e*s.e)*(revealed&&!failed?1+drift*.71:1);
-    const length=scale*(1.24+s.a*.89);
-    const op=b*show*(.25+s.b*.55)*(shine?.88:.58)*(1-.35*drift);
-    if (op<.017) continue;
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(a+s.a*6+drift*2);
-    ctx.beginPath();
-    ctx.moveTo(-length,-scale*.10);
-    ctx.quadraticCurveTo(-scale*.53,-scale*.90,scale*.35,-scale*.69);
-    ctx.lineTo(length,scale*.09);
-    ctx.quadraticCurveTo(scale*.38,scale*.7,-scale*.24,scale*.68);
-    ctx.closePath();
-    ctx.fillStyle=rgba(shine?P.paper:i%3===0?P.smoke:P.dark,1);
-    ctx.globalAlpha=op;ctx.fill();
+function drawCrack(ctx,p,P){
+  if(p.crack<.008)return;
+  const scale=.73+.32*p.crackReach;
+  for(const [i,path] of CUTS.entries())
+    fissure(ctx,path,p.crack,unit(p.crackReach*1.45-((i*3)%8)*.057),.0085*(.76+(i%3)*.27),P,scale);
+  for(const [i,path] of TWIGS.entries()){
+    // Start the secondary edge on the existing pane, not the pearl.
+    if(p.crackReach<.58)continue;
+    ctx.save();ctx.translate(path[0][0]*scale,path[0][1]*scale);
+    const local=path.slice(1).map(([x,y])=>[x-path[0][0],y-path[0][1]]);
+    fissure(ctx,local,p.crack*.84,unit((p.crackReach-.57)*3-i*.10),.0049,P,scale);
     ctx.restore();
   }
 }
-
-/* Coordinates are in caller canvas units. Caller owns clearing, layer order,
-   timebase, reduced motion and the explicit reveal decision; this routine
-   can paint any frame out of order with the same result. */
-export function drawHallBreakthroughGraphics(ctx,{
-  layer,x,y,radius,frame,kind="major",palette,
-  revealFrame=Math.round(LAST*.78),revealed,floorY
-}={}) {
-  if (!ctx || ![x,y,radius,frame].every(Number.isFinite) || radius<=0 ||
-    (layer!=="rear"&&layer!=="front")) return;
-  const f=clamp(Math.floor(frame),0,LAST);
-  const gate=Number.isFinite(revealFrame)?clamp(revealFrame,1,LAST-1):Math.round(LAST*.78);
-  const released=typeof revealed==="boolean"?revealed:f>=gate;
-  const intake=released?1:unit(Math.min(f,gate-.001)/gate);
-  const tail=released?unit((f-gate)/(LAST-gate)):0;
-  if (f===0 || tail===1) return;
-  const failed=kind==="failure", major=kind==="major";
-  const energy=bend(.01,.25,intake)*(released?1-bend(.53,.99,tail):1);
-  if (energy<.004) return;
-  const front=layer==="front";
-  const floor=Number.isFinite(floorY)?clamp((floorY-y)/radius,.066,.42):.22;
-  const clock={intake,tail,failed,major,revealed:released,energy};
-  const P=pigment(palette);
+function drawBurst(ctx,p,front,P){
+  if(p.burst<.008)return;
+  const [deep,shadow,body,rim,light]=P;
+  const radius=mix(.069,1.02,p.spread);
+  // Expanding from the same exact origin, visibly elliptical in perspective.
+  ctx.save();ctx.scale(1,.38);
+  const phase=front?0:PI;
+  for(const [i,a] of [phase+.02,phase+1.14,phase+2.18].entries()){
+    const shell=radius*(1-i*.032), w=1.46-i*.09;
+    ctx.beginPath();wedge(ctx,a,w,shell*(.79-i*.025),shell,0);
+    fill(ctx,shade(ctx,-shell,-shell,shell,shell,[[0,deep,.36],[.24,shadow,.87],
+      [.39,body,1],[.57,rim,.98],[.74,light,.99],[.90,body,.92],[1,deep,.31]]),p.burst*.94);
+    ctx.beginPath();wedge(ctx,a+.09,w*.78,shell*.79,shell*.945,0);
+    fill(ctx,rgba(light,.67),p.burst*(1-p.spread*.66));
+  }
+  ctx.restore();
+  for(let i=0;i<14;i++){
+    const theta=phase+(i+.4)/14*PI, rr=radius*(.62+.43*speck(i,3));
+    const x=Math.cos(theta)*rr,y=Math.sin(theta)*rr*.41, len=mix(.009,.027,speck(i,1));
+    ctx.beginPath();poly(ctx,[[x-len,y+.006],[x-len*.42,y-len*.35],[x+len,y-.003],[x+len*.14,y+.008]]);
+    fill(ctx,rgba(i%3===0?light:body,.84),p.burst);
+  }
+}
+function drawPearl(ctx,p,P){
+  if(p.glow<.01)return;
+  const [deep,,body,rim,light]=P;
+  const reach=.055+.159*p.glow;
+  disk(ctx,0,0,reach);
+  fill(ctx,radial(ctx,0,0,reach,[[0,light,1],[.20,rim,.80],[.42,body,.46],[.72,body,.13],[1,deep,0]]),p.glow);
+  disk(ctx,0,0,.019+.029*p.glow);
+  fill(ctx,radial(ctx,0,0,.019+.029*p.glow,[[0,light,1],[.55,light,.93],[1,rim,.17]]),p.glow);
+}
+const color=id=>C[Object.hasOwn(C,id)?id:"mortal"];
+export function drawHallBreakthroughGraphics(ctx, options={}){
+  const {layer,x,y,radius,frame,realm,targetRealm,floorY}=options;
+  if(!ctx||![x,y,radius,frame].every(Number.isFinite)||radius<=0||
+    (layer!=="front"&&layer!=="rear"))return;
+  const p=hallDantianPhases(options);
+  if(frame<=0||frame>=LAST)return;
+  const front=layer==="front", P=color(p.promoted?(targetRealm??realm):realm);
+  const floor=Number.isFinite(floorY)?Math.max(.07,Math.min(.53,(floorY-y)/radius)):.23;
   ctx.save();
-  try {
-    ctx.translate(x,y); ctx.scale(radius,radius);
-    ctx.globalCompositeOperation="source-over";
-    if (front) {
-      // Even the tightest pressure cannot climb over the sitter's chest.
-      ctx.beginPath();
-      ctx.rect(-1.1,-.092,2.2,1.1);
-      ctx.clip();
-    }
-    if (!front) splitGourd(ctx,clock,P);
-    if (released&&!failed&&!front) fan(ctx,clock,P);
-    if (released&&!failed) releaseFloor(ctx,clock,front,floor,P);
-    cloudPass(ctx,clock,front,P);
-    if (released&&failed) failureClouds(ctx,clock,front,floor,P);
-    flecks(ctx,clock,front,floor,P);
-  } finally { ctx.restore(); }
+  try{
+    ctx.translate(x,y);ctx.scale(radius,radius);ctx.globalCompositeOperation="source-over";
+    drawCarpet(ctx,p,front,floor,P,frame);
+    liftedMist(ctx,p,front,floor,P,frame);
+    drawBurst(ctx,p,front,color(realm));
+    if(front){drawCrack(ctx,p,color(realm));drawPearl(ctx,p,P);}
+  }finally{ctx.restore();}
 }

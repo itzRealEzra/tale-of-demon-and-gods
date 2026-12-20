@@ -85,9 +85,9 @@
     scale: 1;
   }
 }
-.screen-view :is(button,summary):focus-visible,
-:where(.main-game-view,.cultivation-view) button:focus-visible,
-.medallion:has(input:focus-visible) {
+:where(html:not([data-game-input="pointer"])) .screen-view :is(button,summary):focus-visible,
+:where(html:not([data-game-input="pointer"])) :where(.main-game-view,.cultivation-view) button:focus-visible,
+:where(html:not([data-game-input="pointer"])) .medallion:has(input:focus-visible) {
   outline: 2px solid var(--ink-focus);
   outline-offset: 2px;
   box-shadow: 0 0 0 4px #14211f;

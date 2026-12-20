@@ -1,6 +1,6 @@
 /* Presentation-only bridge between the existing Hall score and native Canvas2D. */
 import "./breakthrough-palettes.js";
-import { HALL_GRAPHIC_FRAMES, drawHallBreakthroughGraphics } from "./hall-breakthrough-graphics.js?v=hall-graphics-1";
+import { HALL_GRAPHIC_FRAMES, drawHallBreakthroughGraphics, hallDantianPhases } from "./hall-breakthrough-graphics.js?v=hall-dantian-1";
 
 const clamp = (value, min, max) => Math.min(max,Math.max(min,value));
 
@@ -13,6 +13,11 @@ export function hallGraphicFrame(progress,timing) {
     revealFrame, revealed,
     kind: revealed ? timing.kind : timing.major ? "major" : "minor"
   };
+}
+
+export function hallGraphicOutcomeVisible(progress,timing){
+  const sample=hallGraphicFrame(progress,timing);
+  return sample.revealed&&(timing.kind==="failure"||hallDantianPhases(sample).promoted);
 }
 
 export function createHallGraphicClock(timing) {
@@ -54,24 +59,19 @@ function clearLayer({canvas,context}) {
   context.globalCompositeOperation = "source-over";
   context.clearRect(0,0,canvas.width,canvas.height);
 }
-function platePalette(tone) {
-  return tone ? {
-    light:"rgb(" + tone.paleGold + ")", mid:"rgb(" + tone.body + ")", dark:"rgb(" + tone.deep + ")"
-  } : undefined;
-}
-
 export function mountHallGraphics(rearSurface,frontSurface,origin,timing) {
   const rear = layer(rearSurface), front = layer(frontSurface);
   const figure = origin?.closest(".hall-figure");
   if (!rear || !front || !origin || !figure) return null;
   const surfaces = [rear,front], window = origin.ownerDocument.defaultView;
   const realms = globalThis.BreakthroughPalettes?.transition(timing.fromRealm,timing.toRealm,timing.kind,timing.success);
-  const sourcePalette = platePalette(realms?.source), targetPalette = platePalette(realms?.target);
+  const sourcePalette = realms?.source?.id, targetPalette = realms?.target?.id;
   function destroy() {
     for (const target of surfaces) {
       target.surface.hidden = true;
       delete target.surface.dataset.hallGraphicFrame;
       delete target.surface.dataset.hallGraphicRevealed;
+      delete target.surface.dataset.hallGraphicPromoted;
       try { clearLayer(target); } catch { /* A lost renderer is already hidden. */ }
     }
   }
@@ -82,6 +82,8 @@ export function mountHallGraphics(rearSurface,frontSurface,origin,timing) {
       const pin = origin.getBoundingClientRect(), body = figure.getBoundingClientRect();
       const hem = parseFloat(window.getComputedStyle(figure).getPropertyValue("--hall-hem")) / 100;
       const floor = body.top + body.height * (Number.isFinite(hem) ? hem : .96);
+      const artwork={...sample,durationMs:timing.durationMs};
+      const {promoted}=hallDantianPhases(artwork);
       for (const [index,target] of surfaces.entries()) {
         const {surface,canvas,context} = target;
         const bounds = canvas.getBoundingClientRect();
@@ -96,14 +98,15 @@ export function mountHallGraphics(rearSurface,frontSurface,origin,timing) {
         try {
           clearLayer(target);
           drawHallBreakthroughGraphics(context,{
-            ...sample, layer:index === 0 ? "rear" : "front",
+            ...artwork, layer:index === 0 ? "rear" : "front",
             x:(pin.left-bounds.left)*width/bounds.width, y:(pin.top-bounds.top)*height/bounds.height,
-            floorY:(floor-bounds.top)*height/bounds.height, radius:Math.min(width*.48,height*.35),
-            palette:sample.revealed ? targetPalette : sourcePalette
+            floorY:(floor-bounds.top)*height/bounds.height,
+            radius:Math.min(width*.48,height*.35), realm:sourcePalette, targetRealm:targetPalette
           });
         } finally { context.restore(); }
         surface.dataset.hallGraphicFrame = String(sample.frame);
         surface.dataset.hallGraphicRevealed = String(sample.revealed);
+        surface.dataset.hallGraphicPromoted = String(promoted);
       }
       return true;
     },

@@ -88,10 +88,11 @@
   right: auto;
   left: max(10px,env(safe-area-inset-left));
 }
-#game:is([data-screen="welcome"],[data-screen="character"]) > .sound-control:focus-visible,
-.welcome-view :is(button,summary):focus-visible,
-.character-view :is(button,input):focus-visible,
-.character-view .medallion:has(input:focus-visible) {
+:where(html:not([data-game-input="pointer"])) #game:is([data-screen="welcome"],[data-screen="character"]) > .sound-control:focus-visible,
+:where(html:not([data-game-input="pointer"])) .welcome-view :is(button,summary):focus-visible,
+.character-view input:not([type="radio"]):not([type="checkbox"]):focus-visible,
+:where(html:not([data-game-input="pointer"])) .character-view :is(button,input[type="radio"],input[type="checkbox"]):focus-visible,
+:where(html:not([data-game-input="pointer"])) .character-view .medallion:has(input:focus-visible) {
   outline: 2px solid #fcda99;
   outline-offset: 2px;
   box-shadow: 0 0 0 4px #20302ad9;

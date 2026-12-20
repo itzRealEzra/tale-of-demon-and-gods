@@ -1,0 +1,37 @@
+---
+title: Verification and release ledger
+tags: [tale, qa, release]
+---
+# Verification and release ledger
+
+[[OVERVIEW]] · [[GAMEPLAY-AND-RUNTIME]] · [[ARTWORK-AND-UI]] · [[VFX-AND-ANIMATION]]
+
+## How to review an update
+
+1. Pin the exact build or diff. Run a baseline using the same identity, portrait camera, viewport, DPR, input mode, RNG fixture and phase used for the candidate. Call a fixture a fixture; do not call emulator results physical iPhone tests.
+2. Traverse the real controls: Welcome → Creation → Roll/Reroll → Keep → Valley → Inner Hall → Cultivate → Breakthrough. Check a successful major, a failure, a minor when available, and Back/re-entry mid-effect. The result is awarded once; old graphics never restart. Keyboard focus remains visible and no decorative layer captures taps.
+3. For the current score, capture separate frames of **local Dantian shine, outside-in carpet, intake at the waist, first crack, wave travel, settled pearl**, and a **failure-to-still** sequence. Before the outcome diverges, both progressions should look alike. After divergence, hide the UI mentally: success and failure must still be recognizable. Confirm the failure stays its original hue.
+4. Inspect full iPhone portrait (390 × 844 CSS px), narrow portrait (320 × 740) and a short viewport with browser bars. Check that effects clear the face/HUD, do not crop at a rectangle, and leave controls inside safe areas. Verify normal and reduced motion. Use 1:1 native crops to look for seams; do not substitute a zoomed art board for a phone-size pass.
+5. Run the deterministic regressions from the repository root:
+
+```sh
+npm run check
+node --test scripts/test-cultivation.cjs scripts/test-hall-graphics.mjs scripts/test-divine-ink.mjs scripts/test-game-audio.mjs scripts/test-welcome-boot.mjs
+```
+
+   For keyboard/touch navigation, `node scripts/test-panel-input.mjs` additionally requires Playwright Chromium. Check startup recovery after a missing/slow asset and verify that the first gesture, not preload, unlocks audio. Keep success/failure arithmetic in the cultivation tests and order/geometry/cleanup in the graphics tests.
+
+6. Record: date; build; viewport and device/browser; fixture vs. normal route; checks passed; untested cases; result image/filmstrip or test location. Store proofs outside `public/`. For the Tale workflow use six independent review lanes when the requested models are available; give one integrator ownership of each edited file. A reviewer should score the visible result, not the artist's intentions.
+
+## Release ledger
+
+This is a record of **last verified states**, not a health check or permission to publish.
+
+| Build | Where it was verified | What it established |
+| --- | --- | --- |
+| `d33bf09` | [GitHub Pages](https://itzrealezra.github.io/tale-of-demon-and-gods/) | Game-wide startup preload, newer Stone Hall and removal of unused public assets. |
+| `9f18d7f` | [Cloudflare game](https://tale-of-demon-and-gods.artemizweather.workers.dev/) | Realm-based pigment and touch-border fix with keyboard focus retained. Last verified production destination is Cloudflare. |
+| `0d3b138` → `f4b85b3` | Local portrait Chromium emulation; not deployed at the time of review | Upward success vs. falling failure, followed by the illustrated Meridian Seal. On `f4b85b3` 51 focused tests passed; both outcomes and reduced motion were exercised. The final look was not physically tested on iPhone Safari. |
+| `46fa92d3…` / `hall-dantian-1` | Local, seeded Chromium iPhone portrait replays. Not deployed. | Exact artwork: success and failure at 390 × 844; success at 320 × 740; 51 focused tests. Success: F154 gray crack → F170 silver wave → F178 green pearl only; residual wave never turns green. Carpet contracted 136 → 65 → 30 px toward the Dantian. Controls stayed tappable, no portrait overflow, and the character stayed seated. First major test: 25 Qi and one Spirit Stone on success; 5 Qi and no stone on failure. The exact build also passed reduced motion and Back at F154 (before the pearl changes color): grounded return, one stone and no restarted playback after re-entry. Physical iPhone Safari not tested. |
+
+Before calling another build live, verify its actual production HTML and versioned app, Hall adapter and painter; compare served bytes to the intended release. Confirm both outcomes on the deployed code when possible. A successful local run, Git commit, or push to a **different** host is not a deployment verification.

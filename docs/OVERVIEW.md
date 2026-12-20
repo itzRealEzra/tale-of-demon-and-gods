@@ -1,0 +1,30 @@
+---
+title: Tale of Demon and Gods — project state
+aliases: [Tale project home]
+tags: [tale, project/state]
+updated: 2026-12-20
+---
+# Tale of Demon and Gods
+
+Start here when returning to the project. Open this **docs** folder as an Obsidian vault, or open the whole repository and find this note. The notes work without community plugins. File paths written in code are relative to the repository root.
+
+## What is playable?
+
+A portrait-first browser cultivation game: **Welcome → Character Creation → Spiritual Roots → Valley → Inner Hall**. Choose a character and Path, roll until keeping one root, enter the Hall, cultivate Qi and attempt breakthroughs. The Valley also has a Market. Cultivation and character progress are session-only; a browser reload starts over.
+
+| Question | Read |
+| --- | --- |
+| Which files own a screen, a purchase or a realm change? | [[GAMEPLAY-AND-RUNTIME]] |
+| Which art belongs in the game? What makes the cultivator look grounded? | [[ARTWORK-AND-UI]] |
+| What should gather, fracture or change color? Which sounds accompany it? | [[VFX-AND-ANIMATION]] |
+| How do we prove an effect actually works, and tell a local build from a live one? | [[QA-AND-RELEASE]] |
+
+## State as of 2026-12-20
+
+- **Latest local breakthrough (`hall-dantian-1`):** the Dantian shines, then layered smoke streams inward from the edges. On success, an original fracture opens and a wave leaves the Dantian before its color settles to the new realm; on failure, the smoke dissipates and the old color stays. The character remains seated. Not deployed. See [[VFX-AND-ANIMATION#Breakthrough score]] and [[QA-AND-RELEASE#Release ledger]].
+- **Previous local baseline:** `f4b85b3` introduced the carved Meridian Seal after `0d3b138` introduced a rising success and a falling failure. These are historical art studies, not the specification for the new effect.
+- **Last verified public releases, not assertions about today's network:** Cloudflare `9f18d7f` (realm colors and touch-border fix); GitHub Pages `d33bf09` (Stone Hall and game-wide boot). [[QA-AND-RELEASE#Release ledger]] records what those checks mean. A local change is not automatically published.
+
+## Maintaining this memory
+
+When a feature changes, update the owning note and the state here in the **same change**. Write what changed, why, which player-visible check passed and what is not yet verified. For a release, record the actual served build and the platform: never infer “live” from an uploaded patch, local commit or successful build alone. The existing design notes are retained as history; precedence and superseded details are listed in [[ARTWORK-AND-UI#Older notebooks]].

@@ -2,6 +2,8 @@
 
 An ink-wash Xianxia cultivation game. The current playable slice opens with the welcome panel, continues through character creation and path choice, then lets the player roll spiritual roots one at a time. Rerolls are free until one is kept for the current session.
 
+Start with the [project overview](docs/OVERVIEW.md), the entry point for the project’s Obsidian notes on art, gameplay, VFX, QA, and release state.
+
 ## Run locally
 
 1. Install Node.js and Python 3.10 or newer.
